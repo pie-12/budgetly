@@ -12,6 +12,7 @@ from server.models.category import Category
 from server.models.user import User
 from server.core.deps import get_current_user
 from server.services import timeseries
+from server.services.periods import parse_month
 from server.schemas.analytics import (
     AnalyticsSummaryResponse,
     CategoryBreakdownItem,
@@ -36,17 +37,25 @@ def get_analytics_summary(
         Wallet, Transaction.wallet_id == Wallet.id
     ).filter(Wallet.user_id == current_user.id)
 
+    # The dashboard is a monthly view: income, expense, budget and breakdown all
+    # come from the same half-open window, otherwise "this month" figures silently
+    # included every past transaction.
+    current_month, month_start, month_end = parse_month(None)
+    month_transactions = user_transactions.filter(
+        Transaction.transaction_date >= month_start,
+        Transaction.transaction_date < month_end,
+    )
+
     # Monthly income & expense
-    monthly_income = user_transactions.filter(
+    monthly_income = month_transactions.filter(
         Transaction.transaction_type == "INCOME"
     ).with_entities(func.coalesce(func.sum(Transaction.amount), 0)).scalar()
 
-    monthly_expense = user_transactions.filter(
+    monthly_expense = month_transactions.filter(
         Transaction.transaction_type == "EXPENSE"
     ).with_entities(func.coalesce(func.sum(Transaction.amount), 0)).scalar()
 
     # Monthly budget
-    current_month = datetime.utcnow().strftime("%Y-%m")
     monthly_budget = db.query(func.coalesce(func.sum(Budget.amount_limit), Decimal("0"))).filter(
         Budget.user_id == current_user.id,
         Budget.month_year == current_month
@@ -54,7 +63,7 @@ def get_analytics_summary(
 
     remaining_budget = max(Decimal(str(monthly_budget)) - Decimal(str(monthly_expense)), Decimal("0"))
 
-    # Category breakdown
+    # Category breakdown (current month only)
     cat_breakdown_raw = db.query(
         Category.name,
         Category.icon,
@@ -64,7 +73,9 @@ def get_analytics_summary(
      .join(Wallet, Transaction.wallet_id == Wallet.id)\
      .filter(
          Wallet.user_id == current_user.id,
-         Transaction.transaction_type == "EXPENSE"
+         Transaction.transaction_type == "EXPENSE",
+         Transaction.transaction_date >= month_start,
+         Transaction.transaction_date < month_end,
      )\
      .group_by(Category.name, Category.icon, Category.color).all()
 

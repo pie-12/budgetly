@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 from typing import List
 from datetime import datetime
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
 from server.db.session import get_db
@@ -10,7 +10,9 @@ from server.models.budget import Budget
 from server.models.transaction import Transaction
 from server.models.category import Category
 from server.models.user import User
+from server.models.wallet import Wallet
 from server.core.deps import get_current_user
+from server.services.periods import parse_month
 from server.schemas.budget import BudgetCreate, BudgetResponse
 from server.schemas.common import APIResponse
 
@@ -22,19 +24,28 @@ def get_budgets(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    if not month:
-        month = datetime.utcnow().strftime("%Y-%m")
+    try:
+        month_label, month_start, month_end = parse_month(month)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
     budgets = db.query(Budget).options(joinedload(Budget.category)).filter(
         Budget.user_id == current_user.id,
-        Budget.month_year == month
+        Budget.month_year == month_label
     ).all()
 
     result = []
     for b in budgets:
-        spent = db.query(func.coalesce(func.sum(Transaction.amount), 0)).filter(
+        # Only the user's own wallets, only this month: the previous query summed
+        # the category across all time and every wallet in the database.
+        spent = db.query(func.coalesce(func.sum(Transaction.amount), 0)).join(
+            Wallet, Transaction.wallet_id == Wallet.id
+        ).filter(
+            Wallet.user_id == current_user.id,
             Transaction.category_id == b.category_id,
-            Transaction.transaction_type == "EXPENSE"
+            Transaction.transaction_type == "EXPENSE",
+            Transaction.transaction_date >= month_start,
+            Transaction.transaction_date < month_end,
         ).scalar()
 
         result.append(
