@@ -21,28 +21,40 @@ ADMIN_PASSWORD = "123456"
 # existing table, so until Alembic migrations land (item 7 of the plan) they are
 # added here. Both SQLite and PostgreSQL accept this DDL.
 ADDED_USER_COLUMNS = {
+    "role": "VARCHAR(20) NOT NULL DEFAULT 'user'",
+    "is_active": "BOOLEAN NOT NULL DEFAULT true",
     "nlp_enabled": "BOOLEAN NOT NULL DEFAULT true",
     "alerts_enabled": "BOOLEAN NOT NULL DEFAULT true",
     "ocr_auto_tag": "BOOLEAN NOT NULL DEFAULT true",
 }
 
+ADDED_TRANSACTION_COLUMNS = {
+    "is_flagged": "BOOLEAN NOT NULL DEFAULT false",
+    "flag_reason": "TEXT",
+}
+
 
 def ensure_added_columns() -> None:
-    """Add preference columns to a database created before they existed."""
+    """Add columns introduced after a database was created.
+
+    Alembic owns the production path; this keeps the local SQLite/PostgreSQL dev
+    database usable without a manual migration step.
+    """
     inspector = inspect(engine)
-    if "users" not in inspector.get_table_names():
-        return
+    tables = inspector.get_table_names()
 
-    existing = {column["name"] for column in inspector.get_columns("users")}
-    missing = {
-        name: ddl for name, ddl in ADDED_USER_COLUMNS.items() if name not in existing
-    }
-    if not missing:
-        return
+    for table, columns in (("users", ADDED_USER_COLUMNS), ("transactions", ADDED_TRANSACTION_COLUMNS)):
+        if table not in tables:
+            continue
 
-    with engine.begin() as connection:
-        for name, ddl in missing.items():
-            connection.execute(text(f"ALTER TABLE users ADD COLUMN {name} {ddl}"))
+        existing = {column["name"] for column in inspector.get_columns(table)}
+        missing = {name: ddl for name, ddl in columns.items() if name not in existing}
+        if not missing:
+            continue
+
+        with engine.begin() as connection:
+            for name, ddl in missing.items():
+                connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
 
 DEFAULT_CATEGORIES = [
     {"name": "Food & Dining", "type": "EXPENSE", "icon": "🍲", "color": "bg-amber-500"},
@@ -53,6 +65,31 @@ DEFAULT_CATEGORIES = [
     {"name": "Salary & Income", "type": "INCOME", "icon": "💵", "color": "bg-emerald-500"},
     {"name": "Miscellaneous", "type": "EXPENSE", "icon": "📦", "color": "bg-slate-500"},
 ]
+
+
+def seed_governance(db: Session, demo_user: User, admin_user: User) -> None:
+    """Role matrix, system settings and the seeded admins' roles (idempotent)."""
+    from server.models.role_permission import RolePermission
+    from server.models.system_setting import SystemSetting
+    from server.services.rbac import default_matrix
+    from server.services.system_settings import DEFAULT_SETTINGS
+
+    if db.query(RolePermission).count() == 0:
+        for role, permissions in default_matrix().items():
+            for permission, allowed in permissions.items():
+                db.add(RolePermission(role=role, permission=permission, allowed=allowed))
+
+    stored_keys = {row.key for row in db.query(SystemSetting).all()}
+    for key, value in DEFAULT_SETTINGS.items():
+        if key not in stored_keys:
+            db.add(SystemSetting(key=key, value=value))
+
+    # The two seeded accounts are administrators; other users start as "user".
+    for user in (demo_user, admin_user):
+        if user is not None and (user.role or "user") != "admin":
+            user.role = "admin"
+
+    db.commit()
 
 
 def init_db():
@@ -97,6 +134,8 @@ def init_db():
 
         # Seed the baseline dataset once. Skip if the demo user already has wallets
         # so restarts never duplicate data.
+        seed_governance(db, demo_user, admin_user)
+
         has_wallet = db.query(Wallet).filter(Wallet.user_id == demo_user.id).first()
         if has_wallet:
             return

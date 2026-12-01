@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from server.db.session import get_db
 from server.models.user import User
 from server.core.security import decode_access_token
+from server.services.rbac import is_admin_role
 
 ADMIN_EMAILS = ["demo@budgetly.app", "admin@budgetly.app"]
 
@@ -56,12 +57,21 @@ def get_current_user(
             detail="User no longer exists",
         )
 
+    if not getattr(user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been disabled by an administrator",
+        )
+
     return user
 
 
 def get_current_admin_user(current_user: User = Depends(get_current_user)) -> User:
     """Ensure the user is authorized to perform system administration actions."""
-    if not current_user.email or current_user.email.lower().strip() not in ADMIN_EMAILS:
+    is_admin = is_admin_role(getattr(current_user, "role", None)) or (
+        bool(current_user.email) and current_user.email.lower().strip() in ADMIN_EMAILS
+    )
+    if not is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied. This action requires System Administrator privileges."

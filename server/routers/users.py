@@ -39,6 +39,23 @@ def determine_role(email: str) -> str:
     return "Free User"
 
 
+def display_role(user: User) -> str:
+    """Prefer the stored role, keeping the two seeded accounts' historic labels."""
+    email = (user.email or "").lower().strip()
+    if email == "admin@budgetly.app":
+        return "Super Admin"
+    role = (getattr(user, "role", "") or "").lower()
+    if role == "admin":
+        return "Admin"
+    if role == "premium":
+        return "Premium User"
+    return "Free User"
+
+
+def display_status(user: User) -> str:
+    return "Active" if getattr(user, "is_active", True) else "Suspended"
+
+
 @router.get("", response_model=APIResponse[List[AdminUserItem]])
 def get_all_users(
     db: Session = Depends(get_db),
@@ -63,8 +80,8 @@ def get_all_users(
                 id=str(u.id),
                 email=u.email,
                 full_name=u.full_name or u.email.split("@")[0],
-                role=determine_role(u.email),
-                status="Active",
+                role=display_role(u),
+                status=display_status(u),
                 balance=float(total_balance),
                 wallets_count=len(u.wallets),
                 transactions_count=tx_count,
@@ -132,8 +149,8 @@ def create_user_by_admin(
         id=str(new_user.id),
         email=new_user.email,
         full_name=new_user.full_name,
-        role=determine_role(new_user.email) if not req.role else req.role,
-        status="Active",
+        role=display_role(new_user) if not req.role else req.role,
+        status=display_status(new_user),
         balance=0.0,
         wallets_count=1,
         transactions_count=0,
@@ -182,8 +199,8 @@ def update_user_by_admin(
         id=str(target_user.id),
         email=target_user.email,
         full_name=target_user.full_name,
-        role=determine_role(target_user.email) if not req.role else req.role,
-        status="Active",
+        role=display_role(target_user) if not req.role else req.role,
+        status=display_status(target_user),
         balance=float(total_balance),
         wallets_count=len(target_user.wallets),
         transactions_count=tx_count,

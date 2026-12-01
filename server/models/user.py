@@ -12,6 +12,11 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
     full_name = Column(String(100), nullable=True)
 
+    # RBAC: "user" | "premium" | "admin". Kept as a string so a new tier does not
+    # need a database enum migration.
+    role = Column(String(20), nullable=False, default="user", server_default=text("'user'"))
+    is_active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+
     # Preferences surfaced in /settings. Persisted per user so they survive a
     # reload and can be read by the AI flows (server/routers/ai.py).
     nlp_enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))

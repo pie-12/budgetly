@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy import Column, String, Numeric, DateTime, Text, Float, ForeignKey, Uuid
+from sqlalchemy import Boolean, Column, String, Numeric, DateTime, Text, Float, ForeignKey, Uuid, text
 from sqlalchemy.orm import relationship
 from server.db.base import Base
 
@@ -17,6 +17,9 @@ class Transaction(Base):
     description = Column(Text, nullable=True)
     input_method = Column(String(20), default="MANUAL", nullable=False)  # "MANUAL", "NLP", "OCR"
     ai_confidence_score = Column(Float, nullable=True)
+    # Admin fraud review. Defaults keep every existing row "not flagged".
+    is_flagged = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    flag_reason = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     # Relationships

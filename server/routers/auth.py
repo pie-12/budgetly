@@ -110,6 +110,13 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
             detail="Incorrect email or password. Please try again."
         )
 
+    # A disabled account must not receive a fresh token even with valid credentials.
+    if not getattr(user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been disabled by an administrator",
+        )
+
     token = create_access_token(data={"sub": str(user.id), "email": user.email})
 
     user_resp = UserResponse(

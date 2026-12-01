@@ -1,5 +1,8 @@
 import os
+import sys
 from logging.config import fileConfig
+from pathlib import Path
+
 from sqlalchemy import engine_from_config, pool
 from alembic import context
 from dotenv import load_dotenv
@@ -11,7 +14,14 @@ config = context.config
 if config.config_file_name:
     fileConfig(config.config_file_name)
 
-from db.base import Base
+# Alembic runs with `server/` as the working directory; put the repository root
+# on the path so `server.*` imports resolve and every model is registered on the
+# shared metadata.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from server.models import Base  # noqa: E402  (import after sys.path setup)
 
 target_metadata = Base.metadata
 

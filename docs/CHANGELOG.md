@@ -119,3 +119,17 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - `SmartInputResponse` carries `transaction_date` (null means "today / as entered").
 - 41 new tests (wallets, NLP dates, anomaly) — suite is 183 tests.
+
+## [0.10.0] - 2026-12-01
+### Added
+- **Alembic baseline** (`server/alembic/versions/0001_initial_schema.py`) covering all twelve tables, generated with autogenerate and verified with `alembic upgrade head` plus `alembic check` on a clean database. The template was updated for Alembic 1.20 (the old `| repr, empty` filter no longer renders).
+- **RBAC**: `users.role` (`user` / `premium` / `admin`) and `users.is_active`. `get_current_user` rejects disabled accounts on every request and login refuses to issue a token. `role_permissions` stores the editable permission matrix with `GET/PUT /api/v1/admin/roles`.
+- **Admin APIs**: `GET /admin/overview` (real counters), paginated `GET /admin/transactions` with filters, `GET /admin/transactions/export` (CSV), `PATCH /admin/transactions/{id}/flag`, `PATCH /admin/users/{id}/status`, `PATCH /admin/users/{id}/role`. Self-lock, self-demotion and "last active admin" are refused with 400.
+- **Notifications**: broadcasts (`POST /admin/notifications`, `ADMIN`/`ALL` audiences), per-user inbox (`GET /notifications`, `unread-count`, mark-as-read) backed by `notifications` + `notification_reads`.
+- **Audit log**: middleware writes one row per mutating `/api/v1` request (`audit_logs`), exposed read-only through `GET /admin/audit-logs`.
+- **System settings**: key/value store with defaults for maintenance mode, AI model, OCR threshold and SMTP; `GET/PUT /admin/settings` accepts booleans or strings and rejects unknown keys.
+- 21 tests for RBAC, CSV escaping, notification visibility and settings coercion. Suite is 204 tests.
+
+### Changed
+- `transactions` gained `is_flagged` and `flag_reason` for the admin review flow.
+- `init_db` seeds the role matrix, default settings and marks the two seeded accounts as admins; it also keeps adding new columns to an existing dev database until it is stamped with Alembic.
