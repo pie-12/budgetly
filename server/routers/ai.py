@@ -1,6 +1,7 @@
 import re
+import uuid
 from decimal import Decimal, InvalidOperation
-from datetime import datetime
+from datetime import date, datetime
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -9,10 +10,15 @@ from server.models.user import User
 from server.models.wallet import Wallet
 from server.models.transaction import Transaction
 from server.models.budget import Budget
+from server.models.category import Category
+from server.models.ai_insight import AIInsightsLog
 from server.core.deps import get_current_user
-from server.services import ai_engine
+from server.services import ai_engine, anomaly, nlp
 from server.services.forecast import days_in_month, elapsed_days, project_month_end
+from server.services.periods import parse_month
+from server.services.timeseries import add_months
 from server.schemas.ai import SmartInputRequest, SmartInputResponse, OCRScanResponse, AIForecastResponse
+from server.schemas.insights import AnomalyItem, InsightsResponse
 from server.schemas.common import APIResponse
 
 router = APIRouter(prefix="/ai", tags=["AI Services"])
@@ -119,8 +125,13 @@ def smart_input_nlp(
         category, tx_type, confidence = classify_intent_english(raw)
         source = "local"
 
-    # Suggest one of the user's own wallets instead of a hardcoded name.
-    wallet = db.query(Wallet).filter(Wallet.user_id == current_user.id).first()
+    # Suggest the wallet actually named in the sentence, otherwise the first one.
+    wallets = db.query(Wallet).filter(Wallet.user_id == current_user.id).all()
+    matched_wallet = nlp.extract_wallet_name(raw, wallets)
+    suggested_wallet = matched_wallet or (wallets[0].name if wallets else None)
+
+    # "hôm qua", "3 ngày trước", "01/12/2026" … None means "today / as entered".
+    transaction_date = nlp.extract_transaction_date(raw)
 
     return APIResponse(
         data=SmartInputResponse(
@@ -128,9 +139,10 @@ def smart_input_nlp(
             amount=amount,
             category=category,
             type=tx_type,
-            suggested_wallet=wallet.name if wallet else None,
+            suggested_wallet=suggested_wallet,
             confidence_score=confidence,
-            source=source
+            source=source,
+            transaction_date=transaction_date
         ),
         message="Transaction NLP extraction successful"
     )
@@ -252,4 +264,89 @@ def get_ai_forecast(
             message=msg
         ),
         message="AI spending forecast generated successfully"
+    )
+
+
+INSIGHT_MONTHS = 6
+
+
+@router.get("/insights", response_model=APIResponse[InsightsResponse])
+def get_ai_insights(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Z-score spending anomalies over the last months, persisted for the log.
+
+    A category needs ``anomaly.MIN_HISTORY_MONTHS`` months of history before it
+    can be flagged, and only overspending is reported.
+    """
+    now = datetime.utcnow()
+    current_month, month_start, _ = parse_month(None, now)
+    anchor = date(now.year, now.month, 1)
+
+    categories = db.query(Category).filter(Category.user_id == current_user.id).all()
+    series: dict[str, list[float]] = {category.name: [] for category in categories}
+    month_labels: list[str] = []
+
+    for offset in range(INSIGHT_MONTHS - 1, -1, -1):
+        label = add_months(anchor, -offset).strftime("%Y-%m")
+        month_labels.append(label)
+        _, window_start, window_end = parse_month(label)
+
+        rows = db.query(
+            Category.name,
+            func.coalesce(func.sum(Transaction.amount), 0),
+        ).join(
+            Transaction, Transaction.category_id == Category.id
+        ).join(
+            Wallet, Transaction.wallet_id == Wallet.id
+        ).filter(
+            Wallet.user_id == current_user.id,
+            Transaction.transaction_type == "EXPENSE",
+            Transaction.transaction_date >= window_start,
+            Transaction.transaction_date < window_end,
+        ).group_by(Category.name).all()
+
+        totals = {name: float(total or 0) for name, total in rows}
+        for name in series:
+            series[name].append(totals.get(name, 0.0))
+
+    found = anomaly.detect_anomalies(series)
+
+    if found:
+        # Do not duplicate the same warning inside one month.
+        existing = {
+            row.message
+            for row in db.query(AIInsightsLog).filter(
+                AIInsightsLog.user_id == current_user.id,
+                AIInsightsLog.created_at >= month_start,
+            ).all()
+        }
+        new_rows = [
+            AIInsightsLog(
+                id=uuid.uuid4(),
+                user_id=current_user.id,
+                insight_type="ANOMALY_DETECTED",
+                message=item["message"],
+                metrics_data=item,
+            )
+            for item in found
+            if item["message"] not in existing
+        ]
+        if new_rows:
+            db.add_all(new_rows)
+            db.commit()
+
+    return APIResponse(
+        data=InsightsResponse(
+            month=current_month,
+            months_analysed=len(month_labels),
+            anomalies=[AnomalyItem(**item) for item in found],
+            generated_at=now,
+        ),
+        message=(
+            f"Detected {len(found)} spending anomaly(ies) in {current_month}"
+            if found
+            else f"No spending anomaly detected in {current_month}"
+        )
     )

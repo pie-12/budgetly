@@ -96,6 +96,23 @@ export interface ApiSmartInputResult {
   suggested_wallet: string | null;
   confidence_score: number;
   source?: string;
+  // Parsed from "hôm qua", "3 ngày trước", "01/12/2026"; null means today.
+  transaction_date?: string | null;
+}
+
+export interface ApiAnomaly {
+  category: string;
+  current_total: number;
+  average: number;
+  z_score: number;
+  message: string;
+}
+
+export interface ApiInsights {
+  month: string;
+  months_analysed: number;
+  anomalies: ApiAnomaly[];
+  generated_at: string;
 }
 
 export interface ApiOcrResult {
@@ -331,6 +348,7 @@ export const api = {
     return request<ApiOcrResult>("/ai/scan-receipt", { method: "POST", body: form });
   },
   getForecast: () => request<ApiForecast>("/ai/forecast"),
+  getInsights: () => request<ApiInsights>("/ai/insights"),
 
   // --- Auth & User Profile ---
   changePassword: (payload: ChangePasswordPayload) =>

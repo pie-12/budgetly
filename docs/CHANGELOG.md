@@ -108,3 +108,14 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - `/api/v1/ai/ocr-receipt` returns `engine: "gemini"` with the parsed receipt, or the demo payload with `engine: "demo"` when no key is configured or every model fails.
+
+## [0.9.1] - 2026-12-01
+### Added
+- `PUT /api/v1/wallets/{id}` (rename / currency, duplicate name -> 409) and `POST /api/v1/wallets/transfer` (same-wallet, non-positive and overdraft transfers -> 400).
+- Smart Input now understands Vietnamese dates ("hôm nay", "hôm qua", "hôm kia", "ngày mai", "3 ngày trước", `dd/mm[/yyyy]`) and picks the wallet **named in the sentence** instead of always the first one. Both are diacritic-insensitive, so "hom qua" and "hôm qua" behave the same.
+- `GET /api/v1/ai/insights`: Z-score anomaly detection over the last six months of category totals, persisted to `ai_insights_log` with one row per warning per month.
+- `client/src/services/api.ts`: `getInsights`, `transaction_date` on the Smart Input result, insights types.
+
+### Changed
+- `SmartInputResponse` carries `transaction_date` (null means "today / as entered").
+- 41 new tests (wallets, NLP dates, anomaly) — suite is 183 tests.

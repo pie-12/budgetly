@@ -1,4 +1,5 @@
 from decimal import Decimal
+from datetime import datetime
 from typing import Optional, List
 from pydantic import BaseModel
 
@@ -14,6 +15,8 @@ class SmartInputResponse(BaseModel):
     confidence_score: float
     # "ai_engine" when the AI microservice answered, "local" for the built-in fallback.
     source: str = "local"
+    # Parsed from phrases such as "hôm qua"; None means "today / as entered".
+    transaction_date: Optional[datetime] = None
 
 class OCRScanResponse(BaseModel):
     merchant: Optional[str] = None
