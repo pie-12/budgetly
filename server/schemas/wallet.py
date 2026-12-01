@@ -17,6 +17,11 @@ class WalletUpdate(BaseModel):
     balance: Optional[Decimal] = None
     currency: Optional[str] = None
 
+class WalletTransferRequest(BaseModel):
+    from_wallet_id: UUID
+    to_wallet_id: UUID
+    amount: Decimal
+
 class WalletResponse(WalletBase):
     id: UUID
     user_id: UUID
