@@ -54,21 +54,21 @@ export default function RecentTransactions({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* Search Input */}
-          <div className="relative">
+          <div className="relative min-w-0">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" strokeWidth={2} />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t("search")}
-              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 w-36 sm:w-52 transition-all"
+              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 w-full sm:w-52 transition-all"
             />
           </div>
 
           {/* Filter Segmented Buttons */}
-          <div className="flex p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 text-xs">
+          <div className="flex p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 text-xs shrink-0">
             {(["all", "expense", "income"] as const).map((mode) => (
               <button
                 key={mode}
@@ -113,12 +113,12 @@ export default function RecentTransactions({
                   <h5 className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">
                     {tx.description}
                   </h5>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    <span>{tx.date}</span>
-                    <span>•</span>
-                    <span className="text-slate-700 dark:text-slate-300 font-medium">{tx.wallet}</span>
-                    <span>•</span>
-                    <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-[10px] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/50">
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 min-w-0 overflow-hidden">
+                    <span className="shrink-0">{tx.date}</span>
+                    <span className="shrink-0">•</span>
+                    <span className="text-slate-700 dark:text-slate-300 font-medium truncate">{tx.wallet}</span>
+                    <span className="shrink-0">•</span>
+                    <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-[10px] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/50 truncate max-w-[120px] shrink-0">
                       {formatCategoryName(tx.category, language)}
                     </span>
                   </div>

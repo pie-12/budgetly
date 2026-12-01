@@ -17,10 +17,10 @@ export default function Header({ onOpenAddModal, onOpenOCRModal }: HeaderProps) 
   const { language, toggleLanguage, t } = useLanguage();
 
   return (
-    <header className="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 transition-colors duration-200">
+    <header className="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-8 flex items-center justify-between gap-2 sticky top-0 z-30 transition-colors duration-200">
       {/* Title / Context info */}
-      <div className="flex items-center gap-3">
-        <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+      <div className="flex items-center gap-3 min-w-0">
+        <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight truncate">
           {t("nav_dashboard")}
         </h2>
         <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
@@ -30,7 +30,7 @@ export default function Header({ onOpenAddModal, onOpenOCRModal }: HeaderProps) 
       </div>
 
       {/* Header Actions */}
-      <div className="flex items-center gap-1.5 sm:gap-3">
+      <div className="flex items-center gap-1 sm:gap-3 shrink-0">
         {/* Language Switcher Button */}
         <button
           onClick={toggleLanguage}
@@ -61,11 +61,12 @@ export default function Header({ onOpenAddModal, onOpenOCRModal }: HeaderProps) 
         {/* OCR Scan Button */}
         <button
           onClick={onOpenOCRModal}
-          className="flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:hover:text-white border border-slate-200/80 dark:border-slate-700/80 transition-all shadow-xs active:scale-95 cursor-pointer"
+          title={t("ocr_scan_btn")}
+          aria-label={t("ocr_scan_btn")}
+          className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:hover:text-white border border-slate-200/80 dark:border-slate-700/80 transition-all shadow-xs active:scale-95 cursor-pointer"
         >
           <ScanLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.8} />
           <span className="hidden sm:inline">{t("ocr_scan_btn")}</span>
-          <span className="sm:hidden">OCR</span>
         </button>
 
         {/* Add Transaction Button */}
