@@ -101,9 +101,9 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="font-bold text-base tracking-tight text-white leading-none">
+                <div className="font-bold text-base tracking-tight text-white leading-none">
                   {t("app_name")}
-                </h1>
+                </div>
                 <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-emerald-200 border border-white/10">
                   AI
                 </span>

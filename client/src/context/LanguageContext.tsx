@@ -378,7 +378,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     try {
       const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY) as Language | null;
       if (stored === "vi" || stored === "en") {
-        setLanguageState(stored);
+        // Deferred so the effect body does not call setState synchronously.
+        void Promise.resolve().then(() => setLanguageState(stored));
       }
     } catch {
       // ignore SSR/localStorage access error

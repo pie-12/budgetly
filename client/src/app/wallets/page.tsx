@@ -4,6 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import UserShell from "@/components/layout/UserShell";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import SectionHeader from "@/components/ui/SectionHeader";
+import Button from "@/components/ui/Button";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
 import {
   api,
   ApiWallet,
@@ -41,6 +45,86 @@ const getWalletLucideIcon = (name: string) => {
     return CreditCard;
   return Wallet;
 };
+
+type WalletCardTone = {
+  card: string;
+  glow: string;
+  iconTile: string;
+  pill: string;
+  name: string;
+  eyebrow: string;
+  balance: string;
+  divider: string;
+  status: string;
+  dot: string;
+  action: string;
+  danger: string;
+  detail: string;
+};
+
+/**
+ * Presentation-only palette for the wallet cards: the first card is the
+ * deep-green hero, the second is the soft sage step, and every remaining card
+ * falls back to the neutral surface.
+ */
+const WALLET_CARD_TONES: WalletCardTone[] = [
+  {
+    card: "bg-emerald-900 dark:bg-emerald-950 border-emerald-800/80 shadow-sm hover:shadow-lg",
+    glow: "bg-white/[0.06]",
+    iconTile: "bg-white/10 border-white/15 text-white",
+    pill: "bg-white/10 border-white/15 text-white",
+    name: "text-white",
+    eyebrow: "text-emerald-200/80",
+    balance: "text-white",
+    divider: "border-white/10",
+    status: "text-emerald-100/80",
+    dot: "bg-emerald-300",
+    action:
+      "text-emerald-100/75 hover:text-white hover:bg-white/10 focus-visible:ring-white/40",
+    danger:
+      "text-emerald-100/75 hover:text-rose-200 hover:bg-white/10 focus-visible:ring-rose-200/50",
+    detail:
+      "bg-white/10 text-white hover:bg-white/20 focus-visible:ring-white/40",
+  },
+  {
+    card: "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/20 shadow-sm hover:shadow-md",
+    glow: "bg-white/50 dark:bg-white/[0.04]",
+    iconTile:
+      "bg-white/80 dark:bg-white/10 border-emerald-200/80 dark:border-white/10 text-emerald-700 dark:text-emerald-200",
+    pill: "bg-white/70 dark:bg-white/10 border-emerald-200/80 dark:border-white/10 text-emerald-800 dark:text-emerald-200",
+    name: "text-emerald-900 dark:text-white",
+    eyebrow: "text-emerald-700/70 dark:text-emerald-300/80",
+    balance: "text-emerald-900 dark:text-white",
+    divider: "border-emerald-200/70 dark:border-emerald-500/20",
+    status: "text-emerald-700/80 dark:text-emerald-300/80",
+    dot: "bg-emerald-500 dark:bg-emerald-400",
+    action:
+      "text-emerald-700/75 hover:text-emerald-900 hover:bg-white/80 dark:text-emerald-300/80 dark:hover:text-white dark:hover:bg-white/10 focus-visible:ring-emerald-500/40",
+    danger:
+      "text-emerald-700/75 hover:text-rose-600 hover:bg-white/80 dark:text-emerald-300/80 dark:hover:text-rose-300 dark:hover:bg-white/10 focus-visible:ring-rose-400/40",
+    detail:
+      "bg-white/80 text-emerald-800 hover:bg-white dark:bg-white/10 dark:text-emerald-200 dark:hover:bg-white/20 focus-visible:ring-emerald-500/40",
+  },
+  {
+    card: "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-emerald-300 dark:hover:border-emerald-500/40",
+    glow: "bg-emerald-100/40 dark:bg-emerald-500/[0.04]",
+    iconTile:
+      "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-100 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300",
+    pill: "bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300",
+    name: "text-slate-900 dark:text-white",
+    eyebrow: "text-slate-500 dark:text-slate-400",
+    balance: "text-slate-900 dark:text-white",
+    divider: "border-slate-100 dark:border-slate-800",
+    status: "text-slate-500 dark:text-slate-400",
+    dot: "bg-emerald-500",
+    action:
+      "text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:text-emerald-300 dark:hover:bg-emerald-500/10 focus-visible:ring-emerald-500/40",
+    danger:
+      "text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-500/10 focus-visible:ring-rose-400/40",
+    detail:
+      "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300 focus-visible:ring-emerald-500/40",
+  },
+];
 
 export default function WalletsPage() {
   const router = useRouter();
@@ -288,9 +372,14 @@ export default function WalletsPage() {
     }
   };
 
+  const totalBalance = wallets.reduce(
+    (sum, wallet) => sum + toNumber(wallet.balance),
+    0
+  );
+
   return (
     <UserShell wallets={wallets} onTransactionCreated={loadData}>
-      <main className="flex-1 p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8">
+      <main className="flex-1 w-full max-w-[1400px] mx-auto p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8">
         {toastMessage && (
           <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 px-4 py-3 bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 rounded-xl shadow-lg text-xs font-medium max-w-[calc(100vw-2rem)]">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -298,40 +387,60 @@ export default function WalletsPage() {
           </div>
         )}
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          <div>
-            <h2 className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
-              {language === "vi" ? "Ví tài chính & tài khoản" : "Wallets & Accounts"}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {language === "vi"
+        <header>
+          <SectionHeader
+            title={language === "vi" ? "Ví tài chính & tài khoản" : "Wallets & Accounts"}
+            subtitle={
+              language === "vi"
                 ? "Quản lý nguồn tiền, tài khoản ngân hàng và theo dõi số dư theo thời gian thực"
-                : "Manage money sources, bank accounts, and track real-time balances"}
-            </p>
-          </div>
+                : "Manage money sources, bank accounts, and track real-time balances"
+            }
+            action={
+              <Button type="button" onClick={() => setShowAddModal(true)}>
+                <Plus className="w-4 h-4" />
+                <span className="hidden sm:inline">
+                  {language === "vi" ? "Thêm ví mới" : "Add New Wallet"}
+                </span>
+                <span className="sm:hidden">{language === "vi" ? "Thêm ví" : "Add"}</span>
+              </Button>
+            }
+          />
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+                {t("total_balance")}
+              </p>
+              {isLoading ? (
+                <Skeleton className="mt-2 h-9 w-44 sm:h-11 sm:w-56" />
+              ) : (
+                <p className="mt-1 truncate text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white">
+                  {totalBalance.toLocaleString("vi-VN")}{" "}
+                  <span className="text-2xl sm:text-3xl font-bold">₫</span>
+                </p>
+              )}
+              {!isLoading && (
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {language === "vi"
+                    ? `${wallets.length} ví đang hoạt động`
+                    : `${wallets.length} active ${wallets.length === 1 ? "wallet" : "wallets"}`}
+                </p>
+              )}
+            </div>
+
             {wallets.length >= 2 && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={openTransferModal}
-                className="flex-1 sm:flex-initial min-h-[42px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-xs transition-all active:scale-95 cursor-pointer"
+                className="self-start sm:self-auto"
               >
-                <ArrowLeftRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span>{language === "vi" ? "Chuyển tiền" : "Transfer"}</span>
-              </button>
+                <ArrowLeftRight className="w-4 h-4" />
+                {language === "vi" ? "Chuyển tiền" : "Transfer"}
+              </Button>
             )}
-
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              className="flex-1 sm:flex-initial min-h-[42px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-all active:scale-95 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{language === "vi" ? "Thêm ví mới" : "Add New Wallet"}</span>
-            </button>
           </div>
-        </div>
+        </header>
 
         {error && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
@@ -351,43 +460,113 @@ export default function WalletsPage() {
         )}
 
         {isLoading ? (
-          <div className="h-48 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm gap-2 animate-pulse">
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-600 dark:text-emerald-400" />
-            <span>{t("loading")}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+            {[0, 1, 2].map((key) => (
+              <div
+                key={key}
+                className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <Skeleton className="h-11 w-11" />
+                  <Skeleton className="h-6 w-16" />
+                </div>
+                <Skeleton className="mt-6 h-3 w-24" />
+                <Skeleton className="mt-2 h-8 w-40" />
+                <Skeleton className="mt-2 h-3 w-14" />
+                <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <Skeleton className="h-3 w-16" />
+                  <Skeleton className="h-8 w-28" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : wallets.length === 0 ? (
-          <div className="h-48 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm gap-2 px-4 text-center">
-            <Wallet className="w-7 h-7 opacity-40" />
-            <span>
-              {language === "vi" ? "Bạn chưa có ví tài chính nào." : "No financial wallets found."}
-            </span>
+          <div className="rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <EmptyState
+              icon={Wallet}
+              title={language === "vi" ? "Bạn chưa có ví tài chính nào" : "No financial wallets yet"}
+              description={
+                language === "vi"
+                  ? "Tạo ví đầu tiên để bắt đầu theo dõi số dư và giao dịch."
+                  : "Create your first wallet to start tracking balances and transactions."
+              }
+              action={
+                <Button type="button" onClick={() => setShowAddModal(true)}>
+                  <Plus className="w-4 h-4" />
+                  {language === "vi" ? "Thêm ví mới" : "Add New Wallet"}
+                </Button>
+              }
+            />
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {wallets.map((wallet) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+            {wallets.map((wallet, index) => {
               const IconComponent = getWalletLucideIcon(wallet.name);
+              const tone = WALLET_CARD_TONES[Math.min(index, WALLET_CARD_TONES.length - 1)];
+              const openTransactions = () =>
+                router.push(`/transactions?wallet_id=${wallet.id}`);
+
               return (
-                <div
+                <article
                   key={wallet.id}
-                  onClick={() => router.push(`/transactions?wallet_id=${wallet.id}`)}
+                  onClick={openTransactions}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      router.push(`/transactions?wallet_id=${wallet.id}`);
+                      openTransactions();
                     }
                   }}
-                  className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-500/40 shadow-xs hover:shadow-md transition-all duration-200 sm:hover:-translate-y-0.5 relative overflow-hidden cursor-pointer group"
+                  className={`group relative overflow-hidden rounded-3xl border p-4 sm:p-5 cursor-pointer transition-all duration-200 hover:shadow-md sm:hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 ${tone.card}`}
                 >
-                  <div className="flex items-center justify-between mb-3.5 sm:mb-4 gap-2">
-                    <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center border border-slate-200 dark:border-slate-700 shrink-0">
-                      <IconComponent className="w-5 h-5 text-emerald-600 dark:text-emerald-400" strokeWidth={1.8} />
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                        {wallet.currency}
-                      </span>
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full ${tone.glow}`}
+                  />
+
+                  <div className="relative flex items-start justify-between gap-2">
+                    <span
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${tone.iconTile}`}
+                    >
+                      <IconComponent className="w-5 h-5" strokeWidth={1.8} />
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] ${tone.pill}`}
+                    >
+                      {wallet.currency}
+                    </span>
+                  </div>
+
+                  <div className="relative mt-5 min-w-0">
+                    <h3 className={`truncate text-sm font-bold ${tone.name}`}>
+                      {wallet.name}
+                    </h3>
+                    <p
+                      className={`mt-0.5 text-[10px] font-bold uppercase tracking-[0.08em] ${tone.eyebrow}`}
+                    >
+                      {language === "vi" ? "Số dư hiện tại" : "Current balance"}
+                    </p>
+                    <p
+                      className={`mt-1 truncate text-2xl sm:text-[26px] font-extrabold tracking-tight tabular-nums ${tone.balance}`}
+                      title={`${toNumber(wallet.balance).toLocaleString("vi-VN")} ₫`}
+                    >
+                      {toNumber(wallet.balance).toLocaleString("vi-VN")}{" "}
+                      <span className="text-lg font-bold">₫</span>
+                    </p>
+                  </div>
+
+                  <div
+                    className={`relative mt-4 flex items-center justify-between gap-2 border-t pt-3 ${tone.divider}`}
+                  >
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${tone.status}`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+                      {t("active")}
+                    </span>
+
+                    <div className="flex items-center gap-0.5">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -396,10 +575,28 @@ export default function WalletsPage() {
                         }}
                         title={language === "vi" ? "Sửa ví" : "Edit wallet"}
                         aria-label={`${t("edit")} ${wallet.name}`}
-                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors cursor-pointer"
+                        className={`inline-flex min-w-[36px] min-h-[36px] items-center justify-center rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${tone.action}`}
                       >
                         <Pencil className="w-4 h-4" strokeWidth={1.8} />
                       </button>
+
+                      {wallets.length >= 2 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openTransferModal();
+                          }}
+                          title={language === "vi" ? "Chuyển tiền" : "Transfer"}
+                          aria-label={`${
+                            language === "vi" ? "Chuyển tiền" : "Transfer"
+                          } ${wallet.name}`}
+                          className={`inline-flex min-w-[36px] min-h-[36px] items-center justify-center rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${tone.action}`}
+                        >
+                          <ArrowLeftRight className="w-4 h-4" strokeWidth={1.8} />
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={(e) => {
@@ -409,28 +606,28 @@ export default function WalletsPage() {
                         }}
                         title={language === "vi" ? "Xóa ví" : "Delete wallet"}
                         aria-label={`${t("delete")} ${wallet.name}`}
-                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        className={`inline-flex min-w-[36px] min-h-[36px] items-center justify-center rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${tone.danger}`}
                       >
                         <Trash2 className="w-4 h-4" strokeWidth={1.8} />
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openTransactions();
+                        }}
+                        title={language === "vi" ? "Xem giao dịch" : "View transactions"}
+                        aria-label={`${
+                          language === "vi" ? "Xem giao dịch" : "View transactions"
+                        } ${wallet.name}`}
+                        className={`inline-flex min-w-[36px] min-h-[36px] items-center justify-center rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${tone.detail}`}
+                      >
+                        <ArrowRight className="w-4 h-4" strokeWidth={1.8} />
+                      </button>
                     </div>
                   </div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 mb-1 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">
-                    {wallet.name}
-                  </h3>
-                  <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white mb-4 font-mono tabular-nums">
-                    {toNumber(wallet.balance).toLocaleString("vi-VN")} ₫
-                  </div>
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                      {t("active")}
-                    </span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                      {language === "vi" ? "Xem giao dịch" : "Transactions"} <ArrowRight className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                </div>
+                </article>
               );
             })}
           </div>

@@ -219,7 +219,7 @@ export default function SettingsPage() {
           <div className="max-w-3xl space-y-6">
             <form onSubmit={handleSave} className="space-y-6">
               {/* User Profile Card */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                     <User className="w-4 h-4" strokeWidth={2} />
@@ -278,7 +278,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Security & Change Password Card */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200/60 dark:border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400">
                     <KeyRound className="w-4 h-4" strokeWidth={2} />
@@ -405,7 +405,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Theme & Appearance Card */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200/60 dark:border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400">
                     <Palette className="w-4 h-4" strokeWidth={2} />
@@ -466,7 +466,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Language Selection Card */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                     <Globe className="w-4 h-4" strokeWidth={2} />
@@ -523,7 +523,7 @@ export default function SettingsPage() {
               </div>
 
               {/* AI & Automation Configuration */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
                 <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2.5">
                     <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">

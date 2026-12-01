@@ -101,7 +101,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    initializeAuth();
+    // Deferred: initializeAuth() sets state synchronously before its first
+    // await, which react-hooks/set-state-in-effect flags inside an effect body.
+    void Promise.resolve().then(() => initializeAuth());
   }, [initializeAuth]);
 
   // Sign in

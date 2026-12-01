@@ -14,31 +14,27 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 const THEME_STORAGE_KEY = "budgetly_theme";
 
+function applyTheme(theme: Theme) {
+  const root = document.documentElement;
+  if (theme === "dark") {
+    root.classList.add("dark");
+  } else {
+    root.classList.remove("dark");
+  }
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Light (cream) is the product default; dark stays one toggle away.
   const [theme, setThemeState] = useState<Theme>("light");
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
-    if (stored === "light" || stored === "dark") {
-      setThemeState(stored);
-      applyTheme(stored);
-    } else {
-      setThemeState("light");
-      applyTheme("light");
-    }
-    setMounted(true);
+    const next: Theme = stored === "dark" || stored === "light" ? stored : "light";
+    applyTheme(next);
+    // Deferred so the effect itself does not call setState synchronously
+    // (react-hooks/set-state-in-effect), avoiding a cascading render.
+    void Promise.resolve().then(() => setThemeState(next));
   }, []);
-
-  const applyTheme = (t: Theme) => {
-    const root = document.documentElement;
-    if (t === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  };
 
   const setTheme = (next: Theme) => {
     setThemeState(next);

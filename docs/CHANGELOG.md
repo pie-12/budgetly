@@ -153,3 +153,19 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 - Dark mode was inert: the `dark` variant used `:where()` (zero specificity), so light utilities always won, and a `background-color` transition on `body` left the canvas stuck on cream. The variant now uses `:is()` and the body transition was removed; toggling measures `#f5f3ec` → `#14140f` → `#f5f3ec`.
+
+## [0.13.0] - 2026-12-01
+### Added
+- **Design-system primitives** in `client/src/components/ui`: `Card`, `SectionHeader`, `StatCard` (default/dark/sage tones), `Pill`, `StatusBadge`, `ProgressBar`, `EmptyState`, `Skeleton`, `Button` — the shared vocabulary every screen now builds on.
+- **Dashboard rebuilt** around the reference composition: greeting header, four summary cards with a deep-green hero tile, financial-trend card (hand-drawn SVG grouped bars from `/analytics/timeseries`), budget-goals card with progress and on-track/warning/exceeded states, expense distribution, card-style recent transactions and an AI-insights card.
+- Transaction rows are now list cards (category tile, description, category · wallet, signed amount, date + status) instead of a table-like grid; filters use pill toggles.
+
+### Changed
+- Transactions, wallets, categories, budgets, analytics, settings and the auth pages were restyled onto the same cards, badges, spacing and sage/cream palette; wallets use dark/sage/white variants.
+- Loading states use skeletons, empty states use the shared `EmptyState`, and errors stay inline with a retry action.
+- Auth and language contexts defer their state restoration into a microtask so the React Compiler rules pass; `CategoryIcon` documents its lookup-table exception.
+
+### Verified
+- `npx tsc --noEmit` PASS, `npx eslint .` 0 errors (5 pre-existing warnings), `npm run build` PASS (clean `.next`, dev server stopped).
+- API regression 26/26 PASS against the running backend (login, summary, transactions, wallets, categories, budgets, insights, forecast, full CRUD for wallet/category/transaction/budget, admin overview/users/transactions/audit/roles/settings).
+- Responsive sweeps at 360/375/390/414 and 768/1024/1280/1440 across eight routes: no horizontal overflow. Backend files untouched.

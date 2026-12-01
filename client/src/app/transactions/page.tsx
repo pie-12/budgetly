@@ -3,8 +3,14 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import UserShell from "@/components/layout/UserShell";
-import RecentTransactions, { Transaction } from "@/components/dashboard/RecentTransactions";
+import CategoryIcon from "@/components/common/CategoryIcon";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import EmptyState from "@/components/ui/EmptyState";
+import Pill from "@/components/ui/Pill";
+import Skeleton from "@/components/ui/Skeleton";
+import StatusBadge from "@/components/ui/StatusBadge";
 import {
   api,
   ApiCategory,
@@ -18,15 +24,25 @@ import {
   RefreshCw,
   AlertCircle,
   Loader2,
-  Filter,
   RotateCcw,
   X,
   Search,
   Pencil,
+  Trash2,
   ChevronLeft,
   ChevronRight,
+  Plus,
+  Inbox,
+  CalendarDays,
 } from "lucide-react";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
+
+const formatTransactionDate = (value: string): string => {
+  if (!value) return "";
+  const [year, month, day] = value.split("-");
+  if (!year || !month || !day) return value;
+  return `${day}/${month}/${year}`;
+};
 
 function TransactionsContent() {
   const router = useRouter();
@@ -41,14 +57,6 @@ function TransactionsContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [paginationMeta, setPaginationMeta] = useState<ApiPaginationMeta | null>(null);
-
-  // Mobile Filter Sheet Draft State
-  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
-  const [draftWalletId, setDraftWalletId] = useState(selectedWalletId);
-  const [draftCategoryId, setDraftCategoryId] = useState("");
-  const [draftType, setDraftType] = useState<"" | "INCOME" | "EXPENSE">("");
-  const [draftFromDate, setDraftFromDate] = useState("");
-  const [draftToDate, setDraftToDate] = useState("");
 
   // Edit Transaction Modal State
   const [editingTx, setEditingTx] = useState<UiTransaction | null>(null);
@@ -183,45 +191,13 @@ function TransactionsContent() {
     setFromDate("");
     setToDate("");
     setSearchQuery("");
-    setDraftWalletId("");
-    setDraftCategoryId("");
-    setDraftType("");
-    setDraftFromDate("");
-    setDraftToDate("");
     if (searchParams.get("wallet_id")) {
       router.replace("/transactions");
     }
-    setIsMobileFilterOpen(false);
   };
 
-  const openMobileFilters = () => {
-    setDraftWalletId(selectedWalletId);
-    setDraftCategoryId(selectedCategoryId);
-    setDraftType(selectedType);
-    setDraftFromDate(fromDate);
-    setDraftToDate(toDate);
-    setIsMobileFilterOpen(true);
-  };
-
-  const applyMobileFilters = () => {
-    setIsLoadingTx(true);
-    setCurrentPage(1);
-    setSelectedCategoryId(draftCategoryId);
-    setSelectedType(draftType);
-    setFromDate(draftFromDate);
-    setToDate(draftToDate);
-    if (draftWalletId !== selectedWalletId) {
-      if (draftWalletId) {
-        router.replace(`/transactions?wallet_id=${encodeURIComponent(draftWalletId)}`);
-      } else {
-        router.replace("/transactions");
-      }
-    }
-    setIsMobileFilterOpen(false);
-  };
-
-  const openEditTxModal = (tx: Transaction) => {
-    const uiTx = transactions.find((item) => item.id === String(tx.id));
+  const openEditTxModal = (tx: UiTransaction) => {
+    const uiTx = transactions.find((item) => item.id === tx.id);
     if (!uiTx) return;
     setEditingTx(uiTx);
     setEditWalletId(uiTx.wallet_id);
@@ -284,6 +260,16 @@ function TransactionsContent() {
     }
   };
 
+  // The app shell owns the add-transaction modal; trigger its existing header CTA
+  // so this page can reuse that flow without duplicating modal or form state.
+  const handleAddTransaction = () => {
+    const label = t("add_tx_btn");
+    const trigger = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("button[aria-label]")
+    ).find((button) => button.getAttribute("aria-label") === label);
+    trigger?.click();
+  };
+
   const activeFilterCount = [
     selectedWalletId,
     selectedCategoryId,
@@ -293,8 +279,20 @@ function TransactionsContent() {
     searchQuery.trim(),
   ].filter(Boolean).length;
 
-  const activeWalletName = wallets.find((w) => w.id === selectedWalletId)?.name;
-  const activeCategoryName = categories.find((c) => c.id === selectedCategoryId)?.name;
+  const resultCount = paginationMeta?.total ?? transactions.length;
+  const resultLabel =
+    language === "vi"
+      ? `${resultCount.toLocaleString("vi-VN")} giao dịch`
+      : `${resultCount.toLocaleString("en-US")} ${
+          resultCount === 1 ? "transaction" : "transactions"
+        }`;
+  const resultSummary = isLoadingTx && !paginationMeta ? t("loading") : resultLabel;
+
+  const typeOptions = [
+    { value: "" as const, label: t("all") },
+    { value: "INCOME" as const, label: t("income") },
+    { value: "EXPENSE" as const, label: t("expense") },
+  ];
 
   return (
     <UserShell
@@ -302,402 +300,437 @@ function TransactionsContent() {
       categories={categories}
       onTransactionCreated={handleRefresh}
     >
-      <main className="flex-1 p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          <div>
-            <h2 className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
-              {language === "vi" ? "Sổ giao dịch & lịch sử chi tiêu" : "Transactions & Expense History"}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {language === "vi"
-                ? "Lịch sử toàn bộ các khoản thu chi kèm bộ lọc theo ví, danh mục và thời gian"
-                : "Full transaction history filtered by wallet, category, type, and date"}
+      <main className="flex-1 min-w-0 p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
+        {/* Page header */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              {t("nav_transactions")}
+            </h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                {resultSummary}
+              </span>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-600" aria-hidden="true">
+                ·
+              </span>
+              <span className="hidden sm:inline">
+                {language === "vi"
+                  ? "Lọc theo ví, danh mục và thời gian"
+                  : "Filter by wallet, category and date"}
+              </span>
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Mobile Filter Trigger */}
-            <button
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
               type="button"
-              onClick={openMobileFilters}
-              className="md:hidden flex-1 min-h-[42px] flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all shadow-xs cursor-pointer"
-            >
-              <Filter className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>{t("filter_btn")}</span>
-              {activeFilterCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
+              variant="secondary"
               onClick={handleRefresh}
-              className="min-h-[42px] sm:min-h-0 flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-all shadow-xs cursor-pointer"
+              title={t("refresh")}
+              aria-label={t("refresh")}
+              className="min-h-[42px]"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-              <span>{t("refresh")}</span>
-            </button>
+              <RefreshCw className="w-4 h-4" />
+              <span className="hidden sm:inline">{t("refresh")}</span>
+            </Button>
+            <Button
+              type="button"
+              onClick={handleAddTransaction}
+              className="flex-1 sm:flex-none min-h-[42px]"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t("add_tx_btn")}</span>
+            </Button>
           </div>
         </div>
 
-        {/* Active Filter Chips on Mobile */}
-        {activeFilterCount > 0 && (
-          <div className="md:hidden flex items-center gap-2 overflow-x-auto pb-1">
-            {activeWalletName && (
-              <button
-                type="button"
-                onClick={() => handleWalletChange("")}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-semibold shrink-0 cursor-pointer"
-              >
-                <span>{activeWalletName}</span>
-                <X className="w-3 h-3" />
-              </button>
-            )}
-            {activeCategoryName && (
-              <button
-                type="button"
-                onClick={() => setSelectedCategoryId("")}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-semibold shrink-0 cursor-pointer"
-              >
-                <span>{formatCategoryName(activeCategoryName, language)}</span>
-                <X className="w-3 h-3" />
-              </button>
-            )}
-            {selectedType && (
-              <button
-                type="button"
-                onClick={() => setSelectedType("")}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-semibold shrink-0 cursor-pointer"
-              >
-                <span>{selectedType === "EXPENSE" ? t("expense") : t("income")}</span>
-                <X className="w-3 h-3" />
-              </button>
-            )}
-            {(fromDate || toDate) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFromDate("");
-                  setToDate("");
+        {/* Filters */}
+        <Card padded={false} className="p-3 sm:p-4 space-y-3">
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+            <div className="relative w-full min-w-0 lg:max-w-xs xl:max-w-sm">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setCurrentPage(1);
+                  setSearchQuery(e.target.value);
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-semibold shrink-0 cursor-pointer"
-              >
-                <span>
-                  {fromDate || "..."} → {toDate || "..."}
-                </span>
-                <X className="w-3 h-3" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-rose-600 dark:text-rose-400 shrink-0 cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>{t("reset_filters")}</span>
-            </button>
-          </div>
-        )}
-
-        {/* Desktop Multi-Filter Bar */}
-        <div className="hidden md:block p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
-              <Filter className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>{language === "vi" ? "Bộ lọc giao dịch" : "Transaction filters"}</span>
-            </div>
-            {activeFilterCount > 0 && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{t("reset_filters")}</span>
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                {language === "vi" ? "Tìm mô tả" : "Search notes"}
-              </label>
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => {
+                placeholder={
+                  language === "vi" ? "Tìm theo mô tả giao dịch..." : "Search transactions..."
+                }
+                aria-label={language === "vi" ? "Tìm kiếm giao dịch" : "Search transactions"}
+                className="w-full min-h-[40px] rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-10 pr-9 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
                     setCurrentPage(1);
-                    setSearchQuery(e.target.value);
+                    setSearchQuery("");
                   }}
-                  placeholder={language === "vi" ? "Từ khóa..." : "Keyword..."}
-                  className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
+                  aria-label={language === "vi" ? "Xóa tìm kiếm" : "Clear search"}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex w-7 h-7 items-center justify-center rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                {language === "vi" ? "Ví tài chính" : "Wallet"}
-              </label>
-              <select
-                value={selectedWalletId}
-                onChange={(e) => handleWalletChange(e.target.value)}
-                disabled={isLoadingOptions}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-              >
-                <option value="">{language === "vi" ? "Tất cả ví" : "All wallets"}</option>
-                {wallets.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                {language === "vi" ? "Danh mục" : "Category"}
-              </label>
-              <select
-                value={selectedCategoryId}
-                onChange={(e) => {
-                  setCurrentPage(1);
-                  setSelectedCategoryId(e.target.value);
-                }}
-                disabled={isLoadingOptions}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-              >
-                <option value="">{language === "vi" ? "Tất cả danh mục" : "All categories"}</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {formatCategoryName(c.name, language)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                {language === "vi" ? "Loại giao dịch" : "Type"}
-              </label>
-              <select
-                value={selectedType}
-                onChange={(e) => {
-                  setCurrentPage(1);
-                  setSelectedType(e.target.value as "" | "INCOME" | "EXPENSE");
-                }}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-              >
-                <option value="">{t("all")}</option>
-                <option value="EXPENSE">{t("expense")}</option>
-                <option value="INCOME">{t("income")}</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                {language === "vi" ? "Từ ngày" : "From date"}
-              </label>
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => {
-                  setCurrentPage(1);
-                  setFromDate(e.target.value);
-                }}
-                className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                {language === "vi" ? "Đến ngày" : "To date"}
-              </label>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => {
-                  setCurrentPage(1);
-                  setToDate(e.target.value);
-                }}
-                className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-              />
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {typeOptions.map((option) => (
+                <Pill
+                  key={option.value || "all"}
+                  active={selectedType === option.value}
+                  onClick={() => {
+                    setCurrentPage(1);
+                    setSelectedType(option.value);
+                  }}
+                  className="shrink-0 whitespace-nowrap"
+                >
+                  {option.label}
+                </Pill>
+              ))}
             </div>
           </div>
-        </div>
 
-        {error && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" strokeWidth={2} />
-              <span>{error}</span>
-            </div>
-            <button
-              type="button"
-              onClick={loadTransactions}
-              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-rose-100 dark:bg-rose-500/20 border border-rose-300 dark:border-rose-500/40 font-bold hover:bg-rose-200 dark:hover:bg-rose-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>{t("retry")}</span>
-            </button>
-          </div>
-        )}
-
-        <div className="min-h-[360px]">
-          {isLoadingTx ? (
-            <div className="h-72 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm gap-2 animate-pulse">
-              <Loader2 className="w-5 h-5 animate-spin text-emerald-600 dark:text-emerald-400" />
-              <span>{t("loading")}</span>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <RecentTransactions
-                transactions={transactions}
-                onEditTransaction={openEditTxModal}
-                onDeleteTransaction={handleDeleteTransaction}
-                pageSize={20}
-                maxHeightClass="max-h-none"
-              />
-
-              {paginationMeta && paginationMeta.pages > 1 && (
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={currentPage <= 1}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                {language === "vi" ? "Ví" : "Wallet"}
+              </span>
+              {isLoadingOptions ? (
+                <Skeleton className="h-7 w-28 rounded-full" />
+              ) : (
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <Pill
+                    active={!selectedWalletId}
+                    onClick={() => handleWalletChange("")}
+                    className="shrink-0 whitespace-nowrap"
                   >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span>{t("previous_page")}</span>
-                  </button>
-                  <span className="font-mono text-slate-600 dark:text-slate-400">
-                    {t("page_label")} {paginationMeta.page} / {paginationMeta.pages} ({paginationMeta.total}{" "}
-                    {language === "vi" ? "giao dịch" : "records"})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.min(paginationMeta.pages, p + 1))}
-                    disabled={currentPage >= paginationMeta.pages}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    <span>{t("next_page")}</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                    {language === "vi" ? "Tất cả ví" : "All wallets"}
+                  </Pill>
+                  {wallets.map((wallet) => (
+                    <Pill
+                      key={wallet.id}
+                      active={selectedWalletId === wallet.id}
+                      onClick={() => handleWalletChange(wallet.id)}
+                      className="shrink-0 whitespace-nowrap"
+                    >
+                      {wallet.name}
+                    </Pill>
+                  ))}
                 </div>
               )}
             </div>
-          )}
-        </div>
+
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                {language === "vi" ? "Danh mục" : "Category"}
+              </span>
+              {isLoadingOptions ? (
+                <Skeleton className="h-7 w-32 rounded-full" />
+              ) : (
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <Pill
+                    active={!selectedCategoryId}
+                    onClick={() => {
+                      setCurrentPage(1);
+                      setSelectedCategoryId("");
+                    }}
+                    className="shrink-0 whitespace-nowrap"
+                  >
+                    {t("all")}
+                  </Pill>
+                  {categories.map((category) => (
+                    <Pill
+                      key={category.id}
+                      active={selectedCategoryId === category.id}
+                      onClick={() => {
+                        setCurrentPage(1);
+                        setSelectedCategoryId(category.id);
+                      }}
+                      className="shrink-0 whitespace-nowrap"
+                    >
+                      {formatCategoryName(category.name, language)}
+                    </Pill>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <label className="flex min-w-0 items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 min-h-[40px] focus-within:border-emerald-500">
+                <CalendarDays className="w-3.5 h-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                  {language === "vi" ? "Từ ngày" : "From"}
+                </span>
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => {
+                    setCurrentPage(1);
+                    setFromDate(e.target.value);
+                  }}
+                  aria-label={language === "vi" ? "Từ ngày" : "From date"}
+                  className="min-w-0 flex-1 bg-transparent text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
+                />
+              </label>
+
+              <label className="flex min-w-0 items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 min-h-[40px] focus-within:border-emerald-500">
+                <CalendarDays className="w-3.5 h-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                  {language === "vi" ? "Đến ngày" : "To"}
+                </span>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => {
+                    setCurrentPage(1);
+                    setToDate(e.target.value);
+                  }}
+                  aria-label={language === "vi" ? "Đến ngày" : "To date"}
+                  className="min-w-0 flex-1 bg-transparent text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
+                />
+              </label>
+            </div>
+
+            {activeFilterCount > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleResetFilters}
+                className="self-start sm:self-auto shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{t("reset_filters")}</span>
+              </Button>
+            )}
+          </div>
+        </Card>
+
+        {error && (
+          <div
+            role="alert"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertCircle
+                className="w-4 h-4 mt-0.5 shrink-0 text-rose-600 dark:text-rose-400"
+                strokeWidth={2}
+              />
+              <span className="min-w-0 break-words">{error}</span>
+            </div>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={loadTransactions}
+              className="self-start sm:self-auto shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{t("retry")}</span>
+            </Button>
+          </div>
+        )}
+
+        {isLoadingTx ? (
+          <Card padded={false} className="p-2 sm:p-3">
+            <div className="space-y-0.5" aria-hidden="true">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="flex items-center gap-2.5 sm:gap-3 rounded-2xl p-2.5 sm:p-3"
+                >
+                  <Skeleton className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl shrink-0" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-3 w-2/3 max-w-[220px]" />
+                    <Skeleton className="h-2.5 w-1/3 max-w-[140px]" />
+                  </div>
+                  <div className="shrink-0 space-y-1.5">
+                    <Skeleton className="h-3.5 w-20 ml-auto" />
+                    <Skeleton className="h-2.5 w-14 ml-auto" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : transactions.length === 0 ? (
+          !error && (
+            <Card padded={false}>
+              <EmptyState
+                icon={Inbox}
+                title={
+                  activeFilterCount > 0
+                    ? language === "vi"
+                      ? "Không tìm thấy giao dịch"
+                      : "No matching transactions"
+                    : t("no_transactions_yet")
+                }
+                description={
+                  activeFilterCount > 0
+                    ? language === "vi"
+                      ? "Thử nới lỏng bộ lọc hoặc thêm một giao dịch mới."
+                      : "Try relaxing the filters or add a new transaction."
+                    : language === "vi"
+                    ? "Thêm giao dịch đầu tiên để bắt đầu theo dõi dòng tiền."
+                    : "Add your first transaction to start tracking your money."
+                }
+                action={
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {activeFilterCount > 0 && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleResetFilters}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{t("reset_filters")}</span>
+                      </Button>
+                    )}
+                    <Button type="button" size="sm" onClick={handleAddTransaction}>
+                      <Plus className="w-4 h-4" />
+                      <span>{t("add_tx_btn")}</span>
+                    </Button>
+                  </div>
+                }
+              />
+            </Card>
+          )
+        ) : (
+          <div className="space-y-3">
+            <Card padded={false} className="p-2 sm:p-3">
+              <ul className="space-y-0.5">
+                {transactions.map((tx) => {
+                  const isIncome = tx.type === "income";
+                  return (
+                    <li
+                      key={tx.id}
+                      className="group flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-transparent p-2.5 sm:p-3 transition-colors hover:border-slate-200/80 dark:hover:border-slate-700/70 hover:bg-slate-50/80 dark:hover:bg-slate-950/50"
+                    >
+                      <span
+                        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                          isIncome
+                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                        }`}
+                      >
+                        <CategoryIcon name={tx.category} className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          {tx.description}
+                        </p>
+                        <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="truncate">
+                            {formatCategoryName(tx.category, language)}
+                          </span>
+                          <span
+                            className="shrink-0 text-slate-300 dark:text-slate-600"
+                            aria-hidden="true"
+                          >
+                            ·
+                          </span>
+                          <span className="truncate">{tx.wallet}</span>
+                        </p>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <p
+                          className={`whitespace-nowrap text-[13px] sm:text-sm font-bold tabular-nums ${
+                            isIncome
+                              ? "text-emerald-700 dark:text-emerald-300"
+                              : "text-slate-900 dark:text-slate-100"
+                          }`}
+                        >
+                          {isIncome ? "+" : "−"}
+                          {tx.amount.toLocaleString(language === "vi" ? "vi-VN" : "en-US")} ₫
+                        </p>
+                        <div className="mt-1 flex items-center justify-end gap-1.5">
+                          <span className="whitespace-nowrap text-[10px] text-slate-400 dark:text-slate-500">
+                            {formatTransactionDate(tx.date)}
+                          </span>
+                          <StatusBadge tone={isIncome ? "success" : "neutral"}>
+                            {isIncome
+                              ? language === "vi"
+                                ? "Thu"
+                                : "Income"
+                              : language === "vi"
+                              ? "Chi"
+                              : "Expense"}
+                          </StatusBadge>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 flex-col items-center gap-0.5 sm:flex-row md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                        <button
+                          type="button"
+                          onClick={() => openEditTxModal(tx)}
+                          aria-label={`${t("edit")} ${tx.description}`}
+                          title={t("edit")}
+                          className="inline-flex w-8 h-8 items-center justify-center rounded-xl text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:text-emerald-300 dark:hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" strokeWidth={1.8} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTransaction(tx.id)}
+                          aria-label={`${t("delete")} ${tx.description}`}
+                          title={t("delete")}
+                          className="inline-flex w-8 h-8 items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-300 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.8} />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+
+            {paginationMeta && paginationMeta.pages > 1 && (
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                  disabled={currentPage <= 1}
+                  className="shrink-0"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span className="hidden sm:inline">{t("previous_page")}</span>
+                </Button>
+                <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                  {t("page_label")} {paginationMeta.page} / {paginationMeta.pages}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    setCurrentPage((page) => Math.min(paginationMeta.pages, page + 1))
+                  }
+                  disabled={currentPage >= paginationMeta.pages}
+                  className="shrink-0"
+                >
+                  <span className="hidden sm:inline">{t("next_page")}</span>
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
       </main>
-
-      {/* Mobile Filter Bottom Sheet */}
-      <ResponsiveModal
-        isOpen={isMobileFilterOpen}
-        onClose={() => setIsMobileFilterOpen(false)}
-        title={language === "vi" ? "Bộ lọc giao dịch" : "Filter Transactions"}
-        icon={<Filter className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-        footer={
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="w-1/3 min-h-[44px] py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              {t("reset_filters")}
-            </button>
-            <button
-              type="button"
-              onClick={applyMobileFilters}
-              className="w-2/3 min-h-[44px] py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-xs cursor-pointer active:scale-[0.98]"
-            >
-              {t("apply_filters")}
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-              {language === "vi" ? "Ví tài chính" : "Wallet"}
-            </label>
-            <select
-              value={draftWalletId}
-              onChange={(e) => setDraftWalletId(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-            >
-              <option value="">{language === "vi" ? "Tất cả ví" : "All wallets"}</option>
-              {wallets.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-              {language === "vi" ? "Danh mục" : "Category"}
-            </label>
-            <select
-              value={draftCategoryId}
-              onChange={(e) => setDraftCategoryId(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-            >
-              <option value="">{language === "vi" ? "Tất cả danh mục" : "All categories"}</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {formatCategoryName(c.name, language)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-              {language === "vi" ? "Loại giao dịch" : "Type"}
-            </label>
-            <select
-              value={draftType}
-              onChange={(e) => setDraftType(e.target.value as "" | "INCOME" | "EXPENSE")}
-              className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-            >
-              <option value="">{t("all")}</option>
-              <option value="EXPENSE">{t("expense")}</option>
-              <option value="INCOME">{t("income")}</option>
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                {language === "vi" ? "Từ ngày" : "From date"}
-              </label>
-              <input
-                type="date"
-                value={draftFromDate}
-                onChange={(e) => setDraftFromDate(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                {language === "vi" ? "Đến ngày" : "To date"}
-              </label>
-              <input
-                type="date"
-                value={draftToDate}
-                onChange={(e) => setDraftToDate(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-          </div>
-        </div>
-      </ResponsiveModal>
 
       {/* Edit Transaction Modal */}
       <ResponsiveModal

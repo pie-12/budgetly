@@ -70,5 +70,8 @@ export default function CategoryIcon({
   size,
 }: CategoryIconProps) {
   const IconComponent = getCategoryLucideIcon(name || icon);
+  // The lucide icon comes from a lookup table, so React sees a new component
+  // identity on each render; it is a stable reference per category name.
+  // eslint-disable-next-line react-hooks/static-components
   return <IconComponent className={className} size={size} strokeWidth={1.8} />;
 }

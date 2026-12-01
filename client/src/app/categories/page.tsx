@@ -4,6 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import UserShell from "@/components/layout/UserShell";
 import CategoryIcon from "@/components/common/CategoryIcon";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import SectionHeader from "@/components/ui/SectionHeader";
+import Button from "@/components/ui/Button";
+import Pill from "@/components/ui/Pill";
+import StatusBadge from "@/components/ui/StatusBadge";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
 import { api, ApiCategory, getErrorMessage } from "@/services/api";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import {
@@ -222,62 +228,51 @@ export default function CategoriesPage() {
 
   const systemCategories = filteredCategories.filter((c) => c.is_default);
   const personalCategories = filteredCategories.filter((c) => !c.is_default);
+  const personalCount = categories.filter((c) => !c.is_default).length;
+  const systemCount = categories.length - personalCount;
+  const hasFilters = search.trim().length > 0 || typeFilter !== "ALL";
 
-  const renderCategoryCard = (cat: ApiCategory) => (
-    <div
-      key={cat.id}
-      className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col justify-between gap-4 transition-colors duration-200"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0">
-            <CategoryIcon name={cat.name} icon={cat.icon || undefined} className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-              {formatCategoryName(cat.name, language)}
-            </h4>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded border inline-block mt-1 ${
-                cat.type === "INCOME"
-                  ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20"
-                  : "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/20"
-              }`}
-            >
-              {cat.type === "INCOME" ? t("income") : t("expense")}
-            </span>
-          </div>
-        </div>
+  const renderCategoryCard = (cat: ApiCategory) => {
+    const isIncome = cat.type === "INCOME";
+    const isDefault = cat.is_default;
+    const roleLabel = isDefault
+      ? language === "vi"
+        ? "Hệ thống"
+        : "System"
+      : language === "vi"
+      ? "Cá nhân"
+      : "Personal";
 
-        <div className="flex items-center gap-1 shrink-0">
+    return (
+      <article
+        key={cat.id}
+        className="group relative flex min-w-0 flex-col gap-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm shadow-black/[0.03] transition-all duration-200 hover:border-emerald-300 dark:hover:border-emerald-500/40 hover:shadow-md sm:hover:-translate-y-0.5"
+      >
+        <div className="flex items-start justify-between gap-2">
           <span
-            className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-              cat.is_default
-                ? "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-                : "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30"
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${
+              isIncome
+                ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-500/20"
+                : "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 border-rose-200/70 dark:border-rose-500/20"
             }`}
           >
-            {cat.is_default ? <Lock className="w-2.5 h-2.5" /> : <User className="w-2.5 h-2.5" />}
-            <span>
-              {cat.is_default
-                ? language === "vi"
-                  ? "Hệ thống"
-                  : "System"
-                : language === "vi"
-                ? "Cá nhân"
-                : "Personal"}
-            </span>
+            <CategoryIcon
+              name={cat.name}
+              icon={cat.icon || undefined}
+              className="w-5 h-5"
+            />
           </span>
-          {!cat.is_default && (
-            <>
+
+          {!isDefault && (
+            <div className="flex items-center gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
               <button
                 type="button"
                 onClick={() => openEditModal(cat)}
                 title={t("edit")}
                 aria-label={`${t("edit")} ${cat.name}`}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="inline-flex min-w-[32px] min-h-[32px] items-center justify-center rounded-xl text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
               >
-                <Pencil className="w-3.5 h-3.5" />
+                <Pencil className="w-3.5 h-3.5" strokeWidth={1.8} />
               </button>
               <button
                 type="button"
@@ -287,20 +282,51 @@ export default function CategoriesPage() {
                 }}
                 title={t("delete")}
                 aria-label={`${t("delete")} ${cat.name}`}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                className="inline-flex min-w-[32px] min-h-[32px] items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/40"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.8} />
               </button>
-            </>
+            </div>
           )}
         </div>
-      </div>
-    </div>
-  );
+
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                cat.color || "bg-emerald-500"
+              }`}
+            />
+            <h4
+              className="truncate text-sm font-bold text-slate-900 dark:text-slate-100"
+              title={formatCategoryName(cat.name, language)}
+            >
+              {formatCategoryName(cat.name, language)}
+            </h4>
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <StatusBadge tone={isIncome ? "success" : "danger"}>
+              {isIncome ? t("income") : t("expense")}
+            </StatusBadge>
+            <StatusBadge tone={isDefault ? "neutral" : "info"}>
+              {isDefault ? (
+                <Lock className="w-2.5 h-2.5" />
+              ) : (
+                <User className="w-2.5 h-2.5" />
+              )}
+              <span>{roleLabel}</span>
+            </StatusBadge>
+          </div>
+        </div>
+      </article>
+    );
+  };
 
   return (
     <UserShell categories={categories} onTransactionCreated={loadData}>
-      <main className="flex-1 p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8">
+      <main className="flex-1 w-full max-w-[1400px] mx-auto p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8">
         {toastMessage && (
           <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 px-4 py-3 bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 rounded-xl shadow-lg text-xs font-medium max-w-[calc(100vw-2rem)]">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -308,54 +334,49 @@ export default function CategoriesPage() {
           </div>
         )}
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          <div>
-            <h2 className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
-              {language === "vi" ? "Danh mục thu chi" : "Income & Expense Categories"}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {language === "vi"
-                ? "Quản lý danh mục cá nhân và xem bộ danh mục mặc định của hệ thống"
-                : "Manage your personal categories and view protected system default categories"}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="min-h-[42px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-all active:scale-95 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{language === "vi" ? "Thêm danh mục cá nhân" : "Add Personal Category"}</span>
-          </button>
-        </div>
+        <SectionHeader
+          title={language === "vi" ? "Danh mục thu chi" : "Income & Expense Categories"}
+          subtitle={
+            isLoading
+              ? t("loading")
+              : language === "vi"
+              ? `${categories.length} danh mục · ${personalCount} cá nhân · ${systemCount} hệ thống`
+              : `${categories.length} categories · ${personalCount} personal · ${systemCount} system`
+          }
+          action={
+            <Button type="button" onClick={openAddModal}>
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">
+                {language === "vi" ? "Thêm danh mục cá nhân" : "Add Personal Category"}
+              </span>
+              <span className="sm:hidden">{language === "vi" ? "Thêm" : "Add"}</span>
+            </Button>
+          }
+        />
 
         {/* Search & Type Filter */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="relative flex-1 sm:max-w-sm">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 sm:p-3.5 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs">
+          <div className="relative flex-1 min-w-0 sm:max-w-xs">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={language === "vi" ? "Tìm kiếm danh mục..." : "Search categories..."}
-              className="w-full min-h-[40px] pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
+              aria-label={language === "vi" ? "Tìm kiếm danh mục" : "Search categories"}
+              className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
             />
           </div>
 
-          <div className="grid grid-cols-3 sm:flex p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(["ALL", "EXPENSE", "INCOME"] as const).map((mode) => (
-              <button
+              <Pill
                 key={mode}
-                type="button"
+                active={typeFilter === mode}
                 onClick={() => setTypeFilter(mode)}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer text-center ${
-                  typeFilter === mode
-                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
               >
                 {mode === "ALL" ? t("all") : mode === "EXPENSE" ? t("expense") : t("income")}
-              </button>
+              </Pill>
             ))}
           </div>
         </div>
@@ -378,31 +399,75 @@ export default function CategoriesPage() {
         )}
 
         {isLoading ? (
-          <div className="h-48 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm gap-2 animate-pulse">
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-600 dark:text-emerald-400" />
-            <span>{t("loading")}</span>
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+            {Array.from({ length: 8 }).map((_, key) => (
+              <div
+                key={key}
+                className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5"
+              >
+                <Skeleton className="h-11 w-11" />
+                <Skeleton className="mt-4 h-3.5 w-3/4" />
+                <Skeleton className="mt-3 h-5 w-20" />
+              </div>
+            ))}
+          </div>
+        ) : filteredCategories.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            {categories.length === 0 ? (
+              <EmptyState
+                icon={Tags}
+                title={language === "vi" ? "Chưa có danh mục nào" : "No categories yet"}
+                description={
+                  language === "vi"
+                    ? "Tạo danh mục cá nhân đầu tiên để phân loại khoản thu chi."
+                    : "Create your first personal category to classify income and expenses."
+                }
+                action={
+                  <Button type="button" onClick={openAddModal}>
+                    <Plus className="w-4 h-4" />
+                    {language === "vi" ? "Thêm danh mục cá nhân" : "Add Personal Category"}
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={Search}
+                title={
+                  language === "vi"
+                    ? "Không tìm thấy danh mục phù hợp"
+                    : "No matching categories"
+                }
+                description={
+                  language === "vi"
+                    ? "Thử từ khóa khác hoặc đổi bộ lọc loại danh mục."
+                    : "Try another keyword or change the category type filter."
+                }
+              />
+            )}
           </div>
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-6 sm:space-y-8">
             {/* Personal Categories Section */}
             <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <User className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>
-                    {language === "vi" ? "Danh mục cá nhân của bạn" : "Your Personal Categories"} ({personalCategories.length})
-                  </span>
-                </h3>
-              </div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+                <User className="w-4 h-4 text-emerald-700 dark:text-emerald-300" />
+                <span>
+                  {language === "vi" ? "Danh mục cá nhân của bạn" : "Your Personal Categories"} ({personalCategories.length})
+                </span>
+              </h3>
 
               {personalCategories.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
-                  {language === "vi"
+                <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                  {hasFilters
+                    ? language === "vi"
+                      ? "Không có danh mục cá nhân nào khớp bộ lọc hiện tại."
+                      : "No personal categories match the current filters."
+                    : language === "vi"
                     ? "Bạn chưa tạo danh mục cá nhân nào. Nhấn \"Thêm danh mục cá nhân\" để tạo mới."
                     : "You have no personal categories yet. Click \"Add Personal Category\" to create one."}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                   {personalCategories.map(renderCategoryCard)}
                 </div>
               )}
@@ -410,21 +475,19 @@ export default function CategoriesPage() {
 
             {/* System Default Categories Section */}
             <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                  <span>
-                    {language === "vi" ? "Danh mục mặc định hệ thống" : "System Default Categories"} ({systemCategories.length})
-                  </span>
-                </h3>
-              </div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+                <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                <span>
+                  {language === "vi" ? "Danh mục mặc định hệ thống" : "System Default Categories"} ({systemCategories.length})
+                </span>
+              </h3>
 
               {systemCategories.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
                   {language === "vi" ? "Không tìm thấy danh mục phù hợp." : "No matching categories found."}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                   {systemCategories.map(renderCategoryCard)}
                 </div>
               )}

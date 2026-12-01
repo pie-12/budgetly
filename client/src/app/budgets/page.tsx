@@ -4,6 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import UserShell from "@/components/layout/UserShell";
 import CategoryIcon from "@/components/common/CategoryIcon";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import Card from "@/components/ui/Card";
+import SectionHeader from "@/components/ui/SectionHeader";
+import StatCard from "@/components/ui/StatCard";
+import Pill from "@/components/ui/Pill";
+import StatusBadge from "@/components/ui/StatusBadge";
+import ProgressBar from "@/components/ui/ProgressBar";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { api, ApiBudget, ApiCategory, getErrorMessage, toNumber } from "@/services/api";
 import {
   Target,
@@ -11,14 +20,16 @@ import {
   AlertCircle,
   RefreshCw,
   Loader2,
-  AlertTriangle,
-  CheckCircle2,
   Pencil,
   Trash2,
+  Calendar,
+  ArrowUpRight,
+  PiggyBank,
 } from "lucide-react";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 
 const currentMonth = new Date().toISOString().slice(0, 7);
+const currentMonthLabel = `${currentMonth.slice(5, 7)}/${currentMonth.slice(0, 4)}`;
 
 export default function BudgetsPage() {
   const { t, language } = useLanguage();
@@ -134,196 +145,253 @@ export default function BudgetsPage() {
     }
   };
 
+  // Presentation only: totals derived from the budgets already loaded above.
+  const totalLimit = budgets.reduce((sum, budget) => sum + toNumber(budget.amount_limit), 0);
+  const totalSpent = budgets.reduce((sum, budget) => sum + toNumber(budget.spent_amount), 0);
+  const totalRemaining = budgets.reduce(
+    (sum, budget) =>
+      sum + Math.max(toNumber(budget.amount_limit) - toNumber(budget.spent_amount), 0),
+    0
+  );
+  const usagePercent = totalLimit > 0 ? Math.round((totalSpent / totalLimit) * 100) : 0;
+  const hasBudgets = budgets.length > 0;
+
   return (
     <UserShell onTransactionCreated={loadData}>
-      <main className="flex-1 p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          <div>
-            <h2 className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
-              {t("budgets_title")}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {t("budgets_subtitle")}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleOpenBudgetModal()}
-            className="min-h-[42px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-all active:scale-95 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{t("set_budget")}</span>
-          </button>
-        </div>
-
-        {error && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" strokeWidth={2} />
-              <span>{error}</span>
-            </div>
-            <button
-              type="button"
-              onClick={loadData}
-              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-rose-100 dark:bg-rose-500/20 border border-rose-300 dark:border-rose-500/40 font-bold hover:bg-rose-200 dark:hover:bg-rose-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>{t("retry")}</span>
-            </button>
-          </div>
-        )}
-
-        {isLoading ? (
-          <div className="h-48 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm gap-2 animate-pulse">
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-600 dark:text-emerald-400" />
-            <span>{t("loading")}</span>
-          </div>
-        ) : budgets.length === 0 ? (
-          <div className="h-48 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 text-sm px-4 text-center gap-2">
-            <Target className="w-7 h-7 opacity-40" />
-            <span>
-              {language === "vi"
-                ? `Chưa có ngân sách nào được thiết lập cho tháng ${currentMonth}.`
-                : `No budgets configured yet for ${currentMonth}.`}
-            </span>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-            {budgets.map((budget) => {
-              const cap = toNumber(budget.amount_limit);
-              const spent = toNumber(budget.spent_amount);
-              const rawPct = cap > 0 ? (spent / cap) * 100 : 0;
-              const percentage = Math.min(rawPct, 100);
-              const isExceeded = rawPct >= 100;
-              const isWarning = rawPct >= 85 && rawPct < 100;
-
-              return (
-                <div
-                  key={budget.id}
-                  className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3.5 sm:space-y-4 transition-colors duration-200"
+      <main className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[1400px] space-y-5 p-3.5 sm:space-y-6 sm:p-6 lg:p-8">
+          <SectionHeader
+            title={t("budgets_title")}
+            subtitle={t("budgets_subtitle")}
+            className="flex-col sm:flex-row sm:items-start"
+            action={
+              <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+                <Pill className="shrink-0 font-mono tabular-nums">
+                  <Calendar className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.9} />
+                  {currentMonthLabel}
+                </Pill>
+                <Button
+                  type="button"
+                  onClick={() => handleOpenBudgetModal()}
+                  className="shrink-0 text-xs font-bold"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-                        <CategoryIcon name={budget.category_name} icon={budget.category_icon} className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 truncate">
-                          {formatCategoryName(budget.category_name, language)}
-                        </h4>
-                        <span className="text-[11px] text-slate-400 font-mono">
-                          {budget.month_year}
-                        </span>
-                      </div>
-                    </div>
+                  <Plus className="h-3.5 w-3.5" />
+                  {t("set_budget")}
+                </Button>
+              </div>
+            }
+          />
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border ${
-                          isExceeded
-                            ? "bg-rose-50 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 border-rose-200 dark:border-rose-500/40"
-                            : isWarning
-                            ? "bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300 border-amber-200 dark:border-amber-500/40"
-                            : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30"
-                        }`}
-                      >
-                        {isExceeded ? (
-                          <AlertCircle className="w-3.5 h-3.5" />
-                        ) : isWarning ? (
-                          <AlertTriangle className="w-3.5 h-3.5" />
-                        ) : (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        )}
-                        <span>{rawPct.toFixed(0)}%</span>
-                      </span>
+          {error && (
+            <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 sm:flex-row sm:items-center sm:justify-between dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={2} />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadData} className="self-start sm:self-auto">
+                <RefreshCw className="h-3.5 w-3.5" />
+                {t("retry")}
+              </Button>
+            </div>
+          )}
 
-                      <button
-                        type="button"
-                        onClick={() => handleOpenBudgetModal(budget.category_id, cap)}
-                        title={t("edit")}
-                        aria-label={`${t("edit")} ${budget.category_name}`}
-                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleteError(null);
-                          setBudgetToDelete(budget);
-                        }}
-                        title={t("delete")}
-                        aria-label={`${t("delete")} ${budget.category_name}`}
-                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap justify-between items-baseline gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    <span>
-                      {language === "vi" ? "Đã chi:" : "Spent:"}{" "}
-                      <b className="text-slate-900 dark:text-slate-100 tabular-nums">
-                        {spent.toLocaleString("vi-VN")} ₫
-                      </b>
-                    </span>
-                    <span>
-                      {language === "vi" ? "Hạn mức:" : "Limit:"}{" "}
-                      <b className="text-slate-700 dark:text-slate-300 tabular-nums">
-                        {cap.toLocaleString("vi-VN")} ₫
-                      </b>
-                    </span>
-                  </div>
-
-                  {/* Visual Progress Bar */}
-                  <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-300 rounded-full ${
-                        isExceeded
-                          ? "bg-rose-500"
-                          : isWarning
-                          ? "bg-amber-500"
-                          : "bg-emerald-500"
-                      }`}
-                      style={{ width: `${percentage}%` }}
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                    <span>
-                      {language === "vi" ? "Còn lại:" : "Remaining:"}{" "}
-                      <strong className="text-slate-700 dark:text-slate-300 font-mono tabular-nums">
-                        {Math.max(cap - spent, 0).toLocaleString("vi-VN")} ₫
-                      </strong>
-                    </span>
-                    {isExceeded ? (
-                      <span className="text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          {language === "vi"
-                            ? `Vượt mức +${(spent - cap).toLocaleString("vi-VN")} ₫`
-                            : `Exceeded +${(spent - cap).toLocaleString("vi-VN")} ₫`}
-                        </span>
-                      </span>
-                    ) : isWarning ? (
-                      <span className="text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                        <span>{language === "vi" ? "Sắp chạm hạn mức" : "Near limit"}</span>
-                      </span>
-                    ) : (
-                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>{language === "vi" ? "Trong tầm kiểm soát" : "On track"}</span>
-                      </span>
-                    )}
-                  </div>
+          {isLoading ? (
+            <div className="space-y-4 sm:space-y-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+                <Skeleton className="h-24 rounded-3xl" />
+                <Skeleton className="h-24 rounded-3xl" />
+                <Skeleton className="col-span-2 h-24 rounded-3xl sm:col-span-1" />
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+                {[0, 1, 2, 3, 4, 5].map((key) => (
+                  <Skeleton key={key} className="h-[190px] rounded-3xl" />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              {hasBudgets && (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+                  <StatCard
+                    label={language === "vi" ? "Tổng hạn mức" : "Total limit"}
+                    value={`${totalLimit.toLocaleString("vi-VN")} ₫`}
+                    hint={
+                      language === "vi"
+                        ? `${budgets.length} danh mục`
+                        : `${budgets.length} categories`
+                    }
+                    icon={Target}
+                  />
+                  <StatCard
+                    label={language === "vi" ? "Đã chi" : "Total spent"}
+                    value={`${totalSpent.toLocaleString("vi-VN")} ₫`}
+                    hint={
+                      language === "vi"
+                        ? `${usagePercent}% hạn mức`
+                        : `${usagePercent}% of limit`
+                    }
+                    icon={ArrowUpRight}
+                    tone="sage"
+                  />
+                  <StatCard
+                    label={language === "vi" ? "Còn lại" : "Remaining"}
+                    value={`${totalRemaining.toLocaleString("vi-VN")} ₫`}
+                    hint={
+                      language === "vi"
+                        ? "Trong hạn mức tháng này"
+                        : "Left within this month"
+                    }
+                    icon={PiggyBank}
+                    tone="dark"
+                    className="col-span-2 sm:col-span-1"
+                  />
                 </div>
-              );
-            })}
-          </div>
-        )}
+              )}
+
+              {!hasBudgets ? (
+                <Card padded={false} className="border-dashed">
+                  <EmptyState
+                    icon={Target}
+                    title={language === "vi" ? "Chưa có ngân sách nào" : "No budgets yet"}
+                    description={
+                      language === "vi"
+                        ? `Chưa có ngân sách nào được thiết lập cho tháng ${currentMonth}.`
+                        : `No budgets configured yet for ${currentMonth}.`
+                    }
+                    action={
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => handleOpenBudgetModal()}
+                        className="font-bold"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        {t("set_budget")}
+                      </Button>
+                    }
+                  />
+                </Card>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+                  {budgets.map((budget) => {
+                    const cap = toNumber(budget.amount_limit);
+                    const spent = toNumber(budget.spent_amount);
+                    const rawPct = cap > 0 ? (spent / cap) * 100 : 0;
+                    const isExceeded = rawPct >= 100;
+                    const isWarning = rawPct >= 85 && rawPct < 100;
+                    const remaining = Math.max(cap - spent, 0);
+
+                    return (
+                      <Card
+                        key={budget.id}
+                        className="flex min-w-0 flex-col gap-3.5 transition-shadow hover:shadow-md"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-200/70 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
+                              <CategoryIcon
+                                name={budget.category_name}
+                                icon={budget.category_icon}
+                                className="h-4 w-4"
+                              />
+                            </span>
+                            <div className="min-w-0">
+                              <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                                {formatCategoryName(budget.category_name, language)}
+                              </h3>
+                              <p className="font-mono text-[11px] text-slate-400 dark:text-slate-500">
+                                {budget.month_year}
+                              </p>
+                            </div>
+                          </div>
+
+                          <StatusBadge tone={isExceeded ? "danger" : isWarning ? "warning" : "success"}>
+                            {isExceeded
+                              ? language === "vi"
+                                ? "Vượt mức"
+                                : "Exceeded"
+                              : isWarning
+                              ? language === "vi"
+                                ? "Cảnh báo"
+                                : "Warning"
+                              : language === "vi"
+                              ? "Trong mức"
+                              : "On track"}
+                          </StatusBadge>
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400 dark:text-slate-500">
+                            {language === "vi" ? "Đã chi" : "Spent"}
+                          </p>
+                          <p
+                            className={`truncate text-2xl font-extrabold tracking-tight tabular-nums sm:text-[26px] ${
+                              isExceeded
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-slate-900 dark:text-white"
+                            }`}
+                          >
+                            {spent.toLocaleString("vi-VN")} ₫
+                          </p>
+                        </div>
+
+                        <ProgressBar
+                          value={rawPct}
+                          label={`${spent.toLocaleString("vi-VN")} ₫ / ${cap.toLocaleString(
+                            "vi-VN"
+                          )} ₫`}
+                        />
+
+                        <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
+                          <p className="min-w-0 truncate text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                            {isExceeded ? (
+                              <span className="font-bold text-rose-600 dark:text-rose-400">
+                                {language === "vi" ? "Vượt +" : "Over +"}
+                                {(spent - cap).toLocaleString("vi-VN")} ₫
+                              </span>
+                            ) : (
+                              <>
+                                {language === "vi" ? "Còn lại " : "Left "}
+                                <strong className="font-bold text-slate-700 dark:text-slate-200">
+                                  {remaining.toLocaleString("vi-VN")} ₫
+                                </strong>
+                              </>
+                            )}
+                          </p>
+
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenBudgetModal(budget.category_id, cap)}
+                              title={t("edit")}
+                              aria-label={`${t("edit")} ${budget.category_name}`}
+                              className="flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-800 dark:hover:text-emerald-400"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteError(null);
+                                setBudgetToDelete(budget);
+                              }}
+                              title={t("delete")}
+                              aria-label={`${t("delete")} ${budget.category_name}`}
+                              className="flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </main>
 
       {/* Set Budget Modal */}
