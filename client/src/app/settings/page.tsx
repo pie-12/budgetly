@@ -1,10 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Sidebar from "@/components/layout/Sidebar";
-import Header from "@/components/layout/Header";
-import AddTransactionModal from "@/components/modals/AddTransactionModal";
-import OCRScanModal from "@/components/modals/OCRScanModal";
+import UserShell from "@/components/layout/UserShell";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -36,11 +33,20 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
 
-  const [fullName, setFullName] = useState(user?.full_name || "");
-  const [email, setEmail] = useState(user?.email || "");
+  const [fullNameOverride, setFullNameOverride] = useState<string | null>(null);
+  const fullName = fullNameOverride ?? (user?.full_name || "");
+  const email = user?.email || "";
+
   const [nlpEnabled, setNlpEnabled] = useState(true);
   const [alertsEnabled, setAlertsEnabled] = useState(true);
   const [ocrAutoTag, setOcrAutoTag] = useState(true);
+  const [isLoadingPrefs, setIsLoadingPrefs] = useState(true);
+  const [savingPrefKey, setSavingPrefKey] = useState<
+    "nlp_enabled" | "alerts_enabled" | "ocr_auto_tag" | null
+  >(null);
+  const [prefsError, setPrefsError] = useState<string | null>(null);
+  const [prefsSavedMessage, setPrefsSavedMessage] = useState<string | null>(null);
+  const [prefsReloadKey, setPrefsReloadKey] = useState(0);
 
   // Profile save state
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -58,15 +64,83 @@ export default function SettingsPage() {
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isOCRModalOpen, setIsOCRModalOpen] = useState(false);
-
   useEffect(() => {
-    if (user) {
-      setFullName(user.full_name || "");
-      setEmail(user.email || "");
+    let cancelled = false;
+    api
+      .getPreferences()
+      .then((res) => {
+        if (!cancelled) {
+          setNlpEnabled(res.data.nlp_enabled);
+          setAlertsEnabled(res.data.alerts_enabled);
+          setOcrAutoTag(res.data.ocr_auto_tag);
+          setPrefsError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPrefsError(
+            getErrorMessage(
+              err,
+              language === "vi"
+                ? "Không thể tải tùy chọn AI từ máy chủ."
+                : "Could not load AI preferences from server."
+            )
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingPrefs(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [prefsReloadKey, language]);
+
+  const handleTogglePreference = async (
+    key: "nlp_enabled" | "alerts_enabled" | "ocr_auto_tag",
+    nextValue: boolean
+  ) => {
+    const previous = {
+      nlp_enabled: nlpEnabled,
+      alerts_enabled: alertsEnabled,
+      ocr_auto_tag: ocrAutoTag,
+    };
+
+    setPrefsError(null);
+    setPrefsSavedMessage(null);
+    setSavingPrefKey(key);
+
+    if (key === "nlp_enabled") setNlpEnabled(nextValue);
+    if (key === "alerts_enabled") setAlertsEnabled(nextValue);
+    if (key === "ocr_auto_tag") setOcrAutoTag(nextValue);
+
+    try {
+      const res = await api.updatePreferences({ [key]: nextValue });
+      setNlpEnabled(res.data.nlp_enabled);
+      setAlertsEnabled(res.data.alerts_enabled);
+      setOcrAutoTag(res.data.ocr_auto_tag);
+      setPrefsSavedMessage(
+        language === "vi" ? "Đã lưu tùy chọn AI." : "AI preference saved."
+      );
+      setTimeout(() => setPrefsSavedMessage(null), 2500);
+    } catch (err) {
+      // Rollback UI state if backend update fails
+      setNlpEnabled(previous.nlp_enabled);
+      setAlertsEnabled(previous.alerts_enabled);
+      setOcrAutoTag(previous.ocr_auto_tag);
+      setPrefsError(
+        getErrorMessage(
+          err,
+          language === "vi"
+            ? "Không thể lưu tùy chọn AI. Đã khôi phục trạng thái trước đó."
+            : "Failed to save preference. Reverted to previous value."
+        )
+      );
+    } finally {
+      setSavingPrefKey(null);
     }
-  }, [user]);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,6 +150,7 @@ export default function SettingsPage() {
     try {
       await api.updateProfile({ full_name: fullName.trim() });
       await refreshUser();
+      setFullNameOverride(null);
       setIsSaved(true);
       setTimeout(() => {
         setIsSaved(false);
@@ -130,15 +205,8 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 transition-colors duration-200">
-      <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0">
-        <Header
-          onOpenAddModal={() => setIsAddModalOpen(true)}
-          onOpenOCRModal={() => setIsOCRModalOpen(true)}
-        />
-
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
+    <UserShell>
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               {t("settings_title")}
@@ -171,7 +239,7 @@ export default function SettingsPage() {
                       <input
                         type="text"
                         value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
+                        onChange={(e) => setFullNameOverride(e.target.value)}
                         className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
                         placeholder="Nhập họ và tên..."
                       />
@@ -456,19 +524,54 @@ export default function SettingsPage() {
 
               {/* AI & Automation Configuration */}
               <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
-                <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                  <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                    <Bot className="w-4 h-4" strokeWidth={2} />
+                <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                      <Bot className="w-4 h-4" strokeWidth={2} />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                        {t("ai_config")}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {language === "vi" ? "Thiết lập các tính năng xử lý ngôn ngữ tự nhiên và phát hiện rủi ro chi tiêu" : "NLP transaction parsing and smart budget anomaly rules"}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
-                      {t("ai_config")}
-                    </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {language === "vi" ? "Thiết lập các tính năng xử lý ngôn ngữ tự nhiên và phát hiện rủi ro chi tiêu" : "NLP transaction parsing and smart budget anomaly rules"}
-                    </p>
-                  </div>
+                  {(isLoadingPrefs || savingPrefKey) && (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                      <span>{language === "vi" ? "Đang đồng bộ..." : "Syncing..."}</span>
+                    </span>
+                  )}
                 </div>
+
+                {prefsError && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{prefsError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsLoadingPrefs(true);
+                        setPrefsError(null);
+                        setPrefsReloadKey((k) => k + 1);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-500/20 font-semibold hover:bg-rose-200 dark:hover:bg-rose-500/30 cursor-pointer shrink-0"
+                    >
+                      {t("retry")}
+                    </button>
+                  </div>
+                )}
+
+                {prefsSavedMessage && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{prefsSavedMessage}</span>
+                  </div>
+                )}
 
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
@@ -486,8 +589,9 @@ export default function SettingsPage() {
                     <input
                       type="checkbox"
                       checked={nlpEnabled}
-                      onChange={(e) => setNlpEnabled(e.target.checked)}
-                      className="w-4 h-4 accent-emerald-600 mt-1 cursor-pointer"
+                      disabled={isLoadingPrefs || savingPrefKey !== null}
+                      onChange={(e) => void handleTogglePreference("nlp_enabled", e.target.checked)}
+                      className="w-4 h-4 accent-emerald-600 mt-1 cursor-pointer disabled:opacity-50"
                     />
                   </div>
 
@@ -506,8 +610,9 @@ export default function SettingsPage() {
                     <input
                       type="checkbox"
                       checked={alertsEnabled}
-                      onChange={(e) => setAlertsEnabled(e.target.checked)}
-                      className="w-4 h-4 accent-emerald-600 mt-1 cursor-pointer"
+                      disabled={isLoadingPrefs || savingPrefKey !== null}
+                      onChange={(e) => void handleTogglePreference("alerts_enabled", e.target.checked)}
+                      className="w-4 h-4 accent-emerald-600 mt-1 cursor-pointer disabled:opacity-50"
                     />
                   </div>
 
@@ -526,8 +631,9 @@ export default function SettingsPage() {
                     <input
                       type="checkbox"
                       checked={ocrAutoTag}
-                      onChange={(e) => setOcrAutoTag(e.target.checked)}
-                      className="w-4 h-4 accent-emerald-600 mt-1 cursor-pointer"
+                      disabled={isLoadingPrefs || savingPrefKey !== null}
+                      onChange={(e) => void handleTogglePreference("ocr_auto_tag", e.target.checked)}
+                      className="w-4 h-4 accent-emerald-600 mt-1 cursor-pointer disabled:opacity-50"
                     />
                   </div>
                 </div>
@@ -570,23 +676,6 @@ export default function SettingsPage() {
             </form>
           </div>
         </main>
-      </div>
-
-      {/* Modals */}
-      <AddTransactionModal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onCreated={() => {}}
-        wallets={[]}
-        categories={[]}
-      />
-      <OCRScanModal
-        isOpen={isOCRModalOpen}
-        onClose={() => setIsOCRModalOpen(false)}
-        onCreated={() => {}}
-        wallets={[]}
-        categories={[]}
-      />
-    </div>
+    </UserShell>
   );
 }

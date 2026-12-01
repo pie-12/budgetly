@@ -1,27 +1,64 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { ScanLine, Plus, LogIn, LogOut, Sun, Moon, CalendarDays, Globe } from "lucide-react";
+import { ScanLine, Plus, LogIn, LogOut, Sun, Moon, CalendarDays, Globe, Menu } from "lucide-react";
 
 interface HeaderProps {
+  title?: string;
   onOpenAddModal: () => void;
   onOpenOCRModal: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
-export default function Header({ onOpenAddModal, onOpenOCRModal }: HeaderProps) {
+const ROUTE_TITLE_KEYS: Record<string, string> = {
+  "/": "nav_dashboard",
+  "/wallets": "nav_wallets",
+  "/transactions": "nav_transactions",
+  "/categories": "nav_categories",
+  "/budgets": "nav_budgets",
+  "/analytics": "nav_analytics",
+  "/settings": "nav_settings",
+};
+
+export default function Header({
+  title,
+  onOpenAddModal,
+  onOpenOCRModal,
+  onOpenMobileMenu,
+}: HeaderProps) {
+  const pathname = usePathname();
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { language, toggleLanguage, t } = useLanguage();
 
+  const matchedKey =
+    ROUTE_TITLE_KEYS[pathname] ||
+    Object.entries(ROUTE_TITLE_KEYS).find(
+      ([route]) => route !== "/" && pathname.startsWith(route)
+    )?.[1] ||
+    "nav_dashboard";
+  const displayTitle = title || t(matchedKey);
+
   return (
     <header className="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-8 flex items-center justify-between gap-2 sticky top-0 z-30 transition-colors duration-200">
       {/* Title / Context info */}
-      <div className="flex items-center gap-3 min-w-0">
-        <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight truncate">
-          {t("nav_dashboard")}
+      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Open menu"
+            className="md:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700/80 transition-colors cursor-pointer shrink-0"
+          >
+            <Menu className="w-4 h-4" strokeWidth={2} />
+          </button>
+        )}
+        <h2 className="text-base sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight truncate">
+          {displayTitle}
         </h2>
         <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
           <CalendarDays className="w-3.5 h-3.5" strokeWidth={1.8} />

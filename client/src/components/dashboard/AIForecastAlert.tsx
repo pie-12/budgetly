@@ -1,26 +1,111 @@
 "use client";
 
-import { AlertTriangle, TrendingUp } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, TrendingUp, AlertCircle, RefreshCw, Loader2, Target } from "lucide-react";
+import { api, ApiForecast, getErrorMessage, toNumber } from "@/services/api";
 import { useLanguage } from "@/context/LanguageContext";
 
 interface AIForecastAlertProps {
-  monthlyExpense: number;
-  monthlyBudget: number;
+  refreshKey?: number;
 }
 
-export default function AIForecastAlert({ monthlyExpense, monthlyBudget }: AIForecastAlertProps) {
-  const { language } = useLanguage();
+export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps) {
+  const { t, language } = useLanguage();
+  const [forecast, setForecast] = useState<ApiForecast | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
-  // Project over the real calendar month: February has 28/29 days and no month
-  // starts at day 15, so a hardcoded pair mis-states the pace on every day.
-  const now = new Date();
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const currentDay = Math.max(now.getDate(), 1);
-  const avgDailySpend = monthlyExpense / currentDay;
-  const projectedTotal = avgDailySpend * daysInMonth;
-  const safeBudget = monthlyBudget > 0 ? monthlyBudget : 0;
-  const percentUsed = safeBudget > 0 ? (monthlyExpense / safeBudget) * 100 : 0;
-  const isOverBudgetRisk = safeBudget > 0 && projectedTotal > safeBudget * 0.9;
+  useEffect(() => {
+    let cancelled = false;
+
+    api
+      .getForecast()
+      .then((res) => {
+        if (!cancelled) {
+          setForecast(res.data);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setForecast(null);
+          setError(
+            getErrorMessage(
+              err,
+              language === "vi"
+                ? "Không thể tải dữ liệu dự báo chi tiêu từ AI."
+                : "Could not load AI spending forecast."
+            )
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey, retryCount, language]);
+
+  const handleRetry = () => {
+    setIsLoading(true);
+    setError(null);
+    setRetryCount((prev) => prev + 1);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 shadow-xs flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+        <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <span>
+          {language === "vi"
+            ? "Đang tải dự báo chi tiêu AI..."
+            : "Loading AI spending forecast..."}
+        </span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-500/30 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={2} />
+          <span>{error}</span>
+        </div>
+        <button
+          type="button"
+          onClick={handleRetry}
+          className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-rose-100 dark:bg-rose-500/20 border border-rose-300 dark:border-rose-500/40 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>{t("retry")}</span>
+        </button>
+      </div>
+    );
+  }
+
+  if (!forecast) {
+    return (
+      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 shadow-xs text-xs text-slate-500 dark:text-slate-400">
+        {language === "vi"
+          ? "Chưa có dữ liệu dự báo chi tiêu."
+          : "No forecast data available."}
+      </div>
+    );
+  }
+
+  const forecastTotal = toNumber(forecast.forecast_total);
+  const budgetLimit = toNumber(forecast.budget_limit);
+  const riskPercentage = Number.isFinite(forecast.risk_percentage) ? forecast.risk_percentage : 0;
+  const hasBudget = budgetLimit > 0;
+  const isOverBudgetRisk = hasBudget && forecast.is_at_risk;
+  const overAmount = Math.max(forecastTotal - budgetLimit, 0);
 
   return (
     <div
@@ -46,95 +131,115 @@ export default function AIForecastAlert({ monthlyExpense, monthlyBudget }: AIFor
             )}
           </div>
 
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
                 {language === "vi" ? "Dự báo & cảnh báo ngân sách AI" : "AI Financial Forecast & Budget Alert"}
               </h4>
               <span
                 className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wider ${
-                  isOverBudgetRisk
+                  !hasBudget
+                    ? "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30"
+                    : isOverBudgetRisk
                     ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30"
                     : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30"
                 }`}
               >
-                {isOverBudgetRisk
-                  ? (language === "vi" ? "Nguy cơ cao" : "High Risk")
-                  : (language === "vi" ? "Đúng kế hoạch" : "On Track")}
+                {!hasBudget
+                  ? language === "vi"
+                    ? "Chưa đặt ngân sách"
+                    : "No budget"
+                  : isOverBudgetRisk
+                  ? language === "vi"
+                    ? "Nguy cơ vượt mức"
+                    : "High Risk"
+                  : language === "vi"
+                  ? "Trong tầm kiểm soát"
+                  : "On Track"}
               </span>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-              {isOverBudgetRisk ? (
-                language === "vi" ? (
-                  <>
-                    Tốc độ chi tiêu trung bình hiện tại (~
-                    <strong className="text-rose-600 dark:text-rose-400 font-semibold">
-                      {avgDailySpend.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫/ngày
+            {forecast.message && (
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {forecast.message}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400 pt-0.5">
+              <span>
+                {language === "vi" ? "Dự báo cuối tháng:" : "Projected month-end:"}{" "}
+                <strong
+                  className={`font-mono ${
+                    isOverBudgetRisk
+                      ? "text-rose-600 dark:text-rose-400"
+                      : "text-slate-900 dark:text-slate-100"
+                  }`}
+                >
+                  {forecastTotal.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫
+                </strong>
+              </span>
+
+              {hasBudget ? (
+                <>
+                  <span>
+                    {language === "vi" ? "Hạn mức ngân sách:" : "Budget limit:"}{" "}
+                    <strong className="font-mono text-slate-900 dark:text-slate-100">
+                      {budgetLimit.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫
                     </strong>
-                    ), AI ước tính cuối tháng chi tiêu sẽ đạt{" "}
-                    <strong className="text-rose-600 dark:text-rose-400 font-semibold">
-                      {projectedTotal.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫
-                    </strong>{" "}
-                    (Vượt ngân sách {(projectedTotal - monthlyBudget).toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫). Hãy cân nhắc cắt giảm chi tiêu không thiết yếu!
-                  </>
-                ) : (
-                  <>
-                    Average daily spending (~
-                    <strong className="text-rose-600 dark:text-rose-400 font-semibold">
-                      {avgDailySpend.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫/day
-                    </strong>
-                    ), projected monthly total is{" "}
-                    <strong className="text-rose-600 dark:text-rose-400 font-semibold">
-                      {projectedTotal.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫
-                    </strong>{" "}
-                    (Over limit by {(projectedTotal - monthlyBudget).toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫). Consider trimming non-essential expenses!
-                  </>
-                )
+                  </span>
+                  {overAmount > 0 && (
+                    <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                      {language === "vi" ? "Dự kiến vượt:" : "Projected excess:"}{" "}
+                      <strong className="font-mono">
+                        +{overAmount.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫
+                      </strong>
+                    </span>
+                  )}
+                </>
               ) : (
-                language === "vi" ? (
-                  <>
-                    Mức chi tiêu trung bình đang ở mức{" "}
-                    <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                      {avgDailySpend.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫/ngày
-                    </strong>
-                    . Dự báo cuối tháng nằm trong giới hạn an toàn của ngân sách ({monthlyBudget.toLocaleString("vi-VN")} ₫).
-                  </>
-                ) : (
-                  <>
-                    Average daily spending is well maintained at{" "}
-                    <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                      {avgDailySpend.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫/day
-                    </strong>
-                    . Projected spending is within safe budget limits ({monthlyBudget.toLocaleString("vi-VN")} ₫).
-                  </>
-                )
+                <Link
+                  href="/budgets"
+                  className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold hover:underline"
+                >
+                  <Target className="w-3.5 h-3.5" />
+                  <span>{t("set_budget")}</span>
+                </Link>
               )}
-            </p>
+            </div>
           </div>
         </div>
 
         <div className="text-left sm:text-right shrink-0 pl-13 sm:pl-0">
           <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">
-            {language === "vi" ? "Tiến độ chi tiêu" : "Spending rate"}
+            {language === "vi" ? "Tỷ lệ rủi ro dự báo" : "Projected budget usage"}
           </span>
-          <span className={`text-xl font-black ${isOverBudgetRisk ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
-            {percentUsed.toFixed(1)}%
+          <span
+            className={`text-xl font-black ${
+              !hasBudget
+                ? "text-slate-500 dark:text-slate-400"
+                : isOverBudgetRisk
+                ? "text-rose-600 dark:text-rose-400"
+                : "text-emerald-600 dark:text-emerald-400"
+            }`}
+          >
+            {hasBudget ? `${riskPercentage.toFixed(1)}%` : "—"}
           </span>
         </div>
       </div>
 
       {/* Progress Bar */}
-      <div className="mt-4 w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative">
-        <div
-          className={`h-full transition-all duration-500 rounded-full ${
-            isOverBudgetRisk
-              ? "bg-gradient-to-r from-amber-500 to-rose-500"
-              : "bg-gradient-to-r from-emerald-500 to-teal-400"
-          }`}
-          style={{ width: `${Math.min(percentUsed, 100)}%` }}
-        />
-      </div>
+      {hasBudget && (
+        <div className="mt-4 w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative">
+          <div
+            className={`h-full transition-all duration-500 rounded-full ${
+              isOverBudgetRisk
+                ? "bg-gradient-to-r from-amber-500 to-rose-500"
+                : "bg-gradient-to-r from-emerald-500 to-teal-400"
+            }`}
+            style={{ width: `${Math.min(Math.max(riskPercentage, 0), 100)}%` }}
+          />
+        </div>
+      )}
     </div>
   );
 }

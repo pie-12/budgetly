@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Wallet,
   ArrowLeftRight,
+  Tags,
   Target,
   BarChart3,
   Settings,
@@ -16,9 +17,15 @@ import {
   LogOut,
   LogIn,
   UserPlus,
+  X,
 } from "lucide-react";
 
-export default function Sidebar() {
+interface SidebarProps {
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { t } = useLanguage();
@@ -40,6 +47,12 @@ export default function Sidebar() {
       name: t("nav_transactions"),
       href: "/transactions",
       icon: ArrowLeftRight,
+      adminOnly: false,
+    },
+    {
+      name: t("nav_categories"),
+      href: "/categories",
+      icon: Tags,
       adminOnly: false,
     },
     {
@@ -77,25 +90,38 @@ export default function Sidebar() {
     ? user.email.charAt(0).toUpperCase()
     : "U";
 
-  return (
-    <aside className="w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between hidden md:flex shrink-0 min-h-screen transition-colors duration-200">
+  const renderSidebarContent = (isMobileDrawer: boolean) => (
+    <>
       <div className="flex-1 flex flex-col min-h-0">
         {/* Brand Logo */}
-        <div className="h-16 flex items-center px-6 border-b border-slate-200/80 dark:border-slate-800 gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-sm shadow-emerald-500/20 text-white font-extrabold text-lg">
-            B
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="font-bold text-base tracking-tight text-slate-900 dark:text-white leading-none">
-                {t("app_name")}
-              </h1>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60">
-                AI
-              </span>
+        <div className="h-16 flex items-center justify-between px-6 border-b border-slate-200/80 dark:border-slate-800 gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-sm shadow-emerald-500/20 text-white font-extrabold text-lg shrink-0">
+              B
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{t("app_subtitle")}</p>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h1 className="font-bold text-base tracking-tight text-slate-900 dark:text-white leading-none">
+                  {t("app_name")}
+                </h1>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60">
+                  AI
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{t("app_subtitle")}</p>
+            </div>
           </div>
+
+          {isMobileDrawer && onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label={t("close")}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         {/* Navigation Items */}
@@ -110,6 +136,9 @@ export default function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => {
+                  if (isMobileDrawer) onCloseMobile?.();
+                }}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm transition-all duration-200 ${
                   isActive
                     ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20 font-semibold shadow-xs"
@@ -169,6 +198,7 @@ export default function Sidebar() {
             </div>
 
             <button
+              type="button"
               onClick={logout}
               title={t("logout")}
               className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition-colors shrink-0 cursor-pointer"
@@ -180,6 +210,9 @@ export default function Sidebar() {
           <div className="space-y-1.5">
             <Link
               href="/login"
+              onClick={() => {
+                if (isMobileDrawer) onCloseMobile?.();
+              }}
               className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition-all"
             >
               <LogIn className="w-3.5 h-3.5" strokeWidth={1.8} />
@@ -187,6 +220,9 @@ export default function Sidebar() {
             </Link>
             <Link
               href="/register"
+              onClick={() => {
+                if (isMobileDrawer) onCloseMobile?.();
+              }}
               className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-slate-700/60 transition-all"
             >
               <UserPlus className="w-3.5 h-3.5" strokeWidth={1.8} />
@@ -195,6 +231,27 @@ export default function Sidebar() {
           </div>
         )}
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      <aside className="w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex-col justify-between hidden md:flex shrink-0 min-h-screen transition-colors duration-200">
+        {renderSidebarContent(false)}
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between shadow-2xl animate-in slide-in-from-left duration-200">
+            {renderSidebarContent(true)}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

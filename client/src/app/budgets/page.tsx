@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Sidebar from "@/components/layout/Sidebar";
-import Header from "@/components/layout/Header";
+import UserShell from "@/components/layout/UserShell";
 import CategoryIcon from "@/components/common/CategoryIcon";
 import { api, ApiBudget, ApiCategory, getErrorMessage, toNumber } from "@/services/api";
 import { Target, Plus, AlertCircle, RefreshCw, X, Loader2, AlertTriangle } from "lucide-react";
@@ -21,33 +20,42 @@ export default function BudgetsPage() {
   const [limit, setLimit] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(() => {
     setIsLoading(true);
     setError(null);
-    try {
-      const [budgetsRes, categoriesRes] = await Promise.all([
-        api.getBudgets(),
-        api.getCategories(),
-      ]);
-      setBudgets(budgetsRes.data);
-      setCategories(categoriesRes.data.filter((category) => category.type === "EXPENSE"));
-    } catch (err) {
-      setError(getErrorMessage(err, "Không thể tải danh sách ngân sách"));
-    } finally {
-      setIsLoading(false);
-    }
+    setReloadKey((prev) => prev + 1);
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  useEffect(() => {
-    if (!categoryId && categories.length > 0) {
-      setCategoryId(categories[0].id);
-    }
-  }, [categoryId, categories]);
+    let cancelled = false;
+    Promise.all([api.getBudgets(), api.getCategories()])
+      .then(([budgetsRes, categoriesRes]) => {
+        if (!cancelled) {
+          setBudgets(budgetsRes.data);
+          const expenseCats = categoriesRes.data.filter(
+            (category) => category.type === "EXPENSE"
+          );
+          setCategories(expenseCats);
+          if (expenseCats.length > 0) {
+            setCategoryId((prev) => prev || expenseCats[0].id);
+          }
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(getErrorMessage(err, "Không thể tải danh sách ngân sách"));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   const handleSetBudget = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,11 +80,8 @@ export default function BudgetsPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 transition-colors duration-200">
-      <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0">
-        <Header onOpenAddModal={() => {}} onOpenOCRModal={() => {}} />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
+    <UserShell onTransactionCreated={loadData}>
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
@@ -267,7 +272,6 @@ export default function BudgetsPage() {
             </div>
           )}
         </main>
-      </div>
-    </div>
+    </UserShell>
   );
 }

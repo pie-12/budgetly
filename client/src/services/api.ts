@@ -95,6 +95,7 @@ export interface ApiSmartInputResult {
   type: "INCOME" | "EXPENSE";
   suggested_wallet: string | null;
   confidence_score: number;
+  source?: string;
 }
 
 export interface ApiOcrResult {
@@ -104,6 +105,7 @@ export interface ApiOcrResult {
   confidence_score: number;
   items: string[];
   suggested_category: string;
+  source?: string;
 }
 
 export interface ApiForecast {
@@ -156,6 +158,21 @@ export interface WalletPayload {
   name: string;
   balance: number;
   currency?: string;
+}
+
+export interface CategoryPayload {
+  name: string;
+  type: "INCOME" | "EXPENSE";
+  icon?: string;
+  color?: string;
+  is_default?: boolean;
+}
+
+export interface TransactionQueryParams {
+  wallet_id?: string;
+  category_id?: string;
+  type?: "INCOME" | "EXPENSE";
+  limit?: number;
 }
 
 export interface BudgetPayload {
@@ -268,7 +285,16 @@ export const api = {
   },
 
   // --- Transactions ---
-  getTransactions: (limit = 50) => request<ApiTransaction[]>(`/transactions?limit=${limit}`),
+  getTransactions: (limitOrParams: number | TransactionQueryParams = 50) => {
+    const params =
+      typeof limitOrParams === "number" ? { limit: limitOrParams } : limitOrParams;
+    const query = new URLSearchParams();
+    if (params.wallet_id) query.set("wallet_id", params.wallet_id);
+    if (params.category_id) query.set("category_id", params.category_id);
+    if (params.type) query.set("type", params.type);
+    query.set("limit", String(params.limit ?? 50));
+    return request<ApiTransaction[]>(`/transactions?${query.toString()}`);
+  },
   createTransaction: (payload: TransactionPayload) =>
     request<ApiTransaction>("/transactions", jsonInit("POST", payload)),
   deleteTransaction: (id: string) =>
@@ -277,9 +303,13 @@ export const api = {
   // --- Wallets ---
   getWallets: () => request<ApiWallet[]>("/wallets"),
   createWallet: (payload: WalletPayload) => request<ApiWallet>("/wallets", jsonInit("POST", payload)),
+  deleteWallet: (id: string) =>
+    request<{ deleted_id: string }>(`/wallets/${id}`, { method: "DELETE" }),
 
   // --- Categories ---
   getCategories: () => request<ApiCategory[]>("/categories"),
+  createCategory: (payload: CategoryPayload) =>
+    request<ApiCategory>("/categories", jsonInit("POST", payload)),
 
   // --- Budgets ---
   getBudgets: (month?: string) =>
