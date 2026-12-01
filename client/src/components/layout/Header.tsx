@@ -30,7 +30,7 @@ export default function Header({ onOpenAddModal, onOpenOCRModal }: HeaderProps) 
       </div>
 
       {/* Header Actions */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3">
         {/* Language Switcher Button */}
         <button
           onClick={toggleLanguage}
@@ -71,10 +71,10 @@ export default function Header({ onOpenAddModal, onOpenOCRModal }: HeaderProps) 
         {/* Add Transaction Button */}
         <button
           onClick={onOpenAddModal}
-          className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-sm shadow-emerald-600/25 active:scale-95 cursor-pointer"
+          className="flex items-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-sm shadow-emerald-600/25 active:scale-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" strokeWidth={2} />
-          <span>{t("add_tx_btn")}</span>
+          <span className="hidden sm:inline">{t("add_tx_btn")}</span>
         </button>
 
         {/* User Account / Auth status button */}
