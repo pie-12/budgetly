@@ -17,17 +17,17 @@ interface ExpenseBreakdownChartProps {
 }
 
 const TAILWIND_BG_TO_HEX: Record<string, string> = {
-  "bg-emerald-500": "#10b981",
-  "bg-teal-500": "#14b8a6",
-  "bg-blue-500": "#3b82f6",
-  "bg-indigo-500": "#6366f1",
-  "bg-purple-500": "#a855f7",
-  "bg-pink-500": "#ec4899",
-  "bg-rose-500": "#f43f5e",
-  "bg-amber-500": "#f59e0b",
-  "bg-orange-500": "#f97316",
-  "bg-cyan-500": "#06b6d4",
-  "bg-lime-500": "#84cc16",
+  "bg-emerald-500": "#7c8e64",
+  "bg-teal-500": "#8aa39c",
+  "bg-blue-500": "#7f8f8a",
+  "bg-indigo-500": "#8e93a8",
+  "bg-purple-500": "#99a884",
+  "bg-pink-500": "#c8a58c",
+  "bg-rose-500": "#c98b78",
+  "bg-amber-500": "#c9a85c",
+  "bg-orange-500": "#c08a5e",
+  "bg-cyan-500": "#8aa3a0",
+  "bg-lime-500": "#a9b98f",
 };
 
 const FALLBACK_COLORS = [

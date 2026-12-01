@@ -79,26 +79,50 @@ export default function SummaryCards({
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
         {cards.map((card, idx) => {
           const Icon = card.icon;
+          // The last card is the "hero" tile: deep olive like the reference's
+          // Total Savings card.
+          const featured = idx === cards.length - 1;
           return (
             <div
               key={idx}
-              className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md transition-all duration-200 sm:hover:-translate-y-0.5 min-w-0"
+              className={`p-3.5 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all duration-200 sm:hover:-translate-y-0.5 min-w-0 ${
+                featured
+                  ? "bg-emerald-900 dark:bg-emerald-950 border-emerald-800 text-white"
+                  : "bg-white dark:bg-slate-900/90 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+              }`}
             >
               <div className="flex items-start justify-between gap-2 mb-2.5 sm:mb-3.5">
-                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-snug line-clamp-2">
+                <span
+                  className={`text-[10px] sm:text-xs font-bold uppercase tracking-wider leading-snug line-clamp-2 ${
+                    featured ? "text-emerald-100" : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
                   {card.title}
                 </span>
-                <div className={`p-1.5 sm:p-2.5 rounded-xl border shrink-0 ${card.iconBg}`}>
-                  <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${card.iconColor}`} strokeWidth={2} />
+                <div
+                  className={`p-1.5 sm:p-2.5 rounded-xl border shrink-0 ${
+                    featured ? "bg-white/10 border-white/10" : card.iconBg
+                  }`}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${featured ? "text-white" : card.iconColor}`}
+                    strokeWidth={2}
+                  />
                 </div>
               </div>
               <div
-                className={`text-base sm:text-2xl xl:text-[26px] font-extrabold tracking-tight tabular-nums truncate ${card.amountColor} mb-1 sm:mb-1.5`}
+                className={`text-base sm:text-2xl xl:text-[26px] font-extrabold tracking-tight tabular-nums truncate mb-1 sm:mb-1.5 ${
+                  featured ? "text-white" : card.amountColor
+                }`}
                 title={`${card.amount.toLocaleString("vi-VN")} ₫`}
               >
                 {card.amount.toLocaleString("vi-VN")} ₫
               </div>
-              <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
+              <div
+                className={`text-[11px] sm:text-xs font-medium truncate ${
+                  featured ? "text-emerald-200/80" : "text-slate-500 dark:text-slate-400"
+                }`}
+              >
                 {card.subtext}
               </div>
             </div>

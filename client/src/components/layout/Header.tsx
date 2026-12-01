@@ -45,7 +45,7 @@ export default function Header({
   const displayTitle = title || t(matchedKey);
 
   return (
-    <header className="h-14 sm:h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-8 flex items-center justify-between gap-2 sticky top-0 z-30 transition-colors duration-200">
+    <header className="h-14 sm:h-16 bg-slate-50/85 dark:bg-slate-950/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-8 flex items-center justify-between gap-2 sticky top-0 z-30 transition-colors duration-200">
       {/* Title / Context info */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         {onOpenMobileMenu && (

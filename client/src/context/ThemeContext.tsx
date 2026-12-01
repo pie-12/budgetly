@@ -15,20 +15,18 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 const THEME_STORAGE_KEY = "budgetly_theme";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
+  // Light (cream) is the product default; dark stays one toggle away.
+  const [theme, setThemeState] = useState<Theme>("light");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // Đọc theme đã lưu hoặc lấy theme hệ thống (mặc định dark)
     const stored = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
     if (stored === "light" || stored === "dark") {
       setThemeState(stored);
       applyTheme(stored);
     } else {
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const initial = prefersDark ? "dark" : "dark"; // Ưu tiên dark theme fintech làm mặc định
-      setThemeState(initial);
-      applyTheme(initial);
+      setThemeState("light");
+      applyTheme("light");
     }
     setMounted(true);
   }, []);

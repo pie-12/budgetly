@@ -143,3 +143,13 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 - Every user and admin page keeps `scrollWidth <= viewport` at 390px; wide tables scroll inside their panel instead of widening the page.
+
+## [0.12.0] - 2026-12-01
+### Changed
+- **Visual refresh to the Tr-Save reference**: a warm cream canvas (`#f5f3ec`), charcoal navigation (`#1f1f1a`), sage/olive primary (`#7c8e64`), deep-green emphasis (`#2f3a29`) and softer 14–24px radii with low-spread shadows. Applied by remapping Tailwind's colour scales in `globals.css`, so every screen follows the new voice without per-file rewrites; violet/purple/pink are folded into the same earthy family so older screens cannot reintroduce neon accents.
+- **Light is now the default theme** (cream); dark remains one toggle away. The theme is applied before first paint by a small inline script, so there is no dark flash on load.
+- Sidebars (user and admin) are permanently charcoal with olive active pills and cream text; headers and mobile bottom bars use the cream surface; the dashboard's remaining-budget card is the deep-green hero tile from the reference.
+- The expense donut now draws from an earthy palette instead of the old neon Tailwind hex values.
+
+### Fixed
+- Dark mode was inert: the `dark` variant used `:where()` (zero specificity), so light utilities always won, and a `background-color` transition on `body` left the canvas stuck on cream. The variant now uses `:is()` and the body transition was removed; toggling measures `#f5f3ec` → `#14140f` → `#f5f3ec`.

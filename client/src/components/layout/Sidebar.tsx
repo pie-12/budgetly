@@ -94,21 +94,21 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
     <>
       <div className="flex-1 flex flex-col min-h-0">
         {/* Brand Logo */}
-        <div className="h-16 flex items-center justify-between px-6 border-b border-slate-200/80 dark:border-slate-800 gap-3">
+        <div className="h-16 flex items-center justify-between px-6 border-b border-white/10 gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-sm shadow-emerald-500/20 text-white font-extrabold text-lg shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-sm shadow-black/20 text-white font-extrabold text-lg shrink-0">
               B
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="font-bold text-base tracking-tight text-slate-900 dark:text-white leading-none">
+                <h1 className="font-bold text-base tracking-tight text-white leading-none">
                   {t("app_name")}
                 </h1>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-emerald-200 border border-white/10">
                   AI
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{t("app_subtitle")}</p>
+              <p className="text-[11px] text-slate-400 mt-0.5 truncate">{t("app_subtitle")}</p>
             </div>
           </div>
 
@@ -141,19 +141,19 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                 }}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm transition-all duration-200 ${
                   isActive
-                    ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20 font-semibold shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60"
+                    ? "bg-emerald-500 text-white font-semibold shadow-sm"
+                    : "text-slate-300 hover:text-white hover:bg-white/10"
                 }`}
               >
                 <Icon
                   className={`w-4 h-4 transition-colors ${
-                    isActive ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"
+                    isActive ? "text-white" : "text-slate-400"
                   }`}
                   strokeWidth={isActive ? 2 : 1.75}
                 />
                 <span>{item.name}</span>
                 {item.adminOnly && (
-                  <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 uppercase">
+                  <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-slate-200 border border-white/10 uppercase">
                     Admin
                   </span>
                 )}
@@ -164,33 +164,33 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
       </div>
 
       {/* AI Assistant Banner */}
-      <div className="p-3.5 mx-3 mb-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
+      <div className="p-3.5 mx-3 mb-3 rounded-2xl bg-white/5 border border-white/10">
         <div className="flex items-center gap-2 mb-1.5">
-          <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.8} />
-          <span className="text-xs font-bold text-slate-800 dark:text-slate-200">Budgetly Copilot</span>
+          <Sparkles className="w-4 h-4 text-emerald-300" strokeWidth={1.8} />
+          <span className="text-xs font-bold text-white">Budgetly Copilot</span>
         </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-2.5">
+        <p className="text-[11px] text-slate-400 leading-relaxed mb-2.5">
           Tự động phân loại chi tiêu và dự báo tài chính theo thời gian thực.
         </p>
-        <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-300 font-medium bg-white dark:bg-slate-950/70 py-1.5 px-2.5 rounded-lg border border-slate-200/70 dark:border-slate-800">
+        <div className="flex items-center justify-between text-[10px] text-slate-300 font-medium bg-white/5 py-1.5 px-2.5 rounded-lg border border-white/10">
           <span>AI Engine</span>
-          <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span className="flex items-center gap-1 text-emerald-300 font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
             {t("active")}
           </span>
         </div>
       </div>
 
       {/* User Profile / Auth Footer */}
-      <div className="p-3 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+      <div className="p-3 border-t border-white/10 bg-black/20">
         {isAuthenticated && user ? (
-          <div className="flex items-center justify-between gap-3 p-2 rounded-xl bg-white dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60 shadow-xs">
+          <div className="flex items-center justify-between gap-3 p-2 rounded-xl bg-white/5 border border-white/10 shadow-xs">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
                 {userInitial}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                <p className="text-xs font-bold text-white truncate">
                   {user.full_name || "User"}
                 </p>
                 <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
@@ -201,7 +201,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
               type="button"
               onClick={logout}
               title={t("logout")}
-              className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition-colors shrink-0 cursor-pointer"
+              className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-white/10 rounded-lg transition-colors shrink-0 cursor-pointer"
             >
               <LogOut className="w-4 h-4" strokeWidth={1.8} />
             </button>
@@ -236,7 +236,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
 
   return (
     <>
-      <aside className="w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex-col justify-between hidden md:flex shrink-0 min-h-screen transition-colors duration-200">
+      <aside data-shell-sidebar className="w-64 bg-slate-900 dark:bg-slate-950 text-slate-100 border-r border-slate-800 flex-col justify-between hidden md:flex shrink-0 min-h-screen transition-colors duration-200">
         {renderSidebarContent(false)}
       </aside>
 
@@ -247,7 +247,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between shadow-2xl animate-in slide-in-from-left duration-200">
+          <aside data-shell-sidebar className="relative z-10 w-72 max-w-[85vw] h-full bg-slate-900 dark:bg-slate-950 text-slate-100 border-r border-slate-800 flex flex-col justify-between shadow-2xl animate-in slide-in-from-left duration-200">
             {renderSidebarContent(true)}
           </aside>
         </div>

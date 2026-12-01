@@ -1,9 +1,108 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* `:is()` (not `:where()`) keeps enough specificity for dark utilities to win
+   over their light counterparts; `:where()` drops to 0 and loses. */
+@custom-variant dark (&:is(.dark, .dark *));
 
+/*
+  Tr-Save inspired palette
+  ------------------------
+  Warm cream canvas, charcoal navigation, sage/olive primary and deep-green
+  emphasis. Applied by remapping Tailwind's own scales so every existing
+  utility follows the new voice without touching each file.
+*/
 @theme {
   --font-sans: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Neutral: cream paper → charcoal → near black. */
+  --color-slate-50: #f5f3ec;
+  --color-slate-100: #edeae0;
+  --color-slate-200: #e0dccf;
+  --color-slate-300: #c9c4b4;
+  --color-slate-400: #a29d8d;
+  --color-slate-500: #7d796b;
+  --color-slate-600: #5e5b50;
+  --color-slate-700: #45433b;
+  --color-slate-800: #2e2d27;
+  --color-slate-900: #1f1f1a;
+  --color-slate-950: #14140f;
+
+  /* Primary: sage / olive. */
+  --color-emerald-50: #eef2e7;
+  --color-emerald-100: #dfe6d2;
+  --color-emerald-200: #c6d1b0;
+  --color-emerald-300: #a9b98f;
+  --color-emerald-400: #8fa276;
+  --color-emerald-500: #7c8e64;
+  --color-emerald-600: #66784f;
+  --color-emerald-700: #526340;
+  --color-emerald-800: #3f4c31;
+  --color-emerald-900: #2f3a29;
+  --color-emerald-950: #1e261a;
+
+  /* Secondary hues, desaturated to sit on cream. */
+  --color-teal-400: #8aa39c;
+  --color-teal-500: #6d8a82;
+  --color-indigo-400: #8e93a8;
+  --color-indigo-500: #6c7186;
+  --color-indigo-600: #575c70;
+
+  /* Violet / purple / pink are pulled into the same earthy family so older
+     screens cannot reintroduce a neon accent. */
+  --color-violet-50: #f0f2ea;
+  --color-violet-100: #e2e6d6;
+  --color-violet-200: #cbd3b8;
+  --color-violet-400: #99a884;
+  --color-violet-500: #7d8e68;
+  --color-violet-600: #66784f;
+  --color-violet-700: #526340;
+
+  --color-purple-50: #f0f2ea;
+  --color-purple-100: #e2e6d6;
+  --color-purple-200: #cbd3b8;
+  --color-purple-400: #99a884;
+  --color-purple-500: #7d8e68;
+  --color-purple-600: #66784f;
+  --color-purple-700: #526340;
+
+  --color-pink-50: #f7f0e9;
+  --color-pink-100: #efe1d4;
+  --color-pink-200: #e3cab6;
+  --color-pink-400: #c8a58c;
+  --color-pink-500: #b08a6c;
+  --color-pink-600: #96704f;
+
+  --color-fuchsia-500: #b08a6c;
+  --color-fuchsia-600: #96704f;
+
+  --color-amber-50: #f9f2e2;
+  --color-amber-100: #f2e6c8;
+  --color-amber-200: #e5d3a0;
+  --color-amber-400: #c9a85c;
+  --color-amber-500: #b08d3f;
+  --color-amber-600: #8f7130;
+
+  --color-rose-50: #f7ece8;
+  --color-rose-100: #efd9d2;
+  --color-rose-200: #e0bdb2;
+  --color-rose-400: #c98b78;
+  --color-rose-500: #b06a55;
+  --color-rose-600: #94523f;
+
+  /* Rounded, soft geometry from the reference screens. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-3xl: 24px;
+
+  --shadow-2xs: 0 1px 2px rgba(31, 31, 26, 0.04);
+  --shadow-xs: 0 1px 3px rgba(31, 31, 26, 0.05);
+  --shadow-sm: 0 2px 8px rgba(31, 31, 26, 0.06);
+  --shadow-md: 0 8px 24px rgba(31, 31, 26, 0.08);
+  --shadow-lg: 0 16px 40px rgba(31, 31, 26, 0.1);
+  --shadow-xl: 0 24px 60px rgba(31, 31, 26, 0.12);
 }
 
 :root {
@@ -16,12 +115,32 @@ html {
 }
 
 body {
-  transition: background-color 0.25s ease, color 0.25s ease;
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Tinh chỉnh thanh cuộn thanh mảnh hiện đại */
+/* Soft sage wash behind the cream canvas, like the reference screens. */
+html:not(.dark) body {
+  background-image:
+    radial-gradient(1100px 620px at 88% -10%, #e7ecdd 0%, transparent 62%),
+    radial-gradient(900px 520px at -12% 108%, #ecedE1 0%, transparent 58%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* Headings carry a touch more weight and tighter tracking, like the reference. */
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+}
+
+/* Sidebar (charcoal) keeps its own contrast in both themes. */
+[data-shell-sidebar] {
+  background-color: #1f1f1a;
+  color: #f2f0e8;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -32,10 +151,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgba(124, 142, 100, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.45);
+  background: rgba(124, 142, 100, 0.5);
 }

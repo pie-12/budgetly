@@ -17,6 +17,18 @@ export const metadata: Metadata = {
   description: "Nền tảng quản lý tài chính cá nhân thông minh ứng dụng AI với giao diện hiện đại",
 };
 
+// Applies the stored theme before first paint so the cream canvas does not
+// flash dark for a frame. Kept tiny and defensive (private mode can throw).
+const themeScript = `
+(function () {
+  try {
+    var stored = localStorage.getItem("budgetly_theme");
+    var dark = stored ? stored === "dark" : false;
+    document.documentElement.classList.toggle("dark", dark);
+  } catch (error) {}
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -25,10 +37,13 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
-      className={`${plusJakarta.variable} h-full antialiased dark`}
+      className={`${plusJakarta.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans transition-colors duration-200">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans">
         <ThemeProvider>
           <LanguageProvider>
             <AuthProvider>{children}</AuthProvider>
