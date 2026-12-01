@@ -114,3 +114,26 @@ def create_or_update_budget(
         ),
         message="Budget configured successfully"
     )
+
+
+@router.delete("/{budget_id}", response_model=APIResponse[dict])
+def delete_budget(
+    budget_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Remove one budget row; the transactions behind ``spent_amount`` are untouched."""
+    budget = db.query(Budget).filter(
+        Budget.id == budget_id,
+        Budget.user_id == current_user.id
+    ).first()
+    if not budget:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Budget not found")
+
+    db.delete(budget)
+    db.commit()
+
+    return APIResponse(
+        data={"deleted_id": str(budget_id)},
+        message="Budget deleted successfully"
+    )

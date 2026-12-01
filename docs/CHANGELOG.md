@@ -87,3 +87,13 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - POST /api/v1/transactions rejects a non-positive amount with 400 instead of writing a negative movement.
+
+## [0.8.2] - 2026-12-01
+### Added
+- `PUT /api/v1/categories/{id}` and `DELETE /api/v1/categories/{id}`. Names are trimmed and collapsed before saving, duplicates are rejected case-insensitively (`409`), and a category still referenced by transactions or budgets cannot be deleted — the error reports how many records block it.
+- `DELETE /api/v1/budgets/{id}`.
+- `POST /categories` now normalises the name, validates the INCOME/EXPENSE type and answers `409` for a duplicate instead of silently creating a second row.
+- `client/src/services/api.ts`: `updateCategory`, `deleteCategory`, `deleteBudget`.
+
+### Changed
+- 13 new tests for the category name rules; suite is 114 tests.

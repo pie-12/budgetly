@@ -310,11 +310,17 @@ export const api = {
   getCategories: () => request<ApiCategory[]>("/categories"),
   createCategory: (payload: CategoryPayload) =>
     request<ApiCategory>("/categories", jsonInit("POST", payload)),
+  updateCategory: (id: string, payload: Partial<CategoryPayload>) =>
+    request<ApiCategory>(`/categories/${id}`, jsonInit("PUT", payload)),
+  deleteCategory: (id: string) =>
+    request<{ deleted_id: string }>(`/categories/${id}`, { method: "DELETE" }),
 
   // --- Budgets ---
   getBudgets: (month?: string) =>
     request<ApiBudget[]>(month ? `/budgets?month=${month}` : "/budgets"),
   saveBudget: (payload: BudgetPayload) => request<ApiBudget>("/budgets", jsonInit("POST", payload)),
+  deleteBudget: (id: string) =>
+    request<{ deleted_id: string }>(`/budgets/${id}`, { method: "DELETE" }),
 
   // --- AI services ---
   smartInput: (rawText: string) =>
