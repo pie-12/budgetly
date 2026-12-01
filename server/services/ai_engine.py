@@ -23,6 +23,9 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT_SECONDS = 2.5
 
+#: Vision/OCR needs a wider budget than the text parser (model fallbacks, upload).
+DEFAULT_OCR_TIMEOUT_SECONDS = 60.0
+
 #: Receipt images above this size are rejected before they reach the engine.
 MAX_RECEIPT_BYTES = 5 * 1024 * 1024
 
@@ -46,10 +49,24 @@ def _timeout() -> float:
         return DEFAULT_TIMEOUT_SECONDS
 
 
-def _read_envelope(request: urllib.request.Request) -> dict | None:
+def _ocr_timeout() -> float:
+    """Vision calls are much slower than the text parser, so they get their own budget.
+
+    A receipt goes through a model fallback chain on the engine (about 20-25s
+    when the primary model is saturated); the 2.5s text timeout would always
+    abandon it and silently fall back to the demo payload.
+    """
+    raw = os.getenv("AI_ENGINE_OCR_TIMEOUT_SECONDS", "").strip()
+    try:
+        return float(raw) if raw else DEFAULT_OCR_TIMEOUT_SECONDS
+    except ValueError:
+        return DEFAULT_OCR_TIMEOUT_SECONDS
+
+
+def _read_envelope(request: urllib.request.Request, timeout: float | None = None) -> dict | None:
     """POST ``request`` and unwrap the ``{"success": true, "data": {...}}`` body."""
     try:
-        with urllib.request.urlopen(request, timeout=_timeout()) as response:
+        with urllib.request.urlopen(request, timeout=timeout or _timeout()) as response:
             raw = response.read().decode("utf-8", errors="replace")
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         logger.warning("AI engine request failed: %s", exc)
@@ -146,7 +163,7 @@ def scan_receipt(filename: str, content: bytes, content_type: str = "image/jpeg"
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
         method="POST",
     )
-    data = _read_envelope(request)
+    data = _read_envelope(request, timeout=_ocr_timeout())
     if not data:
         return None
 

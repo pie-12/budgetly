@@ -5,6 +5,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, List
 
+# The module is executed with ``--app-dir ai_engine/src``, so it is importable as
+# a top-level module; the relative form keeps it usable when imported in tests.
+try:
+    from ocr import extract_receipt
+except ImportError:  # pragma: no cover - only hit when imported as a package
+    from .ocr import extract_receipt
+
 app = FastAPI(
     title="Budgetly AI Microservice Engine",
     version="1.0.0",
@@ -93,7 +100,24 @@ def categorize_transaction(payload: TextPayload):
 
 @app.post("/api/v1/ai/ocr-receipt")
 async def ocr_receipt(file: UploadFile = File(None)):
-    # Tesseract / Cloud Vision OCR extraction logic
+    """Read a receipt with Gemini vision; fall back to the demo payload.
+
+    The demo payload keeps the endpoint usable in a classroom demo without a
+    key or network, and the Core API reports which source answered.
+    """
+    if file is not None:
+        content = await file.read()
+        extracted = extract_receipt(content, file.content_type or "image/jpeg")
+        if extracted:
+            return {
+                "success": True,
+                "data": {
+                    **extracted,
+                    "category": "Food & Dining",
+                    "engine": "gemini",
+                },
+            }
+
     return {
         "success": True,
         "data": {
@@ -102,6 +126,7 @@ async def ocr_receipt(file: UploadFile = File(None)):
             "total_amount": 185000.0,
             "confidence": 0.94,
             "category": "Food & Dining",
-            "items": ["TH True Milk 1L", "Sandwich bread", "German sausage"]
+            "items": ["TH True Milk 1L", "Sandwich bread", "German sausage"],
+            "engine": "demo",
         }
     }

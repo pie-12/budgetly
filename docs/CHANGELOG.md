@@ -97,3 +97,14 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - 13 new tests for the category name rules; suite is 114 tests.
+
+## [0.9.0] - 2026-12-01
+### Added
+- Real receipt OCR in the AI engine (`ai_engine/src/ocr.py`): the uploaded image is sent to the Gemini API with a strict JSON prompt and the answer is validated and normalised (Vietnamese amounts such as `275.000 VNĐ`, `DD/MM/YYYY` dates, item lists, confidence clamped to 0..1).
+- A model fallback chain (`gemini-3.8-flash` → `gemini-3.1-flash-lite` → …) because free-tier models frequently answer 503 during peak hours.
+- `AI_ENGINE_OCR_TIMEOUT_SECONDS` (default 60): vision calls get their own budget, since the 2.5s text timeout would always abandon a scan and silently fall back to the demo payload.
+- `ai_engine/.env.example` documents `GEMINI_API_KEY` and `GEMINI_MODEL`; the real `.env` stays git-ignored.
+- 28 tests for the OCR parsing layer plus a sample Vietnamese receipt fixture (`ai_engine/tests/sample_receipt.png`). Suite is 142 tests.
+
+### Changed
+- `/api/v1/ai/ocr-receipt` returns `engine: "gemini"` with the parsed receipt, or the demo payload with `engine: "demo"` when no key is configured or every model fails.
