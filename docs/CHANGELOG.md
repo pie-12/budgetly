@@ -78,3 +78,12 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - The mobile header overflowed the viewport at 360px and 320px even after hiding button labels; padding, the OCR label and the section title now adapt below `sm`. The ledger toolbar wraps and its chips truncate, so all user and admin pages measure `scrollWidth <= viewport` at 320/360/390/412px.
 - The dashboard forecast projected against a hardcoded 30-day month starting on day 15, which always produced exactly twice the real spend; it now uses the real month length and current day.
+
+## [0.8.1] - 2026-12-01
+### Added
+- PUT /api/v1/transactions/{id}: edit amount, type, wallet, category, date or description. The old balance movement is reversed before the new one is applied, so moving a transaction between wallets cannot drift either balance.
+- GET /api/v1/transactions now accepts rom_date, 	o_date, q, page, page_size (and the legacy limit), and returns pagination counters in a new optional meta field of the API envelope. data stays an array so existing clients keep working.
+- Wallet balance arithmetic and pagination maths moved to server/services/ledger.py with 16 unit tests.
+
+### Changed
+- POST /api/v1/transactions rejects a non-positive amount with 400 instead of writing a negative movement.

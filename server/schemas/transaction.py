@@ -19,6 +19,17 @@ class TransactionBase(BaseModel):
 class TransactionCreate(TransactionBase):
     pass
 
+class TransactionUpdate(BaseModel):
+    """Partial update; ``None`` means "leave the stored value"."""
+
+    wallet_id: Optional[UUID] = None
+    category_id: Optional[UUID] = None
+    amount: Optional[Decimal] = None
+    transaction_type: Optional[str] = None
+    transaction_date: Optional[datetime] = None
+    description: Optional[str] = None
+    ai_confidence_score: Optional[float] = None
+
 class TransactionResponse(TransactionBase):
     id: UUID
     created_at: datetime

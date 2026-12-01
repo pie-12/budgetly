@@ -7,6 +7,9 @@ class APIResponse(BaseModel, Generic[T]):
     success: bool = True
     data: Optional[T] = None
     message: str = "Operation completed successfully"
+    # Optional pagination/aggregate metadata; additive so existing clients that
+    # only read `data` keep working.
+    meta: Optional[dict] = None
 
 class ErrorDetail(BaseModel):
     code: str
