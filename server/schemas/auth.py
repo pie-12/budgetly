@@ -50,3 +50,17 @@ class ChangePasswordRequest(BaseModel):
 
 class UpdateProfileRequest(BaseModel):
     full_name: str = Field(..., min_length=1, max_length=100, description="Full name")
+
+class UserPreferences(BaseModel):
+    nlp_enabled: bool
+    alerts_enabled: bool
+    ocr_auto_tag: bool
+
+class UpdateUserPreferencesRequest(BaseModel):
+    """Partial update: omitted fields keep their stored value."""
+
+    nlp_enabled: Optional[bool] = None
+    alerts_enabled: Optional[bool] = None
+    ocr_auto_tag: Optional[bool] = None
+
+    model_config = {"extra": "forbid"}

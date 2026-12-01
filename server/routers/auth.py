@@ -9,6 +9,7 @@ from server.models.wallet import Wallet
 from server.models.category import Category
 from server.core.security import hash_password, verify_password, create_access_token
 from server.core.deps import get_current_user
+from server.services.preferences import apply_preferences, read_preferences
 from server.schemas.auth import (
     RegisterRequest,
     LoginRequest,
@@ -16,6 +17,8 @@ from server.schemas.auth import (
     UserResponse,
     ChangePasswordRequest,
     UpdateProfileRequest,
+    UserPreferences,
+    UpdateUserPreferencesRequest,
 )
 from server.schemas.common import APIResponse
 
@@ -197,4 +200,37 @@ def change_password(
     return APIResponse(
         data={"user_id": str(current_user.id)},
         message="Password changed successfully. Your new password is now active."
+    )
+
+
+@router.get("/preferences", response_model=APIResponse[UserPreferences])
+def get_preferences(current_user: User = Depends(get_current_user)):
+    """Return the AI/notification preferences stored for the signed-in user."""
+    return APIResponse(
+        data=UserPreferences(**read_preferences(current_user)),
+        message="User preferences retrieved successfully"
+    )
+
+
+@router.put("/preferences", response_model=APIResponse[UserPreferences])
+def update_preferences(
+    payload: UpdateUserPreferencesRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Persist one or more toggles; omitted fields keep their stored value."""
+    changed = apply_preferences(current_user, payload.model_dump(exclude_none=True))
+
+    if changed:
+        db.add(current_user)
+        db.commit()
+        db.refresh(current_user)
+
+    return APIResponse(
+        data=UserPreferences(**read_preferences(current_user)),
+        message=(
+            f"Preferences updated: {', '.join(changed)}"
+            if changed
+            else "Preferences unchanged"
+        )
     )

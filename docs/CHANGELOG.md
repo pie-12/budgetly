@@ -66,3 +66,15 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - Backend tests for the administrator guard and role mapping (`server/tests/test_admin_access.py`): regular users get `403`, admin emails are matched case-insensitively, a lookalike domain is rejected, and `determine_role` stays consistent with `ADMIN_EMAILS`.
+
+## [0.8.0] - 2026-12-01
+### Added
+- `GET /api/v1/auth/preferences` and `PUT /api/v1/auth/preferences`: the AI and notification toggles (`nlp_enabled`, `alerts_enabled`, `ocr_auto_tag`) are now stored per user instead of living in React state. `PUT` is partial — omitted fields keep their value — and reports how many fields changed.
+- `GET /api/v1/analytics/timeseries`: income and expense buckets per day or per month for the signed-in user. Empty buckets are returned with zeroes, the default window is the last 30 days (or the last 12 months), and ranges are capped at 366 days / 60 months.
+- `User` gained the three preference columns. Until Alembic migrations land (item 7 of the plan), `init_db` adds them to an existing database with `ALTER TABLE`.
+- 26 new backend tests: `server/tests/test_preferences.py` (defaults, partial updates, no-op detection) and `server/tests/test_timeseries.py` (dense buckets, decimal precision, window validation, default ranges). Suite is 75 tests.
+- `client/src/services/api.ts` exposes `getTimeseries`, `getPreferences` and `updatePreferences` so the UI can consume both endpoints.
+
+### Fixed
+- The mobile header overflowed the viewport at 360px and 320px even after hiding button labels; padding, the OCR label and the section title now adapt below `sm`. The ledger toolbar wraps and its chips truncate, so all user and admin pages measure `scrollWidth <= viewport` at 320/360/390/412px.
+- The dashboard forecast projected against a hardcoded 30-day month starting on day 15, which always produced exactly twice the real spend; it now uses the real month length and current day.

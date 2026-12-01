@@ -1,6 +1,7 @@
 from decimal import Decimal
-from datetime import datetime
-from fastapi import APIRouter, Depends
+from datetime import date, datetime, time
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from server.db.session import get_db
@@ -10,7 +11,13 @@ from server.models.budget import Budget
 from server.models.category import Category
 from server.models.user import User
 from server.core.deps import get_current_user
-from server.schemas.analytics import AnalyticsSummaryResponse, CategoryBreakdownItem
+from server.services import timeseries
+from server.schemas.analytics import (
+    AnalyticsSummaryResponse,
+    CategoryBreakdownItem,
+    TimeseriesPoint,
+    TimeseriesResponse,
+)
 from server.schemas.common import APIResponse
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
@@ -91,4 +98,54 @@ def get_analytics_summary(
     return APIResponse(
         data=summary_data,
         message="Financial analytics summary retrieved successfully"
+    )
+
+
+@router.get("/timeseries", response_model=APIResponse[TimeseriesResponse])
+def get_analytics_timeseries(
+    granularity: str = Query("day", pattern="^(day|month)$", description="Bucket size"),
+    from_date: Optional[date] = Query(None, description="First day included (YYYY-MM-DD)"),
+    to_date: Optional[date] = Query(None, description="Last day included (YYYY-MM-DD)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Income/expense buckets per day or per month for the signed-in user.
+
+    Empty buckets are returned with zeroes so the client can draw a continuous
+    line, and the range is capped to keep the payload small.
+    """
+    default_start, default_end = timeseries.default_window(granularity)
+    start = from_date or default_start
+    end = to_date or default_end
+
+    try:
+        timeseries.validate_window(granularity, start, end)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    window_start = datetime.combine(start, time.min)
+    window_end = datetime.combine(end, time.max)
+
+    rows = db.query(
+        Transaction.transaction_date,
+        Transaction.amount,
+        Transaction.transaction_type,
+    ).join(
+        Wallet, Transaction.wallet_id == Wallet.id
+    ).filter(
+        Wallet.user_id == current_user.id,
+        Transaction.transaction_date >= window_start,
+        Transaction.transaction_date <= window_end,
+    ).all()
+
+    points = timeseries.build_timeseries(rows, granularity, start, end)
+
+    return APIResponse(
+        data=TimeseriesResponse(
+            granularity=granularity,
+            from_date=start,
+            to_date=end,
+            points=[TimeseriesPoint(**point) for point in points],
+        ),
+        message="Analytics time series retrieved successfully"
     )

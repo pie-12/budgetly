@@ -1,6 +1,7 @@
 import uuid
 from decimal import Decimal
 from datetime import datetime, timedelta
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from server.db.base import Base
 from server.db.session import engine, SessionLocal
@@ -16,6 +17,33 @@ DEMO_PASSWORD = "123456"
 ADMIN_EMAIL = "admin@budgetly.app"
 ADMIN_PASSWORD = "123456"
 
+# Columns introduced after the first release. ``create_all`` never alters an
+# existing table, so until Alembic migrations land (item 7 of the plan) they are
+# added here. Both SQLite and PostgreSQL accept this DDL.
+ADDED_USER_COLUMNS = {
+    "nlp_enabled": "BOOLEAN NOT NULL DEFAULT true",
+    "alerts_enabled": "BOOLEAN NOT NULL DEFAULT true",
+    "ocr_auto_tag": "BOOLEAN NOT NULL DEFAULT true",
+}
+
+
+def ensure_added_columns() -> None:
+    """Add preference columns to a database created before they existed."""
+    inspector = inspect(engine)
+    if "users" not in inspector.get_table_names():
+        return
+
+    existing = {column["name"] for column in inspector.get_columns("users")}
+    missing = {
+        name: ddl for name, ddl in ADDED_USER_COLUMNS.items() if name not in existing
+    }
+    if not missing:
+        return
+
+    with engine.begin() as connection:
+        for name, ddl in missing.items():
+            connection.execute(text(f"ALTER TABLE users ADD COLUMN {name} {ddl}"))
+
 DEFAULT_CATEGORIES = [
     {"name": "Food & Dining", "type": "EXPENSE", "icon": "🍲", "color": "bg-amber-500"},
     {"name": "Transportation", "type": "EXPENSE", "icon": "🚗", "color": "bg-blue-500"},
@@ -29,6 +57,7 @@ DEFAULT_CATEGORIES = [
 
 def init_db():
     Base.metadata.create_all(bind=engine)
+    ensure_added_columns()
 
     from server.core.security import hash_password
     db: Session = SessionLocal()

@@ -114,6 +114,31 @@ export interface ApiForecast {
   message: string;
 }
 
+export interface ApiTimeseriesPoint {
+  period: string; // "2026-12-01" for day buckets, "2026-12" for month buckets
+  income: Numeric;
+  expense: Numeric;
+}
+
+export interface ApiTimeseries {
+  granularity: "day" | "month";
+  from_date: string;
+  to_date: string;
+  points: ApiTimeseriesPoint[];
+}
+
+export interface ApiUserPreferences {
+  nlp_enabled: boolean;
+  alerts_enabled: boolean;
+  ocr_auto_tag: boolean;
+}
+
+export interface UpdateUserPreferencesPayload {
+  nlp_enabled?: boolean;
+  alerts_enabled?: boolean;
+  ocr_auto_tag?: boolean;
+}
+
 // --- Request payloads ---
 
 export interface TransactionPayload {
@@ -233,6 +258,14 @@ const jsonInit = (method: string, body: unknown): RequestInit => ({
 export const api = {
   // --- Analytics ---
   getSummary: () => request<ApiAnalyticsSummary>("/analytics/summary"),
+  getTimeseries: (params: { granularity?: "day" | "month"; fromDate?: string; toDate?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (params.granularity) query.set("granularity", params.granularity);
+    if (params.fromDate) query.set("from_date", params.fromDate);
+    if (params.toDate) query.set("to_date", params.toDate);
+    const suffix = query.toString();
+    return request<ApiTimeseries>(`/analytics/timeseries${suffix ? `?${suffix}` : ""}`);
+  },
 
   // --- Transactions ---
   getTransactions: (limit = 50) => request<ApiTransaction[]>(`/transactions?limit=${limit}`),
@@ -268,6 +301,9 @@ export const api = {
     request<{ user_id: string }>("/auth/change-password", jsonInit("POST", payload)),
   updateProfile: (payload: UpdateProfilePayload) =>
     request<{ id: string; email: string; full_name: string; created_at: string }>("/auth/profile", jsonInit("PUT", payload)),
+  getPreferences: () => request<ApiUserPreferences>("/auth/preferences"),
+  updatePreferences: (payload: UpdateUserPreferencesPayload) =>
+    request<ApiUserPreferences>("/auth/preferences", jsonInit("PUT", payload)),
 
   // --- Admin User Management ---
   getAdminUsers: () => request<AdminUser[]>("/users"),
