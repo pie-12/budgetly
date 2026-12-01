@@ -10,10 +10,14 @@ interface AIForecastAlertProps {
 
 export default function AIForecastAlert({ monthlyExpense, monthlyBudget }: AIForecastAlertProps) {
   const { language } = useLanguage();
-  const daysInMonth = 30;
-  const currentDay = 15;
+
+  // Project over the real calendar month: February has 28/29 days and no month
+  // starts at day 15, so a hardcoded pair mis-states the pace on every day.
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const currentDay = Math.max(now.getDate(), 1);
   const avgDailySpend = monthlyExpense / currentDay;
-  const projectedTotal = monthlyExpense + avgDailySpend * (daysInMonth - currentDay);
+  const projectedTotal = avgDailySpend * daysInMonth;
   const safeBudget = monthlyBudget > 0 ? monthlyBudget : 0;
   const percentUsed = safeBudget > 0 ? (monthlyExpense / safeBudget) * 100 : 0;
   const isOverBudgetRisk = safeBudget > 0 && projectedTotal > safeBudget * 0.9;
