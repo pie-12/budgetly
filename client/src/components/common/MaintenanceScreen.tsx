@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
-import { PENDING_BACKEND_ENDPOINTS } from "@/services/api";
+import { api } from "@/services/api";
 
 interface MaintenanceScreenProps {
   customTitle?: string;
@@ -36,26 +36,25 @@ export default function MaintenanceScreen({
     setIsChecking(true);
     setStatusMessage(null);
     try {
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
-      const response = await fetch(`${apiBase}/health`);
-      if (response.ok) {
+      const res = await api.getSystemStatus();
+      if (!res.data.maintenance_mode) {
         setStatusMessage(
           language === "vi"
-            ? "Máy chủ API đã phản hồi hoạt động bình thường."
-            : "Backend health check responded online."
+            ? `Hệ thống (${res.data.service} v${res.data.version}) đã hoạt động trở lại bình thường.`
+            : `System (${res.data.service} v${res.data.version}) is back online.`
         );
       } else {
         setStatusMessage(
           language === "vi"
-            ? `Hệ thống vẫn đang bảo trì hoặc đang chờ endpoint ${PENDING_BACKEND_ENDPOINTS.maintenanceStatus}.`
-            : `System is still under maintenance or awaiting backend endpoint ${PENDING_BACKEND_ENDPOINTS.maintenanceStatus}.`
+            ? "Hệ thống hiện vẫn đang trong chế độ bảo trì."
+            : "System is currently in maintenance mode."
         );
       }
     } catch {
       setStatusMessage(
         language === "vi"
-          ? `Hệ thống vẫn đang bảo trì hoặc đang chờ endpoint ${PENDING_BACKEND_ENDPOINTS.maintenanceStatus}.`
-          : `System is still under maintenance or awaiting backend endpoint ${PENDING_BACKEND_ENDPOINTS.maintenanceStatus}.`
+          ? "Không thể kết nối máy chủ hệ thống. Vui lòng thử lại sau."
+          : "Unable to reach system server. Please try again shortly."
       );
     } finally {
       setIsChecking(false);

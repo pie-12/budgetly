@@ -228,6 +228,12 @@ export interface ApiSystemSettings {
   settings: Record<string, string>;
 }
 
+export interface ApiSystemStatus {
+  service: string;
+  version: string;
+  maintenance_mode: boolean;
+}
+
 // --- Request payloads ---
 
 export interface WalletTransferPayload {
@@ -561,6 +567,7 @@ export const api = {
   getAdminSettings: () => request<ApiSystemSettings>("/admin/settings"),
   updateAdminSettings: (settings: Record<string, string | boolean | number>) =>
     request<ApiSystemSettings>("/admin/settings", jsonInit("PUT", { settings })),
+  getSystemStatus: () => request<ApiSystemStatus>("/system/status"),
 };
 
 // --- UI view models ---
@@ -599,5 +606,4 @@ export const PENDING_BACKEND_ENDPOINTS = {
   adminCategories: "GET|POST|PUT|DELETE /api/v1/admin/categories",
   adminBudgets: "GET /api/v1/admin/budgets",
   adminReports: "GET /api/v1/admin/reports",
-  maintenanceStatus: "GET /api/v1/system/maintenance",
 } as const;
