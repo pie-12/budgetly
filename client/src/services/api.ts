@@ -160,6 +160,18 @@ export interface UpdateUserPreferencesPayload {
 
 // --- Request payloads ---
 
+export interface WalletTransferPayload {
+  from_wallet_id: string;
+  to_wallet_id: string;
+  amount: number;
+}
+
+export interface WalletTransferResult {
+  from_wallet: { id: string; name: string; balance: string };
+  to_wallet: { id: string; name: string; balance: string };
+  amount: string;
+}
+
 export interface TransactionPayload {
   wallet_id: string;
   category_id?: string | null;
@@ -322,6 +334,10 @@ export const api = {
   createWallet: (payload: WalletPayload) => request<ApiWallet>("/wallets", jsonInit("POST", payload)),
   deleteWallet: (id: string) =>
     request<{ deleted_id: string }>(`/wallets/${id}`, { method: "DELETE" }),
+  updateWallet: (id: string, payload: Partial<WalletPayload>) =>
+    request<ApiWallet>(`/wallets/${id}`, jsonInit("PUT", payload)),
+  transferWallet: (payload: WalletTransferPayload) =>
+    request<WalletTransferResult>("/wallets/transfer", jsonInit("POST", payload)),
 
   // --- Categories ---
   getCategories: () => request<ApiCategory[]>("/categories"),
