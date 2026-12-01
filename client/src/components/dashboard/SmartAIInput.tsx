@@ -62,7 +62,11 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
           (item) => item.name.toLowerCase() === data.category.toLowerCase()
         ) ?? categories.find((item) => item.type === data.type);
 
-      setEditDate(new Date().toISOString().split("T")[0]);
+      setEditDate(
+        data.transaction_date
+          ? data.transaction_date.slice(0, 10)
+          : new Date().toISOString().split("T")[0]
+      );
       setEditWalletId(matchedWallet?.id ?? "");
       setEditCategoryId(matchedCategory?.id ?? "");
     } catch (err) {
@@ -113,6 +117,10 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
 
     const txDate = isLowConfidence
       ? `${editDate}T00:00:00`
+      : extractedData.transaction_date
+      ? extractedData.transaction_date.includes("T")
+        ? extractedData.transaction_date
+        : `${extractedData.transaction_date}T00:00:00`
       : new Date().toISOString();
 
     setIsSaving(true);
@@ -201,18 +209,18 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
       </div>
 
       {/* Input Form */}
-      <form onSubmit={handleAnalyze} className="relative flex items-center">
+      <form onSubmit={handleAnalyze} className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:relative">
         <input
           type="text"
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder={t("ai_input_placeholder")}
-          className="w-full bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 pr-28 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner"
+          className="w-full bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 sm:pr-32 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner"
         />
         <button
           type="submit"
           disabled={isAnalyzing || !inputText.trim()}
-          className="absolute right-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white transition-all flex items-center gap-1.5 shadow-xs active:scale-95 cursor-pointer"
+          className="sm:absolute sm:right-1.5 w-full sm:w-auto min-h-[42px] sm:min-h-0 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer shrink-0"
         >
           {isAnalyzing ? (
             <>
@@ -304,7 +312,7 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
               <button
                 type="button"
                 onClick={() => setExtractedData(null)}
-                className="flex-1 md:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all border border-slate-200 dark:border-slate-700/60 cursor-pointer"
+                className="flex-1 md:flex-none min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all border border-slate-200 dark:border-slate-700/60 cursor-pointer"
               >
                 {t("cancel")}
               </button>
@@ -312,7 +320,7 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
                 type="button"
                 onClick={handleConfirmSave}
                 disabled={isSaving}
-                className="flex-1 md:flex-none px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white transition-all shadow-xs active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 md:flex-none min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white transition-all shadow-xs active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {isSaving ? (
                   <>

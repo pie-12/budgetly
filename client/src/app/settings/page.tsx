@@ -241,7 +241,7 @@ export default function SettingsPage() {
                         value={fullName}
                         onChange={(e) => setFullNameOverride(e.target.value)}
                         className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
-                        placeholder="Nhập họ và tên..."
+                        placeholder={language === "vi" ? "Nhập họ và tên..." : "Enter full name..."}
                       />
                     </div>
                   </div>
@@ -345,7 +345,7 @@ export default function SettingsPage() {
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
-                          placeholder="Tối thiểu 6 ký tự..."
+                          placeholder={language === "vi" ? "Tối thiểu 6 ký tự..." : "Minimum 6 characters..."}
                         />
                         <button
                           type="button"
@@ -368,7 +368,7 @@ export default function SettingsPage() {
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
-                          placeholder="Nhập lại mật khẩu mới..."
+                          placeholder={language === "vi" ? "Nhập lại mật khẩu mới..." : "Re-enter new password..."}
                         />
                         <button
                           type="button"
@@ -386,7 +386,7 @@ export default function SettingsPage() {
                       type="button"
                       onClick={handleChangePassword}
                       disabled={isSavingPassword || !currentPassword || !newPassword}
-                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+                      className="w-full sm:w-auto min-h-[42px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-xs transition-all active:scale-95 cursor-pointer"
                     >
                       {isSavingPassword ? (
                         <>
@@ -573,78 +573,108 @@ export default function SettingsPage() {
                   </div>
                 )}
 
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
-                    <div className="space-y-0.5">
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
+                    <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                        <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                        <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-100">
                           {language === "vi" ? "Phân tích tự động bằng NLP" : "Automatic NLP categorization"}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-5.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-6 leading-relaxed">
                         {language === "vi" ? "Tự động trích xuất số tiền, tên ví và danh mục chi tiêu từ câu nhập tự nhiên hoặc giọng nói" : "Extract amounts, wallets, and categories from natural voice or text"}
                       </p>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={nlpEnabled}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={nlpEnabled}
+                      aria-label={language === "vi" ? "Phân tích tự động bằng NLP" : "Automatic NLP categorization"}
                       disabled={isLoadingPrefs || savingPrefKey !== null}
-                      onChange={(e) => void handleTogglePreference("nlp_enabled", e.target.checked)}
-                      className="w-4 h-4 accent-emerald-600 mt-1 cursor-pointer disabled:opacity-50"
-                    />
+                      onClick={() => void handleTogglePreference("nlp_enabled", !nlpEnabled)}
+                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 cursor-pointer disabled:opacity-50 ${
+                        nlpEnabled ? "bg-emerald-600" : "bg-slate-300 dark:bg-slate-700"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                          nlpEnabled ? "translate-x-5.5" : "translate-x-0.5"
+                        }`}
+                      />
+                    </button>
                   </div>
 
-                  <div className="flex items-start justify-between gap-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
-                    <div className="space-y-0.5">
+                  <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
+                    <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <Bell className="w-3.5 h-3.5 text-amber-500" />
-                        <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                        <Bell className="w-4 h-4 text-amber-500 shrink-0" />
+                        <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-100">
                           {language === "vi" ? "Cảnh báo vượt hạn mức thông minh" : "Smart overspending alerts"}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-5.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-6 leading-relaxed">
                         {language === "vi" ? "Kích hoạt cảnh báo khi dự báo chi tiêu trong tháng vượt quá 90% giới hạn ngân sách" : "Trigger warnings when projected spend exceeds 90% of budget cap"}
                       </p>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={alertsEnabled}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={alertsEnabled}
+                      aria-label={language === "vi" ? "Cảnh báo vượt hạn mức thông minh" : "Smart overspending alerts"}
                       disabled={isLoadingPrefs || savingPrefKey !== null}
-                      onChange={(e) => void handleTogglePreference("alerts_enabled", e.target.checked)}
-                      className="w-4 h-4 accent-emerald-600 mt-1 cursor-pointer disabled:opacity-50"
-                    />
+                      onClick={() => void handleTogglePreference("alerts_enabled", !alertsEnabled)}
+                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 cursor-pointer disabled:opacity-50 ${
+                        alertsEnabled ? "bg-emerald-600" : "bg-slate-300 dark:bg-slate-700"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                          alertsEnabled ? "translate-x-5.5" : "translate-x-0.5"
+                        }`}
+                      />
+                    </button>
                   </div>
 
-                  <div className="flex items-start justify-between gap-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
-                    <div className="space-y-0.5">
+                  <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
+                    <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <Shield className="w-3.5 h-3.5 text-blue-500" />
-                        <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                        <Shield className="w-4 h-4 text-blue-500 shrink-0" />
+                        <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-100">
                           {language === "vi" ? "Tự động phân loại sau OCR" : "Auto-tagging after OCR"}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-5.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-6 leading-relaxed">
                         {language === "vi" ? "Tự động gắn thẻ danh mục thông minh dựa trên nội dung hàng hóa sau khi quét hóa đơn" : "Automatically assign category based on invoice item contents"}
                       </p>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={ocrAutoTag}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={ocrAutoTag}
+                      aria-label={language === "vi" ? "Tự động phân loại sau OCR" : "Auto-tagging after OCR"}
                       disabled={isLoadingPrefs || savingPrefKey !== null}
-                      onChange={(e) => void handleTogglePreference("ocr_auto_tag", e.target.checked)}
-                      className="w-4 h-4 accent-emerald-600 mt-1 cursor-pointer disabled:opacity-50"
-                    />
+                      onClick={() => void handleTogglePreference("ocr_auto_tag", !ocrAutoTag)}
+                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 cursor-pointer disabled:opacity-50 ${
+                        ocrAutoTag ? "bg-emerald-600" : "bg-slate-300 dark:bg-slate-700"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                          ocrAutoTag ? "translate-x-5.5" : "translate-x-0.5"
+                        }`}
+                      />
+                    </button>
                   </div>
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-between pt-2">
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
                 <button
                   type="button"
                   onClick={logout}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[42px] px-4 py-2.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>{t("logout")}</span>
@@ -653,7 +683,7 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={isSavingProfile}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+                  className="min-h-[44px] flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white shadow-xs transition-all active:scale-95 cursor-pointer"
                 >
                   {isSavingProfile ? (
                     <>

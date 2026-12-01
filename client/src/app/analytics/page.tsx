@@ -8,6 +8,7 @@ import {
   api,
   ApiAnalyticsSummary,
   ApiCategory,
+  ApiInsights,
   ApiTimeseries,
   ApiWallet,
   getErrorMessage,
@@ -20,6 +21,7 @@ import {
   PieChart,
   BarChart3,
   AlertCircle,
+  AlertTriangle,
   RefreshCw,
   Loader2,
   Calendar,
@@ -30,6 +32,7 @@ import {
 export default function AnalyticsPage() {
   const { t, language } = useLanguage();
   const [summary, setSummary] = useState<ApiAnalyticsSummary | null>(null);
+  const [insights, setInsights] = useState<ApiInsights | null>(null);
   const [wallets, setWallets] = useState<ApiWallet[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -97,12 +100,18 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.getSummary(), api.getWallets(), api.getCategories()])
-      .then(([summaryRes, walletsRes, categoriesRes]) => {
+    Promise.all([
+      api.getSummary(),
+      api.getWallets(),
+      api.getCategories(),
+      api.getInsights().catch(() => null),
+    ])
+      .then(([summaryRes, walletsRes, categoriesRes, insightsRes]) => {
         if (!cancelled) {
           setSummary(summaryRes.data);
           setWallets(walletsRes.data);
           setCategories(categoriesRes.data);
+          setInsights(insightsRes?.data ?? null);
           setError(null);
         }
       })
@@ -129,7 +138,7 @@ export default function AnalyticsPage() {
   const savingsRate =
     monthlyIncome > 0 ? Math.max(0, Math.round((netCashflow / monthlyIncome) * 100)) : 0;
 
-  const currentMonthYear = new Intl.DateTimeFormat("vi-VN", {
+  const currentMonthYear = new Intl.DateTimeFormat(language === "vi" ? "vi-VN" : "en-US", {
     month: "long",
     year: "numeric",
   }).format(new Date());
@@ -140,7 +149,7 @@ export default function AnalyticsPage() {
       categories={categories}
       onTransactionCreated={loadData}
     >
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
+      <main className="flex-1 p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8">
           {/* Header Title Section */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -173,10 +182,10 @@ export default function AnalyticsPage() {
               </div>
               <button
                 onClick={loadData}
-                className="px-3 py-1.5 rounded-xl bg-rose-100 dark:bg-rose-500/20 border border-rose-300 dark:border-rose-500/40 font-bold hover:bg-rose-200 dark:hover:bg-rose-500/30 transition-all flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-xl bg-rose-100 dark:bg-rose-500/20 border border-rose-300 dark:border-rose-500/40 font-bold hover:bg-rose-200 dark:hover:bg-rose-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Thử lại</span>
+                <span>{t("retry")}</span>
               </button>
             </div>
           )}
@@ -185,24 +194,24 @@ export default function AnalyticsPage() {
           {isLoading ? (
             <div className="h-72 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm gap-2 animate-pulse">
               <Loader2 className="w-6 h-6 animate-spin text-emerald-600 dark:text-emerald-400" />
-              <span>Đang tính toán dữ liệu phân tích...</span>
+              <span>{t("loading")}</span>
             </div>
           ) : (
             <>
               {/* KPI Cards Row */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 {/* Monthly Income Card */}
-                <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors duration-200">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors duration-200 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 line-clamp-2">
                       {t("monthly_income")}
                     </span>
-                    <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                       <ArrowDownLeft className="w-4 h-4" strokeWidth={2} />
                     </div>
                   </div>
-                  <div className="mt-3">
-                    <div className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                  <div className="mt-2.5 sm:mt-3">
+                    <div className="text-base sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-mono tabular-nums truncate">
                       {monthlyIncome.toLocaleString("vi-VN")} ₫
                     </div>
                     <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
@@ -212,17 +221,17 @@ export default function AnalyticsPage() {
                 </div>
 
                 {/* Monthly Expense Card */}
-                <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors duration-200">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors duration-200 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 line-clamp-2">
                       {t("monthly_expense")}
                     </span>
-                    <div className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 flex items-center justify-center text-rose-600 dark:text-rose-400">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
                       <ArrowUpRight className="w-4 h-4" strokeWidth={2} />
                     </div>
                   </div>
-                  <div className="mt-3">
-                    <div className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                  <div className="mt-2.5 sm:mt-3">
+                    <div className="text-base sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-mono tabular-nums truncate">
                       {monthlyExpense.toLocaleString("vi-VN")} ₫
                     </div>
                     <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
@@ -232,13 +241,13 @@ export default function AnalyticsPage() {
                 </div>
 
                 {/* Net Cash Flow Card */}
-                <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors duration-200">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors duration-200 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 line-clamp-2">
                       {t("net_cashflow")}
                     </span>
                     <div
-                      className={`w-8 h-8 rounded-xl border flex items-center justify-center ${
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl border flex items-center justify-center shrink-0 ${
                         netCashflow >= 0
                           ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
                           : "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400"
@@ -247,9 +256,9 @@ export default function AnalyticsPage() {
                       <Wallet className="w-4 h-4" strokeWidth={2} />
                     </div>
                   </div>
-                  <div className="mt-3">
+                  <div className="mt-2.5 sm:mt-3">
                     <div
-                      className={`text-xl font-bold tracking-tight ${
+                      className={`text-base sm:text-xl font-bold tracking-tight font-mono tabular-nums truncate ${
                         netCashflow >= 0
                           ? "text-emerald-600 dark:text-emerald-400"
                           : "text-rose-600 dark:text-rose-400"
@@ -267,17 +276,17 @@ export default function AnalyticsPage() {
                 </div>
 
                 {/* Savings Rate Card */}
-                <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors duration-200">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors duration-200 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 line-clamp-2">
                       {t("savings_rate")}
                     </span>
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
                       <PieChart className="w-4 h-4" strokeWidth={2} />
                     </div>
                   </div>
-                  <div className="mt-3">
-                    <div className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                  <div className="mt-2.5 sm:mt-3">
+                    <div className="text-base sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-mono tabular-nums">
                       {savingsRate}%
                     </div>
                     <span className="text-[11px] text-blue-600 dark:text-blue-400 font-medium">
@@ -306,9 +315,13 @@ export default function AnalyticsPage() {
                   </div>
 
                   {breakdown.length === 0 ? (
-                    <div className="h-64 flex flex-col items-center justify-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-slate-400 dark:text-slate-500 text-xs gap-2">
+                    <div className="h-64 flex flex-col items-center justify-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-slate-400 dark:text-slate-500 text-xs gap-2 text-center px-4">
                       <BarChart3 className="w-8 h-8 opacity-40" strokeWidth={1.5} />
-                      <span>Chưa có dữ liệu chi tiêu ghi nhận trong kỳ</span>
+                      <span>
+                        {language === "vi"
+                          ? "Chưa có dữ liệu chi tiêu ghi nhận trong kỳ"
+                          : "No expense data recorded for this period"}
+                      </span>
                     </div>
                   ) : (
                     <div className="space-y-4">
@@ -589,6 +602,82 @@ export default function AnalyticsPage() {
                       </div>
                     );
                   })()
+                )}
+              </div>
+
+              {/* AI Spending Anomaly Insights (Z-Score) */}
+              <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs transition-colors duration-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
+                        {language === "vi"
+                          ? "Phát hiện chi tiêu bất thường (AI Z-Score)"
+                          : "AI Spending Anomaly Insights (Z-Score)"}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {insights
+                          ? language === "vi"
+                            ? `So sánh tháng ${insights.month} với trung bình ${insights.months_analysed} tháng gần đây`
+                            : `Comparing ${insights.month} against trailing ${insights.months_analysed}-month average`
+                          : language === "vi"
+                          ? "Phân tích biến động chi tiêu bất thường theo danh mục"
+                          : "Category-level spending spike detection"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {!insights || insights.anomalies.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center gap-3 text-xs text-emerald-800 dark:text-emerald-300">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>
+                      {language === "vi"
+                        ? "Không phát hiện danh mục nào chi tiêu tăng đột biến bất thường trong tháng này."
+                        : "No unusual spending spikes detected across categories this month."}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {insights.anomalies.map((item) => (
+                      <div
+                        key={item.category}
+                        className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-500/30 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100">
+                              {formatCategoryName(item.category, language)}
+                            </span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
+                            Z = {item.z_score.toFixed(2)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {item.message}
+                        </p>
+                        <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-1 border-t border-amber-200/60 dark:border-amber-500/20">
+                          <span>
+                            {language === "vi" ? "Tháng này:" : "Current:"}{" "}
+                            <strong className="text-rose-600 dark:text-rose-400">
+                              {item.current_total.toLocaleString("vi-VN")} ₫
+                            </strong>
+                          </span>
+                          <span>
+                            {language === "vi" ? "Trung bình:" : "Avg:"}{" "}
+                            <strong className="text-slate-700 dark:text-slate-200">
+                              {item.average.toLocaleString("vi-VN")} ₫
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             </>

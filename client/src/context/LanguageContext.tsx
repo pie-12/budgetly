@@ -163,6 +163,19 @@ export const translations: Record<Language, Record<string, string>> = {
     password_mismatch: "Mật khẩu mới và mật khẩu xác nhận không trùng khớp.",
     password_min_length: "Mật khẩu mới phải có độ dài tối thiểu 6 ký tự.",
     profile_updated_success: "Thông tin hồ sơ đã được cập nhật thành công vào cơ sở dữ liệu!",
+
+    // Notifications, Pagination, Filters, Maintenance
+    notifications_label: "Thông báo",
+    no_notifications_title: "Chưa có thông báo mới",
+    filter_btn: "Bộ lọc",
+    apply_filters: "Áp dụng",
+    reset_filters: "Đặt lại",
+    previous_page: "Trước",
+    next_page: "Sau",
+    page_label: "Trang",
+    maintenance_title: "Hệ thống đang bảo trì nâng cấp",
+    maintenance_desc: "Budgetly đang thực hiện bảo trì định kỳ để tối ưu hiệu năng và bảo mật dữ liệu tài chính của bạn. Vui lòng quay lại sau ít phút.",
+    maintenance_retry: "Kiểm tra lại kết nối",
   },
   en: {
     // Brand & Common
@@ -311,6 +324,19 @@ export const translations: Record<Language, Record<string, string>> = {
     password_mismatch: "New password and confirmation do not match.",
     password_min_length: "New password must be at least 6 characters long.",
     profile_updated_success: "Profile info has been updated successfully to database!",
+
+    // Notifications, Pagination, Filters, Maintenance
+    notifications_label: "Notifications",
+    no_notifications_title: "No notifications yet",
+    filter_btn: "Filters",
+    apply_filters: "Apply",
+    reset_filters: "Reset",
+    previous_page: "Previous",
+    next_page: "Next",
+    page_label: "Page",
+    maintenance_title: "Scheduled System Maintenance",
+    maintenance_desc: "Budgetly is currently undergoing scheduled maintenance to optimize performance and protect your financial data. Please check back shortly.",
+    maintenance_retry: "Check connection again",
   },
 };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   api,
   ApiCategory,
@@ -8,8 +8,9 @@ import {
   getErrorMessage,
   TransactionPayload,
 } from "@/services/api";
-import { X, Plus, AlertCircle, Loader2 } from "lucide-react";
+import { Plus, AlertCircle, Loader2 } from "lucide-react";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
+import ResponsiveModal from "@/components/common/ResponsiveModal";
 
 interface AddTransactionModalProps {
   isOpen: boolean;
@@ -26,32 +27,26 @@ export default function AddTransactionModal({
   wallets,
   categories,
 }: AddTransactionModalProps) {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [type, setType] = useState<"expense" | "income">("expense");
   const [walletId, setWalletId] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!walletId && wallets.length > 0) {
-      setWalletId(wallets[0].id);
-    }
-  }, [walletId, wallets]);
-
-  useEffect(() => {
-    if (!categoryId && categories.length > 0) {
-      const preferred = categories.find(
-        (category) => category.type === (type === "income" ? "INCOME" : "EXPENSE")
-      );
-      setCategoryId(preferred?.id ?? categories[0].id);
-    }
-  }, [categoryId, categories, type]);
-
-  if (!isOpen) return null;
+  const effectiveWalletId = walletId || wallets[0]?.id || "";
+  const filteredCategories = categories.filter(
+    (category) => category.type === (type === "income" ? "INCOME" : "EXPENSE")
+  );
+  const selectableCategories =
+    filteredCategories.length > 0 ? filteredCategories : categories;
+  const effectiveCategoryId =
+    (categoryId && selectableCategories.some((c) => c.id === categoryId)
+      ? categoryId
+      : selectableCategories[0]?.id) || "";
 
   const handleTypeChange = (nextType: "expense" | "income") => {
     setType(nextType);
@@ -63,15 +58,25 @@ export default function AddTransactionModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!description.trim() || !amount || !walletId) return;
+    if (!description.trim() || !amount || !effectiveWalletId) return;
+
+    const parsedAmount = parseFloat(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setError(
+        language === "vi"
+          ? "Số tiền phải lớn hơn 0."
+          : "Amount must be greater than 0."
+      );
+      return;
+    }
 
     setIsSaving(true);
     setError(null);
     try {
       const payload: TransactionPayload = {
-        wallet_id: walletId,
-        category_id: categoryId || null,
-        amount: parseFloat(amount),
+        wallet_id: effectiveWalletId,
+        category_id: effectiveCategoryId || null,
+        amount: parsedAmount,
         transaction_type: type === "income" ? "INCOME" : "EXPENSE",
         description: description.trim(),
         transaction_date: `${date}T00:00:00`,
@@ -83,176 +88,200 @@ export default function AddTransactionModal({
       onCreated?.();
       onClose();
     } catch (err) {
-      setError(getErrorMessage(err, "Không thể lưu giao dịch"));
+      setError(
+        getErrorMessage(
+          err,
+          language === "vi" ? "Không thể lưu giao dịch" : "Failed to save transaction"
+        )
+      );
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-6 relative transition-colors duration-200">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800">
-          <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Plus className="w-5 h-5 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
-            <span>Thêm giao dịch mới</span>
-          </h3>
+    <ResponsiveModal
+      isOpen={isOpen}
+      onClose={onClose}
+      disableClose={isSaving}
+      title={language === "vi" ? "Ghi chép giao dịch" : "Record Transaction"}
+      icon={<Plus className="w-5 h-5 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />}
+      footer={
+        <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            disabled={isSaving}
+            className="w-1/3 min-h-[44px] py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
           >
-            <X className="w-4 h-4" strokeWidth={2} />
+            {t("cancel")}
+          </button>
+          <button
+            type="submit"
+            form="add-transaction-form"
+            disabled={isSaving || wallets.length === 0}
+            className={`w-2/3 min-h-[44px] py-2.5 rounded-xl disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-xs sm:text-sm font-bold text-white transition-all shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer ${
+              type === "expense"
+                ? "bg-rose-600 hover:bg-rose-500 shadow-rose-600/20"
+                : "bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/20"
+            }`}
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>{language === "vi" ? "Đang lưu..." : "Saving..."}</span>
+              </>
+            ) : (
+              <span>
+                {type === "expense"
+                  ? language === "vi"
+                    ? "Thêm giao dịch chi"
+                    : "Save Expense"
+                  : language === "vi"
+                  ? "Thêm giao dịch thu"
+                  : "Save Income"}
+              </span>
+            )}
+          </button>
+        </div>
+      }
+    >
+      <form id="add-transaction-form" onSubmit={handleSubmit} className="space-y-4">
+        {/* Transaction Type Switcher */}
+        <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-950 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => handleTypeChange("expense")}
+            className={`min-h-[40px] py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+              type === "expense"
+                ? "bg-rose-500 text-white shadow-xs shadow-rose-500/25"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+            }`}
+          >
+            {t("expense")}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTypeChange("income")}
+            className={`min-h-[40px] py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+              type === "income"
+                ? "bg-emerald-600 text-white shadow-xs shadow-emerald-600/25"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+            }`}
+          >
+            {t("income")}
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          {/* Transaction Type Buttons */}
-          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-950 rounded-2xl border border-slate-200/80 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={() => handleTypeChange("expense")}
-              className={`py-2 text-xs font-bold rounded-xl transition-all ${
-                type === "expense"
-                  ? "bg-rose-500 text-white shadow-xs shadow-rose-500/25"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-              }`}
-            >
-              Khoản chi (Expense)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTypeChange("income")}
-              className={`py-2 text-xs font-bold rounded-xl transition-all ${
-                type === "income"
-                  ? "bg-emerald-600 text-white shadow-xs shadow-emerald-600/25"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-              }`}
-            >
-              Khoản thu (Income)
-            </button>
-          </div>
-
-          {/* Amount */}
-          <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-              Số tiền (VNĐ)
-            </label>
+        {/* Prominent Amount Field (inspired by mobile expense form reference) */}
+        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus-within:border-emerald-500 transition-colors">
+          <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+            {language === "vi" ? "Số tiền (VNĐ) *" : "Amount (VND) *"}
+          </label>
+          <div className="flex items-baseline gap-2">
             <input
               type="number"
               required
+              min="1"
+              step="any"
+              inputMode="decimal"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="Ví dụ: 50000"
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-mono"
+              placeholder="0"
+              className="w-full bg-transparent text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white focus:outline-none font-mono tabular-nums"
             />
+            <span className="text-sm font-bold text-slate-400 shrink-0">₫</span>
           </div>
+        </div>
 
-          {/* Description */}
+        {/* Single-column mobile -> 2-col desktop Category & Wallet */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-              Nội dung giao dịch
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              {language === "vi" ? "Danh mục *" : "Category *"}
             </label>
-            <input
-              type="text"
-              required
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Ví dụ: Cà phê sáng với bạn bè"
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
-            />
-          </div>
-
-          {/* Category & Wallet Grid */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                Danh mục
-              </label>
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-all"
-              >
-                {categories.length === 0 ? (
-                  <option value="">Không có danh mục</option>
-                ) : (
-                  categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {formatCategoryName(category.name, language)}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                Ví thanh toán
-              </label>
-              <select
-                value={walletId}
-                onChange={(e) => setWalletId(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-all"
-              >
-                {wallets.length === 0 ? (
-                  <option value="">Không có ví</option>
-                ) : (
-                  wallets.map((wallet) => (
-                    <option key={wallet.id} value={wallet.id}>
-                      {wallet.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-          </div>
-
-          {/* Date */}
-          <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-              Ngày giao dịch
-            </label>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-all"
-            />
-          </div>
-
-          {error && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.8} />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {/* Action Buttons */}
-          <div className="flex items-center gap-3 pt-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-1/2 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
+            <select
+              value={effectiveCategoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-all"
             >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={isSaving || wallets.length === 0}
-              className="w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-xs font-bold text-white transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
-            >
-              {isSaving ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Đang lưu...</span>
-                </>
+              {selectableCategories.length === 0 ? (
+                <option value="">
+                  {language === "vi" ? "Không có danh mục" : "No categories"}
+                </option>
               ) : (
-                "Lưu giao dịch"
+                selectableCategories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {formatCategoryName(category.name, language)}
+                  </option>
+                ))
               )}
-            </button>
+            </select>
           </div>
-        </form>
-      </div>
-    </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              {language === "vi" ? "Nguồn tiền / Ví *" : "Wallet *"}
+            </label>
+            <select
+              value={effectiveWalletId}
+              onChange={(e) => setWalletId(e.target.value)}
+              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-all"
+            >
+              {wallets.length === 0 ? (
+                <option value="">
+                  {language === "vi" ? "Không có ví" : "No wallets"}
+                </option>
+              ) : (
+                wallets.map((wallet) => (
+                  <option key={wallet.id} value={wallet.id}>
+                    {wallet.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+        </div>
+
+        {/* Date */}
+        <div>
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+            {language === "vi" ? "Ngày giao dịch *" : "Transaction Date *"}
+          </label>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-all"
+          />
+        </div>
+
+        {/* Description / Note */}
+        <div>
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+            {language === "vi" ? "Nội dung / Ghi chú *" : "Description / Note *"}
+          </label>
+          <input
+            type="text"
+            required
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={
+              language === "vi"
+                ? "Ví dụ: Cà phê sáng với bạn bè"
+                : "e.g. Morning coffee with friends"
+            }
+            className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
+          />
+        </div>
+
+        {error && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+            <span>{error}</span>
+          </div>
+        )}
+      </form>
+    </ResponsiveModal>
   );
 }

@@ -3,6 +3,7 @@
 import React, { useState, useCallback } from "react";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
+import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import AddTransactionModal from "@/components/modals/AddTransactionModal";
 import OCRScanModal from "@/components/modals/OCRScanModal";
 import { api, ApiCategory, ApiWallet } from "@/services/api";
@@ -65,7 +66,7 @@ export default function UserShell({
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
         <Header
           title={title}
           onOpenAddModal={handleOpenAddModal}
@@ -74,6 +75,11 @@ export default function UserShell({
         />
         {children}
       </div>
+
+      <MobileBottomNav
+        onOpenAddModal={handleOpenAddModal}
+        onOpenMoreMenu={() => setMobileMenuOpen(true)}
+      />
 
       <AddTransactionModal
         isOpen={isAddModalOpen}

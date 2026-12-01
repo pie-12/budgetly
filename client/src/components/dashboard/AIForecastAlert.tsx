@@ -209,12 +209,12 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
           </div>
         </div>
 
-        <div className="text-left sm:text-right shrink-0 pl-13 sm:pl-0">
+        <div className="flex sm:block items-center justify-between text-left sm:text-right shrink-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-200/70 dark:border-slate-800/70">
           <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">
             {language === "vi" ? "Tỷ lệ rủi ro dự báo" : "Projected budget usage"}
           </span>
           <span
-            className={`text-xl font-black ${
+            className={`text-lg sm:text-xl font-black font-mono ${
               !hasBudget
                 ? "text-slate-500 dark:text-slate-400"
                 : isOverBudgetRisk

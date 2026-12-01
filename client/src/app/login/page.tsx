@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import { useLanguage } from "@/context/LanguageContext";
 import {
   Mail,
   Lock,
@@ -19,12 +20,14 @@ import {
   ArrowLeft,
   Sun,
   Moon,
+  Globe,
 } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
   const { login, isAuthenticated, isLoading: authLoading } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { language, toggleLanguage, t } = useLanguage();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -88,52 +91,72 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col justify-between py-5 sm:py-8 px-4 sm:px-6 lg:px-8 relative overflow-hidden font-sans transition-colors duration-200">
       {/* Background ambient decorative glows */}
       <div className="absolute -top-40 -left-40 w-96 h-96 bg-emerald-500/10 dark:bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-indigo-500/10 dark:bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
-      {/* Top Controls: Back & Theme Toggle */}
-      <div className="absolute top-6 left-6 z-10">
+      {/* Non-overlapping Top Controls */}
+      <div className="relative z-10 w-full max-w-md mx-auto flex items-center justify-between gap-2 pb-4">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-xl bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 backdrop-blur-md transition-all shadow-xs"
+          className="min-h-[38px] inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-xl bg-white/85 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-md transition-all shadow-xs"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Về trang chủ</span>
+          <span>{language === "vi" ? "Về trang chủ" : "Home"}</span>
         </Link>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            aria-label="Switch Language"
+            className="min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/85 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 backdrop-blur-md shadow-xs cursor-pointer"
+          >
+            <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span className="uppercase">{language === "vi" ? "EN" : "VI"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === "dark" ? t("switch_theme_light") : t("switch_theme_dark")}
+            aria-label="Toggle Theme"
+            className="min-w-[38px] min-h-[38px] flex items-center justify-center p-2 rounded-xl bg-white/85 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white backdrop-blur-md shadow-xs transition-all active:scale-95 cursor-pointer"
+          >
+            {theme === "dark" ? (
+              <Sun className="w-4 h-4 text-amber-400" strokeWidth={1.8} />
+            ) : (
+              <Moon className="w-4 h-4 text-indigo-600" strokeWidth={1.8} />
+            )}
+          </button>
+        </div>
       </div>
 
-      <div className="absolute top-6 right-6 z-10">
-        <button
-          onClick={toggleTheme}
-          title={theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
-          className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white backdrop-blur-md shadow-xs transition-all active:scale-95"
-        >
-          {theme === "dark" ? (
-            <Sun className="w-4 h-4 text-amber-400" strokeWidth={1.8} />
-          ) : (
-            <Moon className="w-4 h-4 text-indigo-600" strokeWidth={1.8} />
-          )}
-        </button>
-      </div>
-
-      <div className="sm:mx-auto sm:w-full sm:max-w-md px-4">
+      <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md my-auto">
         {/* Brand Header */}
         <div className="text-center">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white font-extrabold text-2xl shadow-lg shadow-emerald-500/25 mb-4">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white font-extrabold text-2xl shadow-lg shadow-emerald-500/25 mb-3">
             B
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Chào mừng trở lại!
+            {language === "vi" ? "Chào mừng trở lại!" : "Welcome back!"}
           </h1>
-          <p className="mt-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Đăng nhập tài khoản <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Budgetly</span> để quản lý chi tiêu thông minh
+          <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            {language === "vi" ? (
+              <>
+                Đăng nhập tài khoản <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Budgetly</span> để quản lý chi tiêu thông minh
+              </>
+            ) : (
+              <>
+                Sign in to <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Budgetly</span> for smart expense management
+              </>
+            )}
           </p>
         </div>
 
         {/* Card Form */}
-        <div className="mt-7 bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800/90 backdrop-blur-xl py-8 px-6 sm:px-10 shadow-xl rounded-3xl relative transition-colors duration-200">
+        <div className="mt-6 bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800/90 backdrop-blur-xl py-6 px-5 sm:py-8 sm:px-10 shadow-xl rounded-3xl relative transition-colors duration-200">
           {/* Quick Demo Login Pill */}
           <div className="mb-6 p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-gradient-to-r dark:from-emerald-950/60 dark:via-slate-900 dark:to-indigo-950/60 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">

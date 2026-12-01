@@ -1,10 +1,18 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
+export interface ApiPaginationMeta {
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
 /** Envelope returned by every Budgetly core API endpoint. */
 export interface ApiEnvelope<T> {
   success: boolean;
   data: T;
   message: string;
+  meta?: ApiPaginationMeta | null;
 }
 
 /** The FastAPI backend serializes Decimal values as fixed-precision strings. */
@@ -96,7 +104,6 @@ export interface ApiSmartInputResult {
   suggested_wallet: string | null;
   confidence_score: number;
   source?: string;
-  // Parsed from "hôm qua", "3 ngày trước", "01/12/2026"; null means today.
   transaction_date?: string | null;
 }
 
@@ -158,6 +165,69 @@ export interface UpdateUserPreferencesPayload {
   ocr_auto_tag?: boolean;
 }
 
+// --- Notification & Admin Portal entity types ---
+
+export interface ApiNotification {
+  id: string;
+  title: string;
+  message: string;
+  audience: "ALL" | "ADMIN" | string;
+  created_at: string;
+  is_read: boolean;
+}
+
+export interface ApiAdminOverview {
+  users_total: number;
+  users_active: number;
+  transactions_total: number;
+  transactions_flagged: number;
+  ocr_transactions: number;
+  insights_total: number;
+  database_dialect: string;
+  generated_at: string;
+}
+
+export interface ApiAdminTransaction {
+  id: string;
+  user_email: string | null;
+  wallet_name: string | null;
+  category_name: string | null;
+  amount: Numeric;
+  type: "INCOME" | "EXPENSE" | string;
+  transaction_date: string;
+  input_method: string;
+  is_flagged: boolean;
+  flag_reason: string | null;
+}
+
+export interface ApiRoleMatrix {
+  roles: string[];
+  permissions: string[];
+  matrix: Record<string, Record<string, boolean>>;
+}
+
+export interface ApiAdminNotification {
+  id: string;
+  title: string;
+  message: string;
+  audience: string;
+  created_at: string;
+}
+
+export interface ApiAuditLog {
+  id: string;
+  user_id: string | null;
+  action: string;
+  path: string;
+  status_code: number;
+  client_ip: string | null;
+  created_at: string;
+}
+
+export interface ApiSystemSettings {
+  settings: Record<string, string>;
+}
+
 // --- Request payloads ---
 
 export interface WalletTransferPayload {
@@ -183,6 +253,15 @@ export interface TransactionPayload {
   ai_confidence_score?: number;
 }
 
+export interface TransactionUpdatePayload {
+  wallet_id?: string;
+  category_id?: string | null;
+  amount?: number;
+  transaction_type?: "INCOME" | "EXPENSE";
+  description?: string;
+  transaction_date?: string;
+}
+
 export interface WalletPayload {
   name: string;
   balance: number;
@@ -201,7 +280,20 @@ export interface TransactionQueryParams {
   wallet_id?: string;
   category_id?: string;
   type?: "INCOME" | "EXPENSE";
+  from_date?: string;
+  to_date?: string;
+  q?: string;
+  page?: number;
+  page_size?: number;
   limit?: number;
+}
+
+export interface AdminTransactionQueryParams {
+  user_email?: string;
+  flagged?: boolean;
+  q?: string;
+  page?: number;
+  page_size?: number;
 }
 
 export interface BudgetPayload {
@@ -264,7 +356,7 @@ function handleUnauthorized(): void {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<ApiEnvelope<T>> {
+async function rawFetch(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   const token = readToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -292,6 +384,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<ApiEnvelope
     throw new Error(message);
   }
 
+  return response;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<ApiEnvelope<T>> {
+  const response = await rawFetch(path, init);
   return (await response.json()) as ApiEnvelope<T>;
 }
 
@@ -321,11 +418,23 @@ export const api = {
     if (params.wallet_id) query.set("wallet_id", params.wallet_id);
     if (params.category_id) query.set("category_id", params.category_id);
     if (params.type) query.set("type", params.type);
-    query.set("limit", String(params.limit ?? 50));
+    if (params.from_date) query.set("from_date", params.from_date);
+    if (params.to_date) query.set("to_date", params.to_date);
+    if (params.q) query.set("q", params.q);
+    if (params.page) query.set("page", String(params.page));
+    if (params.page_size) {
+      query.set("page_size", String(params.page_size));
+    } else if (params.limit) {
+      query.set("limit", String(params.limit));
+    } else {
+      query.set("limit", "50");
+    }
     return request<ApiTransaction[]>(`/transactions?${query.toString()}`);
   },
   createTransaction: (payload: TransactionPayload) =>
     request<ApiTransaction>("/transactions", jsonInit("POST", payload)),
+  updateTransaction: (id: string, payload: TransactionUpdatePayload) =>
+    request<ApiTransaction>(`/transactions/${id}`, jsonInit("PUT", payload)),
   deleteTransaction: (id: string) =>
     request<{ deleted_id: string }>(`/transactions/${id}`, { method: "DELETE" }),
 
@@ -375,6 +484,16 @@ export const api = {
   updatePreferences: (payload: UpdateUserPreferencesPayload) =>
     request<ApiUserPreferences>("/auth/preferences", jsonInit("PUT", payload)),
 
+  // --- User Notifications ---
+  getNotifications: (limit = 50) =>
+    request<ApiNotification[]>(`/notifications?limit=${limit}`),
+  getUnreadNotificationsCount: () =>
+    request<{ unread: number }>("/notifications/unread-count"),
+  markNotificationRead: (id: string) =>
+    request<{ notification_id: string; is_read: boolean }>(`/notifications/${id}/read`, {
+      method: "POST",
+    }),
+
   // --- Admin User Management ---
   getAdminUsers: () => request<AdminUser[]>("/users"),
   createAdminUser: (payload: CreateAdminUserPayload) =>
@@ -383,12 +502,73 @@ export const api = {
     request<AdminUser>(`/users/${id}`, jsonInit("PUT", payload)),
   deleteAdminUser: (id: string) =>
     request<{ deleted_id: string }>(`/users/${id}`, { method: "DELETE" }),
+  updateAdminUserStatus: (id: string, is_active: boolean) =>
+    request<{ user_id: string; is_active: boolean }>(
+      `/admin/users/${id}/status`,
+      jsonInit("PATCH", { is_active })
+    ),
+  updateAdminUserRole: (id: string, role: string) =>
+    request<{ user_id: string; role: string }>(
+      `/admin/users/${id}/role`,
+      jsonInit("PATCH", { role })
+    ),
+
+  // --- Admin Governance & Monitoring ---
+  getAdminOverview: () => request<ApiAdminOverview>("/admin/overview"),
+  getAdminTransactions: (params: AdminTransactionQueryParams = {}) => {
+    const query = new URLSearchParams();
+    if (params.user_email) query.set("user_email", params.user_email);
+    if (params.flagged !== undefined) query.set("flagged", String(params.flagged));
+    if (params.q) query.set("q", params.q);
+    if (params.page) query.set("page", String(params.page));
+    if (params.page_size) query.set("page_size", String(params.page_size));
+    const suffix = query.toString();
+    return request<ApiAdminTransaction[]>(`/admin/transactions${suffix ? `?${suffix}` : ""}`);
+  },
+  exportAdminTransactionsCsv: async (
+    params: Omit<AdminTransactionQueryParams, "page" | "page_size"> = {}
+  ): Promise<Blob> => {
+    const query = new URLSearchParams();
+    if (params.user_email) query.set("user_email", params.user_email);
+    if (params.flagged !== undefined) query.set("flagged", String(params.flagged));
+    if (params.q) query.set("q", params.q);
+    const suffix = query.toString();
+    const res = await rawFetch(`/admin/transactions/export${suffix ? `?${suffix}` : ""}`);
+    return res.blob();
+  },
+  flagAdminTransaction: (id: string, payload: { is_flagged: boolean; flag_reason?: string }) =>
+    request<ApiAdminTransaction>(
+      `/admin/transactions/${id}/flag`,
+      jsonInit("PATCH", payload)
+    ),
+  getAdminRoles: () => request<ApiRoleMatrix>("/admin/roles"),
+  updateAdminRoles: (matrix: Record<string, Record<string, boolean>>) =>
+    request<ApiRoleMatrix>("/admin/roles", jsonInit("PUT", { matrix })),
+  getAdminNotifications: (page = 1, page_size = 50) =>
+    request<ApiAdminNotification[]>(
+      `/admin/notifications?page=${page}&page_size=${page_size}`
+    ),
+  createAdminNotification: (payload: { title: string; message: string; audience: "ALL" | "ADMIN" }) =>
+    request<ApiAdminNotification>("/admin/notifications", jsonInit("POST", payload)),
+  getAdminAuditLogs: (params: { path?: string; page?: number; page_size?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (params.path) query.set("path", params.path);
+    if (params.page) query.set("page", String(params.page));
+    if (params.page_size) query.set("page_size", String(params.page_size));
+    const suffix = query.toString();
+    return request<ApiAuditLog[]>(`/admin/audit-logs${suffix ? `?${suffix}` : ""}`);
+  },
+  getAdminSettings: () => request<ApiSystemSettings>("/admin/settings"),
+  updateAdminSettings: (settings: Record<string, string | boolean | number>) =>
+    request<ApiSystemSettings>("/admin/settings", jsonInit("PUT", { settings })),
 };
 
 // --- UI view models ---
 
 export interface UiTransaction {
   id: string;
+  wallet_id: string;
+  category_id: string | null;
   description: string;
   amount: number;
   type: "income" | "expense";
@@ -399,6 +579,8 @@ export interface UiTransaction {
 
 export const mapApiTransaction = (tx: ApiTransaction): UiTransaction => ({
   id: tx.id,
+  wallet_id: tx.wallet_id,
+  category_id: tx.category_id,
   description: tx.description || "Untitled transaction",
   amount: toNumber(tx.amount),
   type: tx.transaction_type === "INCOME" ? "income" : "expense",
@@ -409,3 +591,13 @@ export const mapApiTransaction = (tx: ApiTransaction): UiTransaction => ({
 
 export const getErrorMessage = (error: unknown, fallback: string): string =>
   error instanceof Error && error.message ? error.message : fallback;
+
+// ============================================================================
+// REMAINING BACKEND DEPENDENCIES (NOT YET IN server/routers/)
+// ============================================================================
+export const PENDING_BACKEND_ENDPOINTS = {
+  adminCategories: "GET|POST|PUT|DELETE /api/v1/admin/categories",
+  adminBudgets: "GET /api/v1/admin/budgets",
+  adminReports: "GET /api/v1/admin/reports",
+  maintenanceStatus: "GET /api/v1/system/maintenance",
+} as const;
