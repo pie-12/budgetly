@@ -62,6 +62,43 @@ def read_root():
         "docs_url": "/docs"
     }
 
+@app.get("/api/v1/system/status")
+def system_status():
+    """Public flags the UI needs before signing in (maintenance mode, version).
+
+    Read directly from the settings table with a short-lived session so the
+    endpoint stays usable while the rest of the app is being put into
+    maintenance.
+    """
+    from server.db.session import SessionLocal
+    from server.models.system_setting import SystemSetting
+    from server.schemas.common import APIResponse
+    from server.services.system_settings import DEFAULT_SETTINGS, parse_bool
+
+    maintenance = False
+    try:
+        session = SessionLocal()
+        try:
+            row = session.query(SystemSetting).filter(
+                SystemSetting.key == "maintenance_mode"
+            ).first()
+            maintenance = parse_bool(row.value if row else DEFAULT_SETTINGS["maintenance_mode"])
+        finally:
+            session.close()
+    except Exception:
+        # A missing table must not make the status endpoint fail; the app is up.
+        maintenance = False
+
+    return APIResponse(
+        data={
+            "service": "budgetly-core",
+            "version": app.version,
+            "maintenance_mode": maintenance,
+        },
+        message="System status retrieved successfully",
+    )
+
+
 @app.get("/api/v1/health")
 def health_check(response: Response):
     """Liveness/readiness probe.

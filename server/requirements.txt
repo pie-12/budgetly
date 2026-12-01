@@ -9,3 +9,6 @@ python-dotenv
 python-multipart
 bcrypt
 pyjwt
+
+# Test-only: Starlette's TestClient needs httpx for the endpoint smoke tests.
+httpx

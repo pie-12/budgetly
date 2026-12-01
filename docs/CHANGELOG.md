@@ -133,3 +133,13 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - `transactions` gained `is_flagged` and `flag_reason` for the admin review flow.
 - `init_db` seeds the role matrix, default settings and marks the two seeded accounts as admins; it also keeps adding new columns to an existing dev database until it is stamped with Alembic.
+
+## [0.11.0] - 2026-12-01
+### Added
+- **Client wired to the live API end to end**: transactions can be edited, filtered by date range / wallet / category / text and paginated; wallets can be renamed, transferred between and inspected transaction by transaction; categories can be edited and deleted (including the 409 that explains what still references them); analytics draws an income/expense trend from `/analytics/timeseries`; the dashboard shows `/ai/forecast` and `/ai/insights`; the admin portal reads `/admin/overview`, `/admin/users`, `/admin/transactions` (with flag/unflag and CSV export), `/admin/audit-logs`, `/admin/settings` and `/admin/notifications`.
+- Mobile navigation for both shells (bottom nav on user pages, responsive admin sidebar) and a dedicated `/maintenance` screen.
+- `GET /api/v1/system/status` (public) reports the maintenance flag and service version.
+- Nine endpoint-level smoke tests with Starlette's `TestClient` (health, public status envelope, admin 401s, invalid login, unknown route); `httpx` is listed as a test-only dependency. Suite is 213 tests.
+
+### Fixed
+- Every user and admin page keeps `scrollWidth <= viewport` at 390px; wide tables scroll inside their panel instead of widening the page.
