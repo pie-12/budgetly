@@ -14,9 +14,23 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "smtp_port": "587",
     "smtp_user": "",
     "two_factor_required": "false",
+    "free_tier_limit": "15000000",
+    "premium_tier_limit": "100000000",
 }
 
 BOOLEAN_KEYS = {"maintenance_mode", "two_factor_required"}
+TIER_LIMIT_KEYS = ("free_tier_limit", "premium_tier_limit")
+
+
+def validate_tier_limit_amount(value, label: str) -> str:
+    """Ensure tier budget caps are strictly positive finite integer-like amounts."""
+    try:
+        parsed = int(float(str(value).strip()))
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} must be a valid positive number")
+    if parsed <= 0:
+        raise ValueError(f"{label} must be greater than 0")
+    return str(parsed)
 
 
 def normalize_value(value) -> str:

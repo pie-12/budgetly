@@ -55,6 +55,7 @@ class AdminNotificationItem(BaseModel):
     title: str
     message: str
     audience: str
+    target_user_id: Optional[str] = None
     created_at: datetime
 
 
@@ -62,6 +63,7 @@ class CreateNotificationRequest(BaseModel):
     title: str
     message: str
     audience: str = "ALL"
+    target_user_id: Optional[str] = None
 
 
 class AuditLogItem(BaseModel):
@@ -108,3 +110,35 @@ class AdminCategoryUpdateRequest(BaseModel):
     type: Optional[str] = None
     icon: Optional[str] = None
     color: Optional[str] = None
+
+
+class AdminBudgetItem(BaseModel):
+    id: str
+    user_id: str
+    user_name: Optional[str] = None
+    user_email: str
+    user_role: str
+    category_id: str
+    category_name: str
+    category_icon: Optional[str] = None
+    month_year: str
+    allocated_amount: str
+    spent_amount: str
+    percentage_used: float
+    status: str
+    created_at: datetime
+
+
+class AdminBudgetTierLimits(BaseModel):
+    free_tier_limit: int
+    premium_tier_limit: int
+
+
+class UpdateAdminBudgetTierLimitsRequest(BaseModel):
+    free_tier_limit: int
+    premium_tier_limit: int
+
+
+class AdminBudgetNudgeRequest(BaseModel):
+    title: Optional[str] = None
+    message: Optional[str] = None

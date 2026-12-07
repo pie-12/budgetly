@@ -171,7 +171,8 @@ export interface ApiNotification {
   id: string;
   title: string;
   message: string;
-  audience: "ALL" | "ADMIN" | string;
+  audience: "ALL" | "ADMIN" | "USER" | string;
+  target_user_id?: string | null;
   created_at: string;
   is_read: boolean;
 }
@@ -211,6 +212,7 @@ export interface ApiAdminNotification {
   title: string;
   message: string;
   audience: string;
+  target_user_id?: string | null;
   created_at: string;
 }
 
@@ -251,6 +253,36 @@ export interface AdminCategoryPayload {
   type: "INCOME" | "EXPENSE";
   icon?: string;
   color?: string;
+}
+
+export interface ApiAdminBudget {
+  id: string;
+  user_id: string;
+  user_name: string | null;
+  user_email: string;
+  user_role: string;
+  category_id: string;
+  category_name: string;
+  category_icon: string | null;
+  month_year: string;
+  allocated_amount: Numeric;
+  spent_amount: Numeric;
+  percentage_used: number;
+  status: "Normal" | "Warning" | "Exceeded" | string;
+  created_at: string;
+}
+
+export interface ApiAdminBudgetTierLimits {
+  free_tier_limit: number;
+  premium_tier_limit: number;
+}
+
+export interface AdminBudgetQueryParams {
+  month?: string;
+  status?: "Normal" | "Warning" | "Exceeded";
+  q?: string;
+  page?: number;
+  page_size?: number;
 }
 
 // --- Request payloads ---
@@ -601,6 +633,23 @@ export const api = {
     request<{ deleted_id: string; deleted_count: number }>(`/admin/categories/${id}`, {
       method: "DELETE",
     }),
+  getAdminBudgets: (params: AdminBudgetQueryParams = {}) => {
+    const query = new URLSearchParams();
+    if (params.month) query.set("month", params.month);
+    if (params.status) query.set("status", params.status);
+    if (params.q) query.set("q", params.q);
+    if (params.page) query.set("page", String(params.page));
+    if (params.page_size) query.set("page_size", String(params.page_size));
+    const suffix = query.toString();
+    return request<ApiAdminBudget[]>(`/admin/budgets${suffix ? `?${suffix}` : ""}`);
+  },
+  getAdminBudgetTierLimits: () => request<ApiAdminBudgetTierLimits>("/admin/budgets/tier-limits"),
+  updateAdminBudgetTierLimits: (payload: ApiAdminBudgetTierLimits) =>
+    request<ApiAdminBudgetTierLimits>("/admin/budgets/tier-limits", jsonInit("PUT", payload)),
+  sendAdminBudgetNudge: (
+    budgetId: string,
+    payload: { title?: string; message?: string } = {}
+  ) => request<ApiAdminNotification>(`/admin/budgets/${budgetId}/nudge`, jsonInit("POST", payload)),
   getSystemStatus: () => request<ApiSystemStatus>("/system/status"),
 };
 
@@ -637,6 +686,5 @@ export const getErrorMessage = (error: unknown, fallback: string): string =>
 // REMAINING BACKEND DEPENDENCIES (NOT YET IN server/routers/)
 // ============================================================================
 export const PENDING_BACKEND_ENDPOINTS = {
-  adminBudgets: "GET /api/v1/admin/budgets",
   adminReports: "GET /api/v1/admin/reports",
 } as const;

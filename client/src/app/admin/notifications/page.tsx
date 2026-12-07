@@ -111,6 +111,9 @@ export default function AdminNotificationsPage() {
     if (aud === "ADMIN") {
       return language === "vi" ? "Quản trị viên (ADMIN)" : "Administrators (ADMIN)";
     }
+    if (aud === "USER") {
+      return language === "vi" ? "Người dùng cụ thể (USER)" : "Targeted User (USER)";
+    }
     return language === "vi" ? "Tất cả người dùng (ALL)" : "All Users (ALL)";
   };
 
