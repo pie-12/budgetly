@@ -76,7 +76,7 @@ Danh sách này tổng hợp **theo trình tự thời gian thực tế** toàn 
 - Done when: Light Mode mặc định là cream, Dark Mode đổi nền đúng `#14140f`, toàn bộ User Portal dùng chung UI primitives và 26 case API regression + `tsc`/`eslint`/`next build` đều pass.
 - Files touched: `client/src/app/globals.css`, `client/src/app/layout.tsx`, `client/src/context/ThemeContext.tsx`, `client/src/components/ui/*`, `client/src/components/dashboard/*`, `client/src/components/layout/Sidebar.tsx`, `client/src/components/layout/Header.tsx`, `client/src/app/page.tsx`, `client/src/app/analytics/page.tsx`, `client/src/app/budgets/page.tsx`, `client/src/app/categories/page.tsx`, `client/src/app/transactions/page.tsx`, `client/src/app/wallets/page.tsx`, `client/src/app/settings/page.tsx` *(commits `1c1fa6b`, `e6bdd40`)*.
 
-## 15. [ ] Backend & Frontend Quản lý Danh mục Hệ thống cho Admin (`/admin/categories`)
+## 15. [x] Backend & Frontend Quản lý Danh mục Hệ thống cho Admin (`/admin/categories`)
 - What to do: Bổ sung endpoints `GET/POST/PUT/DELETE /api/v1/admin/categories` (kèm thống kê số lần sử dụng danh mục mặc định và cập nhật hàng loạt danh mục hệ thống) trong router/schema admin, khai báo typed methods trong `client/src/services/api.ts` và gỡ `initialCategories` + banner `UI Preview Mode` ở trang `/admin/categories`.
 - Done when: Admin xem được số lượng sử dụng thực từ PostgreSQL, thêm/sửa/xóa được danh mục mặc định hệ thống, lưu bền vững sau khi F5 và chạy test backend + `tsc`/`eslint`/`next build` pass.
 - Files touched: `server/routers/admin.py`, `server/schemas/admin.py`, `server/services/categories.py`, `server/tests/test_categories.py`, `client/src/services/api.ts`, `client/src/app/admin/categories/page.tsx`.

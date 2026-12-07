@@ -234,6 +234,25 @@ export interface ApiSystemStatus {
   maintenance_mode: boolean;
 }
 
+export interface ApiAdminCategory {
+  id: string;
+  name: string;
+  type: "INCOME" | "EXPENSE" | string;
+  icon: string | null;
+  color: string | null;
+  is_default: boolean;
+  usage_count: number;
+  users_count: number;
+  created_at: string;
+}
+
+export interface AdminCategoryPayload {
+  name: string;
+  type: "INCOME" | "EXPENSE";
+  icon?: string;
+  color?: string;
+}
+
 // --- Request payloads ---
 
 export interface WalletTransferPayload {
@@ -567,6 +586,21 @@ export const api = {
   getAdminSettings: () => request<ApiSystemSettings>("/admin/settings"),
   updateAdminSettings: (settings: Record<string, string | boolean | number>) =>
     request<ApiSystemSettings>("/admin/settings", jsonInit("PUT", { settings })),
+  getAdminCategories: (params: { q?: string; type?: "INCOME" | "EXPENSE" } = {}) => {
+    const query = new URLSearchParams();
+    if (params.q) query.set("q", params.q);
+    if (params.type) query.set("type", params.type);
+    const suffix = query.toString();
+    return request<ApiAdminCategory[]>(`/admin/categories${suffix ? `?${suffix}` : ""}`);
+  },
+  createAdminCategory: (payload: AdminCategoryPayload) =>
+    request<ApiAdminCategory>("/admin/categories", jsonInit("POST", payload)),
+  updateAdminCategory: (id: string, payload: Partial<AdminCategoryPayload>) =>
+    request<ApiAdminCategory>(`/admin/categories/${id}`, jsonInit("PUT", payload)),
+  deleteAdminCategory: (id: string) =>
+    request<{ deleted_id: string; deleted_count: number }>(`/admin/categories/${id}`, {
+      method: "DELETE",
+    }),
   getSystemStatus: () => request<ApiSystemStatus>("/system/status"),
 };
 
@@ -603,7 +637,6 @@ export const getErrorMessage = (error: unknown, fallback: string): string =>
 // REMAINING BACKEND DEPENDENCIES (NOT YET IN server/routers/)
 // ============================================================================
 export const PENDING_BACKEND_ENDPOINTS = {
-  adminCategories: "GET|POST|PUT|DELETE /api/v1/admin/categories",
   adminBudgets: "GET /api/v1/admin/budgets",
   adminReports: "GET /api/v1/admin/reports",
 } as const;

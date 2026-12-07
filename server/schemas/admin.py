@@ -82,3 +82,29 @@ class UpdateSettingsRequest(BaseModel):
     # Values are normalised to strings by server/services/system_settings, so a
     # boolean toggle may arrive as JSON true instead of "true".
     settings: Dict[str, Any]
+
+
+class AdminCategoryItem(BaseModel):
+    id: str
+    name: str
+    type: str
+    icon: Optional[str] = None
+    color: Optional[str] = None
+    is_default: bool = True
+    usage_count: int = 0
+    users_count: int = 0
+    created_at: datetime
+
+
+class AdminCategoryCreateRequest(BaseModel):
+    name: str
+    type: str = "EXPENSE"
+    icon: Optional[str] = "🏷️"
+    color: Optional[str] = "bg-emerald-500"
+
+
+class AdminCategoryUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    type: Optional[str] = None
+    icon: Optional[str] = None
+    color: Optional[str] = None
