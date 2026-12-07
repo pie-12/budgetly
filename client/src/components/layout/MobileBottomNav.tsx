@@ -8,28 +8,20 @@ import {
   ArrowLeftRight,
   Plus,
   Target,
-  LayoutGrid,
+  BarChart3,
 } from "lucide-react";
 
 interface MobileBottomNavProps {
   onOpenAddModal: () => void;
-  onOpenMoreMenu: () => void;
 }
 
 export default function MobileBottomNav({
   onOpenAddModal,
-  onOpenMoreMenu,
 }: MobileBottomNavProps) {
   const pathname = usePathname();
   const { language, t } = useLanguage();
 
-  const isMoreActive =
-    pathname.startsWith("/wallets") ||
-    pathname.startsWith("/categories") ||
-    pathname.startsWith("/analytics") ||
-    pathname.startsWith("/settings");
-
-  const items = [
+  const leftItems = [
     {
       key: "home",
       label: language === "vi" ? "Tổng quan" : "Home",
@@ -54,6 +46,13 @@ export default function MobileBottomNav({
       icon: Target,
       active: pathname.startsWith("/budgets"),
     },
+    {
+      key: "reports",
+      label: language === "vi" ? "Báo cáo" : "Reports",
+      href: "/analytics",
+      icon: BarChart3,
+      active: pathname.startsWith("/analytics"),
+    },
   ];
 
   return (
@@ -62,7 +61,7 @@ export default function MobileBottomNav({
       className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(31,31,26,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
     >
       <div className="grid grid-cols-5 items-end h-16 px-1">
-        {items.map((item) => {
+        {leftItems.map((item) => {
           const Icon = item.icon;
           return (
             <Link
@@ -82,7 +81,7 @@ export default function MobileBottomNav({
           );
         })}
 
-        {/* Raised Center Add CTA (inspired by mobile expense tracker reference) */}
+        {/* Raised Center Add CTA */}
         <div className="flex flex-col items-center justify-end pb-1.5">
           <button
             type="button"
@@ -116,22 +115,6 @@ export default function MobileBottomNav({
             </Link>
           );
         })}
-
-        <button
-          type="button"
-          onClick={onOpenMoreMenu}
-          aria-label={language === "vi" ? "Mở thêm tính năng" : "More menu"}
-          className={`flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl transition-colors cursor-pointer ${
-            isMoreActive
-              ? "text-emerald-600 dark:text-emerald-400 font-bold"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium"
-          }`}
-        >
-          <LayoutGrid className="w-5 h-5" strokeWidth={isMoreActive ? 2.2 : 1.8} />
-          <span className="text-[10px] leading-tight truncate max-w-full px-1">
-            {language === "vi" ? "Tiện ích" : "More"}
-          </span>
-        </button>
       </div>
     </nav>
   );

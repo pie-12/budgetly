@@ -78,7 +78,6 @@ export default function UserShell({
 
       <MobileBottomNav
         onOpenAddModal={handleOpenAddModal}
-        onOpenMoreMenu={() => setMobileMenuOpen(true)}
       />
 
       <AddTransactionModal

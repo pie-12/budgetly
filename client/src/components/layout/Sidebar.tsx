@@ -236,19 +236,148 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
 
   return (
     <>
-      <aside data-shell-sidebar className="w-64 bg-slate-900 dark:bg-slate-950 text-slate-100 border-r border-slate-800 flex-col justify-between hidden md:flex shrink-0 min-h-screen transition-colors duration-200">
+      {/* Desktop Sidebar (PC layout) */}
+      <aside
+        data-shell-sidebar
+        className="w-64 bg-slate-900 dark:bg-slate-950 text-slate-100 border-r border-slate-800 flex-col justify-between hidden md:flex shrink-0 min-h-screen transition-colors duration-200"
+      >
         {renderSidebarContent(false)}
       </aside>
 
+      {/* Mobile Grid Navigation Sheet */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+        <div className="fixed inset-0 z-50 flex items-end md:hidden">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside data-shell-sidebar className="relative z-10 w-72 max-w-[85vw] h-full bg-slate-900 dark:bg-slate-950 text-slate-100 border-r border-slate-800 flex flex-col justify-between shadow-2xl animate-in slide-in-from-left duration-200">
-            {renderSidebarContent(true)}
+          <aside
+            data-shell-sidebar
+            aria-label={t("main_menu")}
+            className="relative z-10 w-full max-h-[85vh] bg-slate-900 dark:bg-slate-950 text-slate-100 rounded-t-3xl border-t border-white/10 flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-200 pb-[env(safe-area-inset-bottom)] overflow-hidden"
+          >
+            <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mt-2.5 shrink-0" />
+
+            {/* Compact Mobile Header */}
+            <div className="px-5 py-3.5 flex items-center justify-between border-b border-white/10 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500 flex items-center justify-center text-white font-extrabold text-sm shrink-0">
+                  B
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-sm text-white leading-none">
+                      {t("app_name")}
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-emerald-200 border border-white/10">
+                      AI
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5 truncate">{t("main_menu")}</p>
+                </div>
+              </div>
+
+              {onCloseMobile && (
+                <button
+                  type="button"
+                  onClick={onCloseMobile}
+                  aria-label={t("close")}
+                  className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Grid Menu */}
+            <nav className="p-4 overflow-y-auto flex-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {visibleNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => onCloseMobile?.()}
+                      className={`relative flex flex-col items-center justify-center text-center gap-2 p-3.5 min-h-[90px] rounded-2xl border transition-all active:scale-[0.98] ${
+                        isActive
+                          ? "bg-emerald-500 text-white border-emerald-400/60 shadow-md"
+                          : "bg-white/5 hover:bg-white/10 text-slate-200 border-white/10"
+                      }`}
+                    >
+                      {item.adminOnly && (
+                        <span className="absolute top-2 right-2 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-black/25 text-emerald-200 border border-white/10 uppercase">
+                          Admin
+                        </span>
+                      )}
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                          isActive ? "bg-white/20 text-white" : "bg-white/10 text-emerald-300"
+                        }`}
+                      >
+                        <Icon className="w-5 h-5" strokeWidth={isActive ? 2.2 : 1.8} />
+                      </div>
+                      <span className="text-xs font-semibold leading-tight line-clamp-2">
+                        {item.name}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </nav>
+
+            {/* Auth / User Profile Footer */}
+            <div className="px-4 py-3 border-t border-white/10 bg-black/20 shrink-0">
+              {isAuthenticated && user ? (
+                <div className="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-white/5 border border-white/10">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                      {userInitial}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">
+                        {user.full_name || "User"}
+                      </p>
+                      <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseMobile?.();
+                      logout();
+                    }}
+                    title={t("logout")}
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-300 hover:text-rose-400 hover:bg-white/10 rounded-xl transition-colors shrink-0 cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4" strokeWidth={1.8} />
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link
+                    href="/login"
+                    onClick={() => onCloseMobile?.()}
+                    className="min-h-[42px] flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                  >
+                    <LogIn className="w-3.5 h-3.5" strokeWidth={1.8} />
+                    <span>{t("login")}</span>
+                  </Link>
+                  <Link
+                    href="/register"
+                    onClick={() => onCloseMobile?.()}
+                    className="min-h-[42px] flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-slate-100 text-xs font-semibold border border-white/10"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" strokeWidth={1.8} />
+                    <span>{t("register")}</span>
+                  </Link>
+                </div>
+              )}
+            </div>
           </aside>
         </div>
       )}
