@@ -1,83 +1,83 @@
-# User Flow Specifications - Budgetly
+# Đặc tả Luồng Người dùng (User Flows) - Budgetly
 
-This document describes in detail the User Flows in the **Budgetly** application, visualized with **Mermaid** diagrams.
+Tài liệu này mô tả chi tiết các luồng thao tác của người dùng (`User Flows`) trong ứng dụng **Budgetly**, minh họa bằng sơ đồ **Mermaid**.
 
 ---
 
-## 1. Overall Application Navigation Flow
+## 1. Luồng Điều hướng Tổng thể Ứng dụng
 
 ```mermaid
 graph TD
-    Start([User opens the Web App]) --> CheckAuth{Already logged in?}
+    Start(["Người dùng mở Web App"]) --> CheckAuth{"Đã đăng nhập?"}
     
-    CheckAuth -->|No| AuthPage[Register / Login Page]
-    AuthPage --> AuthSuccess[Receive JWT Token & Create Default Wallet]
+    CheckAuth -->|Chưa| AuthPage["Trang Đăng ký / Đăng nhập"]
+    AuthPage --> AuthSuccess["Nhận JWT Token & Tạo Ví mặc định"]
     AuthSuccess --> Dashboard
     
-    CheckAuth -->|Yes| Dashboard[Dashboard]
+    CheckAuth -->|Rồi| Dashboard["Bảng điều khiển (Dashboard)"]
     
-    Dashboard --> Nav1[Manage Wallets & Accounts]
-    Dashboard --> Nav2[Create New Transaction]
-    Dashboard --> Nav3[Set Up Budgets]
-    Dashboard --> Nav4[View Analytics Reports & AI Insights]
+    Dashboard --> Nav1["Quản lý Ví & Chuyển tiền"]
+    Dashboard --> Nav2["Ghi chép & Lọc Giao dịch"]
+    Dashboard --> Nav3["Thiết lập Ngân sách & Danh mục"]
+    Dashboard --> Nav4["Xem Phân tích & Cảnh báo AI"]
 ```
 
 ---
 
-## 2. Transaction Entry Flow: Manual vs. Smart AI (Transaction Entry Flow)
+## 2. Luồng Nhập Giao dịch: Thủ công vs. Smart AI
 
-The detailed flow shows the combination of 3 input methods: Manual entry, NLP natural-language text, and OCR receipt scanning, together with a confidence threshold check (Confidence Threshold).
+Sơ đồ mô tả sự kết hợp 3 phương thức nhập liệu: Nhập thủ công, Nhập văn bản tự nhiên (`NLP`), và Quét hóa đơn (`OCR`), kèm bước kiểm tra ngưỡng tin cậy (`Confidence Threshold`).
 
 ```mermaid
 graph TD
-    A[Dashboard] --> B{Choose the input method}
+    A["Bảng điều khiển"] --> B{"Chọn phương thức nhập"}
     
-    %% Branch 1: Manual Entry
-    B -->|Manual| C[Open the standard transaction entry form]
-    C --> C1[Enter Amount, select Category, Wallet, Date]
-    C1 --> SaveDirect[Click Save Transaction]
+    %% Nhánh 1: Nhập thủ công
+    B -->|"Thủ công"| C["Mở form thêm giao dịch tiêu chuẩn"]
+    C --> C1["Nhập Số tiền, chọn Danh mục, Ví, Ngày"]
+    C1 --> SaveDirect["Nhấn Lưu giao dịch"]
     
-    %% Branch 2: Natural Text NLP
-    B -->|NLP Text| D[Type a sentence: e.g. 'Ate pho 45k']
-    D --> E[AI NLP Service analyzes]
-    E --> G{Confidence score >= 75%?}
+    %% Nhánh 2: Văn bản tự nhiên NLP
+    B -->|"AI NLP Text"| D["Gõ câu tự nhiên: 'Ăn phở 45k hôm qua'"]
+    D --> E["AI NLP phân tích số tiền, danh mục, ngày, ví"]
+    E --> G{"confidence_score >= 0.75?"}
     
-    %% Branch 3: OCR Receipt Scan
-    B -->|OCR Receipt Scan| F[Upload / Photograph a receipt]
-    F --> F1[AI OCR Service extracts the data]
+    %% Nhánh 3: Quét hóa đơn OCR
+    B -->|"AI OCR Receipt"| F["Tải lên ảnh hóa đơn (<= 5MB)"]
+    F --> F1["Gemini Vision OCR trích xuất dữ liệu"]
     F1 --> G
     
-    %% Confidence Decisions
-    G -->|Yes (High Confidence)| H[Auto-fill the form & save the transaction]
-    H --> H1[Show success Toast + Undo button]
+    %% Quyết định theo độ tin cậy
+    G -->|"Có (Tin cậy cao)"| H["Hiển thị bản xem trước điền sẵn"]
+    H --> SaveDirect
     
-    G -->|No (Low Confidence / Blurry image)| I[Show a data confirmation pop-up]
-    I --> I1[User reviews / edits the highlighted fields]
+    G -->|"Không (Tin cậy thấp)"| I["Mở form chỉnh sửa các trường gợi ý"]
+    I --> I1["Người dùng kiểm tra / chỉnh Ví, Danh mục, Ngày"]
     I1 --> SaveDirect
     
-    SaveDirect --> DBUpdate[Update the Database & refresh Wallet balances]
-    DBUpdate --> ReturnDash[Back to Dashboard]
+    SaveDirect --> DBUpdate["Lưu vào PostgreSQL & cập nhật số dư Ví"]
+    DBUpdate --> ReturnDash["Cập nhật lại Bảng điều khiển"]
 ```
 
 ---
 
-## 3. Budgeting & AI Alert Flow
+## 3. Luồng Quản lý Ngân sách & Cảnh báo AI
 
-The flow shows how the system monitors the user's spending level and issues early warnings with AI.
+Mô tả cách hệ thống theo dõi hạn mức chi tiêu theo tháng và đưa ra cảnh báo sớm bằng AI.
 
 ```mermaid
 graph TD
-    A[Budget Management Page] --> B[Select a Category & Enter the Monthly Amount Limit]
-    B --> C[Save the Limit to the Database]
+    A["Trang Quản lý Ngân sách"] --> B["Chọn Danh mục & Nhập Hạn mức tháng"]
+    B --> C["Lưu Hạn mức vào PostgreSQL"]
     
-    C --> D[The user incurs spending during the month]
-    D --> E[The system updates the category's total spending]
+    C --> D["Người dùng phát sinh chi tiêu trong tháng"]
+    D --> E["Hệ thống cộng dồn tổng đã chi của danh mục"]
     
-    E --> F[Trigger the AI Spending Forecast Engine]
-    F --> G[Forecast month-end spending = Historical Rate * Remaining Days]
+    E --> F["Kích hoạt AI Forecast & Z-Score Insights"]
+    F --> G["Tính chi tiêu dự kiến theo số ngày thực của tháng"]
     
-    G --> H{Projected spending > 90% of the budget?}
+    G --> H{"Chi dự kiến vượt ngưỡng rủi ro?"}
     
-    H -->|Yes| I[Create an AI Alert Card on the Dashboard + change the progress bar to Red]
-    H -->|No| J[Show the normal budget progress - Green/yellow]
+    H -->|"Có"| I["Hiển thị thẻ Cảnh báo AI trên Dashboard + Đổi thanh tiến trình sang Đỏ/Vàng"]
+    H -->|"Không"| J["Hiển thị tiến trình bình thường (Trong tầm kiểm soát)"]
 ```

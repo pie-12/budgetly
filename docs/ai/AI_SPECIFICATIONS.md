@@ -1,142 +1,109 @@
-# AI Specifications & Model Documentation - Budgetly
+# Đặc tả AI & Mô hình Xử lý - Budgetly
 
-> **AI Processing Pipeline & Model Specification (AI/ML Subsystem)**  
-> **Project:** Budgetly - Smart Personal Financial Management Platform  
+> **Quy trình xử lý AI & Đặc tả mô hình (`AI/ML Subsystem`)**  
+> **Dự án:** Budgetly - Nền tảng Quản lý Tài chính Cá nhân Thông minh  
 
 ---
 
-## 1. AI Subsystem Overview
+## 1. Tổng quan Phân hệ AI (`AI Subsystem`)
 
-In the Budgetly project, the Artificial Intelligence component (AI Engine) serves as a **Core Highlight Requirement** that differentiates the product from traditional personal finance management software.
+Trong dự án Budgetly, thành phần Trí tuệ nhân tạo (`AI Engine`) là **Yêu cầu cốt lõi nổi bật** giúp sản phẩm khác biệt so với phần mềm quản lý chi tiêu truyền thống.
 
-The AI subsystem is built as an independent microservice (`/ai_engine`) that communicates over RESTful APIs, with the following main responsibilities:
-1. **NLP Natural Text Transaction Parser:** Reads and understands natural-language text to extract structured transactions.
-2. **OCR Receipt Scanner & Structurer:** Extracts text from receipt images and normalizes it into JSON objects.
-3. **Predictive Spending Analytics & Anomaly Detector:** Analyzes spending time series to forecast and detect anomalies.
+Phân hệ AI được xây dựng thành microservice độc lập (`/ai_engine`) giao tiếp qua RESTful API, đảm nhiệm 3 chức năng chính:
+1. **Bộ phân tích giao dịch ngôn ngữ tự nhiên (`NLP Natural Text Transaction Parser`):** Đọc hiểu câu tự nhiên tiếng Việt/tiếng Anh để trích xuất giao dịch có cấu trúc.
+2. **Bộ quét & chuẩn hóa hóa đơn (`OCR Receipt Scanner & Structurer`):** Đọc thông tin từ ảnh hóa đơn bằng Gemini Vision OCR và chuẩn hóa thành đối tượng JSON.
+3. **Phân tích dự báo & Phát hiện bất thường (`Predictive Spending Analytics & Anomaly Detector`):** Phân tích chuỗi thời gian chi tiêu để dự báo cuối tháng và cảnh báo chi tiêu đột biến bằng Z-Score.
 
-### 1.1. Integration Contract & Graceful Degradation
+### 1.1. Hợp đồng tích hợp & Cơ chế dự phòng an toàn
 
-The Core Backend is the only service the Client talks to; it fans out to the AI microservice:
+Core Backend (`/server`) là dịch vụ duy nhất mà Client gọi trực tiếp; sau đó Core Backend gọi tiếp sang microservice `ai_engine`:
 
-| Caller | Endpoint | Engine route |
+| Đầu gọi phía Core | Nghiệp vụ | Route phía AI Engine |
 | :--- | :--- | :--- |
-| `POST /api/v1/ai/smart-input` | NLP parse | `POST /api/v1/ai/categorize` |
-| `POST /api/v1/ai/scan-receipt` | Receipt OCR | `POST /api/v1/ai/ocr-receipt` |
+| `POST /api/v1/ai/smart-input` | Phân tích NLP | `POST /api/v1/ai/categorize` |
+| `POST /api/v1/ai/scan-receipt` | Quét hóa đơn OCR | `POST /api/v1/ai/ocr-receipt` |
 
-- **Configuration:** `AI_ENGINE_URL` (for example `http://localhost:8001` or `http://ai_engine:8001` inside Compose) and `AI_ENGINE_TIMEOUT_SECONDS` (default `2.5`).
-- **Fallback:** when the variable is unset, the engine is unreachable, the request times out, or the payload fails validation, the Core API answers with its built-in deterministic heuristics instead of returning an error. The financial API must never depend on the AI process being alive.
-- **Transparency:** both responses carry a `source` field — `ai_engine` when the microservice answered, `local` for the fallback — so a demo or the report can state exactly which path produced the data.
-- **Upload validation:** receipt scanning accepts images only (`415` otherwise) and rejects files above `5 MB` (`413`), before anything is forwarded to the engine.
+- **Cấu hình:** `AI_ENGINE_URL` (ví dụ `http://localhost:8001` hoặc `http://ai_engine:8001` trong Docker Compose) và `AI_ENGINE_TIMEOUT_SECONDS` (mặc định `2.5` giây; riêng OCR dùng `AI_ENGINE_OCR_TIMEOUT_SECONDS = 60` giây).
+- **Cơ chế dự phòng (`Fallback`):** Khi chưa cấu hình URL, microservice không phản hồi, quá thời gian timeout hoặc payload không đạt validate Pydantic, Core API tự động chuyển về bộ phân tích deterministic nội bộ thay vì trả lỗi cho người dùng. API tài chính không bao giờ bị gián đoạn vì tiến trình AI.
+- **Tính minh bạch (`source`):** Mọi phản hồi từ `/ai/smart-input` và `/ai/scan-receipt` đều kèm trường `source` (`ai_engine` hoặc `local`), cho biết chính xác nguồn dữ liệu trả về.
+- **Kiểm tra file tải lên:** Đầu vào `OCR` chỉ chấp nhận ảnh (`415 Unsupported Media Type` nếu sai định dạng) và tối đa `5 MB` (`413 Payload Too Large`) trước khi chuyển sang `ai_engine`.
 
 ---
 
-## 2. Feature 1: NLP Smart Transaction Categorization Engine
+## 2. Tính năng 1: Bộ phân loại Giao dịch Thông minh (`NLP`)
 
-### 2.1. Objective & Processing Flow
-Convert an unstructured input string (e.g., *"yesterday spent 120k on BBQ with friends"*) into a standard financial data object:
-- **Amount (`amount`):** `120000` (automatically converts `k`, `thousand`, `million`, `₫` shorthands into an integer).
-- **Category (`category`):** `Food & Dining`.
-- **Transaction date (`transaction_date`):** yesterday (calculated automatically from the current date).
-- **Transaction type (`transaction_type`):** `EXPENSE`.
-- **Confidence score (`confidence`):** `0.94` (from 0.0 to 1.0).
+### 2.1. Mục tiêu & Luồng xử lý
+Chuyển đổi chuỗi văn bản phi cấu trúc (ví dụ: *"hôm qua đi ăn nướng 120k ví tiền mặt"*) thành đối tượng dữ liệu chuẩn:
+- **Số tiền (`amount`):** `120000` (tự động quy đổi các ký hiệu `k`, `nghìn`, `ngàn`, `tr`, `triệu`, `₫`).
+- **Danh mục (`category`):** `Food & Dining`.
+- **Ngày giao dịch (`transaction_date`):** Ngày hôm qua (hỗ trợ *"hôm nay"*, *"hôm qua"*, *"hôm kia"*, *"3 ngày trước"*, `dd/mm[/yyyy]`, không phân biệt dấu tiếng Việt).
+- **Ví gợi ý (`suggested_wallet`):** Khớp tên ví được nhắc trong câu (nếu có).
+- **Loại giao dịch (`type`):** `EXPENSE` hoặc `INCOME`.
+- **Điểm tin cậy (`confidence_score`):** `0.0` đến `1.0`.
 
-### 2.2. Implementation Techniques & Prompt Engineering
-Uses a large language model (LLM) combined with **Few-Shot Prompting** and **Structured Output (JSON Schema Verification)** to ensure the output always strictly conforms to the expected data types.
-
-#### Sample System Prompt Structure:
-```text
-You are a professional AI assistant for personal finance.
-Your task is to analyze sentences describing user transactions and extract them into a standard JSON format.
-
-The standard category taxonomy includes:
-- Food & Dining
-- Transportation
-- Shopping
-- Entertainment
-- Utilities
-- Healthcare
-- Salary & Income
-
-Currency unit handling rules:
-- "k", "thousand" -> multiply by 1,000. (e.g., 50k -> 50000)
-- "tr", "million" -> multiply by 1,000,000. (e.g., 1.5tr -> 1500000)
-- Casual shorthand for a million -> multiply by 1,000,000. (e.g., 2 million -> 2000000)
-
-The required output format must be JSON:
+### 2.2. Định dạng đầu ra chuẩn (`JSON Schema`)
+```json
 {
-  "amount": number,
-  "category": string,
-  "transaction_type": "INCOME" | "EXPENSE",
-  "transaction_date": "YYYY-MM-DD",
-  "cleaned_description": string,
-  "confidence": number
+  "amount": 120000,
+  "category": "Food & Dining",
+  "type": "EXPENSE",
+  "transaction_date": "2026-12-06",
+  "suggested_wallet": "Cash Wallet",
+  "description": "ăn nướng",
+  "confidence_score": 0.93
 }
 ```
 
-### 2.3. Confidence Score Algorithm & Fallback Mechanism (Confidence Thresholding)
-- **Confidence score formula (`confidence`):** computed from the clarity of all 3 factors: the extracted amount (Amount Clarity), the category match against the standard vocabulary (Taxonomy Match), and the Income/Expense intent (Intent Confidence).
-- **Threshold Rules:**
-  - **`Confidence >= 0.75` (High Confidence):** automatically fills the form and saves the transaction to the DB. Shows a Toast notification with an *"Undo"* button.
-  - **`Confidence < 0.75` (Low Confidence):** opens a pop-up showing the suggested data. The user must review it and manually press the *"Confirm Save"* button.
+### 2.3. Ngưỡng tin cậy & Cơ chế xác nhận (`Confidence Thresholding`)
+- **`confidence_score >= 0.75` (Độ tin cậy cao):** Hiển thị thẻ tóm tắt cho phép người dùng xác nhận lưu nhanh ngay lập tức.
+- **`confidence_score < 0.75` (Độ tin cậy thấp):** Mở biểu mẫu chỉnh sửa (Ví, Danh mục, Ngày giao dịch) để người dùng kiểm tra và chỉnh lại trước khi lưu.
 
 ---
 
-## 3. Feature 2: OCR Receipt Scanning & Information Extraction
+## 3. Tính năng 2: Quét hóa đơn (`OCR`) & Trích xuất thông tin
 
-### 3.1. Receipt Image Processing Pipeline Architecture
-The pipeline consists of 3 sequential stages:
-
+### 3.1. Kiến trúc đường ống xử lý ảnh hóa đơn
 ```mermaid
 graph LR
-    Img[Uploaded Receipt Image] --> Preproc[Image Preprocessing OpenCV/Pillow]
-    Preproc --> OCR[Tesseract OCR Engine / Vision API]
-    OCR --> RawText[Raw Text Output]
-    RawText --> LLMPARSE[LLM Structured Parser]
-    LLMPARSE --> StructJSON[Structured Transaction JSON]
+    Img["Ảnh hóa đơn tải lên (<= 5MB)"] --> Valid["Core API Validate (Image & Size)"]
+    Valid --> Adapter["AI Engine OCR Adapter (ai_engine/src/ocr.py)"]
+    Adapter --> Gemini["Chuỗi Fallback Google Gemini Vision"]
+    Gemini --> StructJSON["JSON chuẩn hóa (merchant, date, total_amount, items)"]
 ```
 
-### 3.2. Image Preprocessing
-- Convert the image to grayscale.
-- Apply noise reduction and contrast enhancement techniques (Adaptive Thresholding / Contrast Enhancement) to make the printed text on thermal receipt paper clear.
-
-### 3.3. Structured Extraction from Raw Text (Post-OCR Parsing)
-Raw text strings extracted by OCR often contain typos or extra whitespace. The AI Engine passes this raw string through the language model to extract the fields:
-- `merchant_name`: Supermarket / store name.
-- `total_amount`: Total payment amount (`TOTAL`, `GRAND TOTAL`, `AMOUNT DUE`).
-- `transaction_date`: Receipt print date.
+### 3.2. Chuẩn hóa & Chuỗi fallback mô hình
+- `ai_engine/src/ocr.py` gửi ảnh kèm prompt JSON nghiêm ngặt tới Gemini Vision API qua chuỗi model fallback (`gemini-3.8-flash` → `gemini-3.1-flash-lite` → `gemini-3.7-flash` → `gemini-flash-latest`) để tránh lỗi quá tải free-tier (`HTTP 503`).
+- Đầu ra được chuẩn hóa số tiền tiếng Việt (ví dụ `275.000 VNĐ` → `275000`), định dạng ngày `DD/MM/YYYY` → `YYYY-MM-DD`, danh sách `items` và kẹp `confidence` trong `[0.0, 1.0]`.
+- Nếu thiếu `GEMINI_API_KEY` hoặc mọi model lỗi, hệ thống trả fallback `engine: "demo"` an toàn.
 
 ---
 
-## 4. Feature 3: Spending Forecast & Anomaly Detection (Predictive Analytics)
+## 4. Tính năng 3: Dự báo Chi tiêu & Phát hiện Bất thường
 
-### 4.1. Month-End Spending Forecast Model
-Based on the spending time series $X = [x_1, x_2, ..., x_t]$ of the days elapsed so far in month $m$:
+### 4.1. Mô hình dự báo chi tiêu cuối tháng (`/api/v1/ai/forecast`)
+Dựa trên chuỗi chi tiêu $X = [x_1, x_2, ..., x_t]$ trong $t$ ngày đã trôi qua của tháng hiện tại $m$ (có tổng số ngày thực $D$ tính bằng `calendar.monthrange`):
 
-$$\text{Average Daily Velocity} = \bar{v} = \frac{\sum_{i=1}^{t} x_i}{t}$$
+$$\text{Tốc độ chi trung bình ngày} = \bar{v} = \frac{\sum_{i=1}^{t} x_i}{t}$$
 
-$$\text{Projected Total} = \sum_{i=1}^{t} x_i + \bar{v} \times (D - t)$$
+$$\text{Tổng chi dự kiến cuối tháng} = \bar{v} \times D$$
 
-*(Where $D$ is the total number of days in month $m$, and $t$ is the number of days elapsed.)*
+### 4.2. Thuật toán phát hiện bất thường bằng Z-Score (`/api/v1/ai/insights`)
+So sánh tổng chi tháng hiện tại của từng danh mục với dữ liệu lịch sử 6 tháng gần nhất:
 
-### 4.2. Anomaly Detection Algorithm (Z-Score Anomaly Detection)
-To detect a sudden spending spike compared with the user's historical habits:
+$$Z = \frac{x_{\text{tháng hiện tại}} - \mu}{\sigma}$$
 
-$$Z = \frac{x_i - \mu}{\sigma}$$
-
-- $\mu$: Average daily spending over the past 90 days.
-- $\sigma$: Standard deviation of spending.
-- **Alert Rule:** If $Z > 2.5$ (the expense unusually exceeds 2.5 standard deviations), the system automatically records an `ANOMALY_DETECTED` event and displays advice to the user.
+- $\mu$: Trung bình chi tiêu hàng tháng của danh mục đó trong các tháng trước.
+- $\sigma$: Độ lệch chuẩn chi tiêu hàng tháng.
+- Khi phát hiện chi tiêu tăng đột biến bất thường, backend ghi nhận cảnh báo vào bảng `ai_insights_log` (mỗi danh mục tối đa 1 cảnh báo/tháng) và trả về danh sách `anomalies` hiển thị trên trang `/analytics`.
 
 ---
 
-## 5. Evaluation Plan & Model Metrics (Evaluation & Metrics)
+## 5. Chỉ tiêu đánh giá mô hình (`Evaluation & Metrics`)
 
-To support the results report for the course project, the AI subsystem will be evaluated on a benchmark test-set (100 text samples and 30 real receipt images):
-
-| AI Feature | Evaluation Metric | Target Baseline |
+| Tính năng AI | Chỉ số đánh giá | Mục tiêu Baseline |
 | :--- | :--- | :--- |
-| **NLP Categorization** | Multi-class Accuracy & Macro F1-Score | **Accuracy >= 85%**, **F1-Score >= 0.82** |
-| **NLP Amount Parsing** | Exact Match Accuracy (amount accuracy) | **>= 92%** |
-| **OCR Text Extraction** | Character Error Rate (CER) & Total Amount Accuracy | Total Amount Accuracy **>= 88%** |
-| **Spending Forecast** | Mean Absolute Error (MAE) & Mean Absolute Percentage Error (MAPE) | MAPE **<= 12%** |
-| **Latency SLA** | Average API Response Time | NLP **< 1.5s**, OCR **< 3.0s** |
+| **Phân loại NLP** | Multi-class Accuracy & Macro F1-Score | Accuracy `>= 85%`, F1-Score `>= 0.82` |
+| **Tách số tiền NLP** | Exact Match Accuracy | `>= 92%` |
+| **Trích xuất OCR** | Character Error Rate (`CER`) & Độ chính xác Tổng tiền | Tổng tiền `>= 88%` |
+| **Dự báo chi tiêu** | `MAE` & `MAPE` | MAPE `<= 12%` |
+| **Thời gian phản hồi (SLA)** | Độ trễ API trung bình | NLP `< 1.5s`, OCR `< 3.0s` (timeout fallback `60s`) |

@@ -1,85 +1,82 @@
-# User Guide - Budgetly
+# Hướng dẫn Sử dụng - Budgetly
 
-> **Detailed User Guide for End Users & the Project Evaluation Panel**  
-> **Application:** Budgetly - Smart Personal Financial Management Platform  
-
----
-
-## 1. Getting Started (Registration & Login)
-
-### Step 1: Open the application
-Open the application URL in your web browser: `http://localhost:3000`.
-
-### Step 2: Register an account
-1. On the Login screen, click the link **"Don't have an account? Sign up now"**.
-2. Enter your **Full name**, **Email**, and **Password** (minimum 8 characters).
-3. Click **"Register"**. The system will automatically create your account and set up a **"Cash Wallet"** for you.
-
-### Step 3: Log in
-1. Enter the Email and Password you just registered with.
-2. Click **"Log in"** to access the **Dashboard**.
+> **Hướng dẫn sử dụng chi tiết dành cho Người dùng cuối & Hội đồng đánh giá**  
+> **Ứng dụng:** Budgetly - Nền tảng Quản lý Tài chính Cá nhân Thông minh  
 
 ---
 
-## 2. Managing Wallets & Categories (Wallets & Categories)
+## 1. Bắt đầu sử dụng (Đăng ký & Đăng nhập)
 
-### 2.1. Add a new financial Wallet
-1. On the left navigation bar, select **"Wallets"**.
-2. Click the **"+ Add New Wallet"** button.
-3. Enter the **Wallet name** (e.g., *Vietcombank ATM*, *MoMo Wallet*), choose the currency, and enter the **Initial balance**.
-4. Click **"Save"**.
+### Bước 1: Mở ứng dụng
+Truy cập địa chỉ ứng dụng trên trình duyệt web: `http://localhost:3000`.
 
-### 2.2. Managing spending Categories
-1. Go to **"Categories"**.
-2. View the list of default categories (*Food & Dining, Transportation, Shopping, etc.*).
-3. You can click **"+ Create Custom Category"** to add items that fit you personally (e.g., *Cat food*).
+### Bước 2: Đăng ký tài khoản
+1. Tại màn hình Đăng nhập, nhấn liên kết **"Chưa có tài khoản? Đăng ký ngay"**.
+2. Nhập **Họ và tên**, **Email** và **Mật khẩu** (tối thiểu 6 ký tự).
+3. Nhấn **"Đăng ký"**. Hệ thống sẽ tự động tạo tài khoản, bộ danh mục mặc định và một ví **"Cash Wallet"** cho bạn.
 
----
-
-## 3. Adding Expense Transactions (Transaction Entry)
-
-Budgetly offers **3 flexible input methods**:
-
-### 🔹 Method 1: Smart AI NLP Input (Recommended - Fastest)
-1. On the Dashboard, find the **"Smart AI Input"** field (with the AI star icon 🪄).
-2. Type a natural sentence with your voice or keyboard.  
-   *Sample examples:*
-   - `"Just refueled 50k"`
-   - `"Had noodles for lunch 45,000₫"`
-   - `"Bought clothes on Shopee 250k yesterday"`
-3. Press **Enter** or click the send icon.
-4. AI will automatically analyze and show a success Toast with the data correctly auto-categorized!
-
-### 🔹 Method 2: Receipt Scanning with AI OCR (Upload a receipt photo)
-1. Click the **"📷 Scan Receipt"** button.
-2. Choose a purchase receipt image file from your computer or take a photo from your phone.
-3. Wait for AI to process for 1-2 seconds.
-4. The system shows a pre-filled Transaction form (Store name, Total amount, Purchase date) next to the original receipt photo so you can cross-check.
-5. Click **"Confirm & Save"**.
-
-### 🔹 Method 3: Traditional manual entry
-1. Click the **"+ Add Manual Transaction"** button.
-2. Enter the Amount, select the Type (Income / Expense), choose the Category, Wallet, and Date.
-3. Click **"Save"**.
+### Bước 3: Đăng nhập
+1. Nhập Email và Mật khẩu vừa đăng ký (hoặc dùng nút đăng nhập nhanh tài khoản Demo nếu kiểm thử).
+2. Nhấn **"Đăng nhập"** để vào **Bảng điều khiển**.
 
 ---
 
-## 4. Managing Budgets & Viewing AI Insights (Budgets & AI Insights)
+## 2. Quản lý Ví & Danh mục (`Wallets & Categories`)
 
-### 4.1. Set a monthly Budget
-1. Go to **"Budgets"**.
-2. Select the category to limit (e.g., *Food & Dining*) and enter the **maximum limit amount** for the month (e.g., *3,000,000₫*).
-3. Click **"Set Budget"**.
+### 2.1. Thêm và quản lý Ví tài chính
+1. Trên thanh điều hướng, chọn **"Ví tiền"** (`/wallets`).
+2. Nhấn nút **"+ Thêm ví mới"** để tạo ví (ví dụ: *Vietcombank ATM*, *Ví MoMo*), chọn đơn vị tiền tệ và nhập **Số dư ban đầu**.
+3. Bạn cũng có thể bấm nút **Sửa ví** để đổi tên/số dư/tiền tệ, **Chuyển tiền** giữa hai ví hoặc **Xóa ví**.
 
-### 4.2. Tracking spending alerts from AI
-- When you open the Dashboard, pay attention to the **"AI Financial Insight"** card.
-- If you spend too fast early in the month, AI will automatically calculate and show a red warning:
-  > *"⚠️ Warning: At the current spending pace (~150k/day), you are projected to exceed your Food & Dining budget by 400,000₫ by the end of the month. Be careful to save over the next 2 weeks!"*
+### 2.2. Quản lý Danh mục thu chi
+1. Vào mục **"Danh mục"** (`/categories`).
+2. Xem danh sách danh mục mặc định của hệ thống (*Ăn uống, Di chuyển, Mua sắm,...*).
+3. Nhấn **"+ Thêm danh mục cá nhân"** để tạo danh mục riêng (ví dụ: *Thú cưng*), đồng thời có thể sửa hoặc xóa các danh mục cá nhân chưa phát sinh giao dịch.
 
 ---
 
-## 5. Viewing Reports & Financial Analytics (Analytics)
+## 3. Ghi chép Giao dịch Thu/Chi (`Transaction Entry`)
 
-1. Open **"Reports & Analytics"**.
-2. View the **Pie chart** showing the share of spending (which helps you see where most of your money goes).
-3. View the **income/expense chart over time** to assess your total accumulation across months.
+Budgetly cung cấp **3 cách nhập liệu linh hoạt**:
+
+### 🔹 Cách 1: Nhập liệu bằng Ngôn ngữ Tự nhiên (`AI NLP` - Khuyên dùng)
+1. Tại Bảng điều khiển, tìm khung **"Nhập liệu bằng ngôn ngữ tự nhiên"**.
+2. Gõ câu tự nhiên kèm ngày hoặc tên ví nếu muốn:  
+   *Ví dụ:*
+   - `"Đổ xăng 50k"`
+   - `"Hôm qua ăn trưa phở bò 45k ví tiền mặt"`
+   - `"Mua đồ Shopee 250k ngày 01/12"`
+3. Nhấn **Enter** hoặc nút **Phân tích**.
+4. AI tự động trích xuất số tiền, danh mục, ngày và gợi ý ví để bạn kiểm tra và lưu chỉ với 1 lần bấm.
+
+### 🔹 Cách 2: Quét hóa đơn bằng AI OCR (`Upload Receipt Photo`)
+1. Nhấn nút **"Quét hóa đơn"** trên thanh công cụ.
+2. Chọn tệp ảnh hóa đơn mua hàng (`JPG`/`PNG`, tối đa `5MB`).
+3. Chờ AI trích xuất thông tin cửa hàng, tổng tiền, ngày mua và danh sách món hàng.
+4. Kiểm tra lại biểu mẫu đã điền sẵn cạnh ảnh hóa đơn gốc và nhấn **"Xác nhận & Lưu"**.
+
+### 🔹 Cách 3: Nhập thủ công truyền thống
+1. Nhấn nút **"+ Thêm giao dịch"**.
+2. Nhập Số tiền, chọn Loại (`Thu nhập` / `Chi tiêu`), chọn Danh mục, Ví, Ngày giao dịch và Mô tả.
+3. Nhấn **"Lưu giao dịch"**.
+
+---
+
+## 4. Quản lý Ngân sách & Xem AI Insights (`Budgets & AI Insights`)
+
+### 4.1. Đặt ngân sách tháng
+1. Vào mục **"Ngân sách"** (`/budgets`).
+2. Chọn danh mục chi tiêu (ví dụ: *Ăn uống & Nhà hàng*) và nhập **Hạn mức hàng tháng** (ví dụ: `3,000,000₫`).
+3. Nhấn **"Lưu ngân sách"**. Thanh tiến trình sẽ hiển thị tỷ lệ đã chi và cảnh báo khi đạt `>= 85%` hoặc `>= 100%`.
+
+### 4.2. Theo dõi cảnh báo chi tiêu từ AI
+- Quan sát thẻ **"Dự báo chi tiêu cuối tháng (AI Forecast)"** trên Bảng điều khiển để biết tốc độ chi tiêu hiện tại có vượt tổng hạn mức hay không.
+- Vào **"Phân tích"** (`/analytics`) để xem các cảnh báo bất thường theo **Z-Score** so với trung bình 6 tháng gần nhất.
+
+---
+
+## 5. Xem Báo cáo & Phân tích Tài chính (`Analytics`)
+
+1. Mở mục **"Phân tích"** (`/analytics`).
+2. Xem các thẻ KPI tổng thu, tổng chi, dòng tiền ròng và tỷ lệ tiết kiệm tháng hiện tại.
+3. Xem **Biểu đồ cơ cấu chi tiêu** theo danh mục và **Biểu đồ xu hướng Thu - Chi** theo ngày hoặc theo tháng.

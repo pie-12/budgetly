@@ -1,145 +1,131 @@
-# Sequence Diagrams Specification - Budgetly
+# Đặc tả Biểu đồ Tuần tự (Sequence Diagrams) - Budgetly
 
-This document specifies the Sequence Diagrams that describe, in detail, the chronological interactions between components of the **Budgetly** system for the core scenarios.
+Tài liệu này mô tả chi tiết các biểu đồ tuần tự theo dòng thời gian giữa các thành phần của hệ thống **Budgetly** cho những kịch bản cốt lõi.
 
 ---
 
-## 1. Scenario 1: Login & JWT Authentication (Authentication Flow)
+## 1. Kịch bản 1: Đăng nhập & Xác thực JWT (`Authentication Flow`)
 
-The diagram describes the process in which the user submits login credentials, the Core Backend verifies the hashed password, and a JWT Token is issued.
+Mô tả quy trình người dùng gửi thông tin đăng nhập, Core Backend kiểm tra mật khẩu băm `bcrypt` và cấp phát `JWT Token`.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as User
+    actor User as Người dùng
     participant Client as Client (Next.js)
     participant Server as Core Server (FastAPI)
     participant DB as PostgreSQL DB
 
-    User->>Client: 1. Enter Email & Password -> Click "Log in"
+    User->>Client: 1. Nhập Email & Password -> Nhấn "Đăng nhập"
     Client->>Server: 2. POST /api/v1/auth/login {email, password}
     Server->>DB: 3. SELECT * FROM users WHERE email = :email
-    DB-->>Server: 4. Return user info & password_hash
+    DB-->>Server: 4. Trả thông tin user, is_active & password_hash
     
-    alt Wrong Password or User Not Found
-        Server-->>Client: 5a. HTTP 401 Unauthorized {message: "Incorrect email or password"}
-        Client-->>User: 6a. Display the error message on the UI
-    else Login Successful
-        Server->>Server: 5b. Verify bcrypt hash & Create JWT Token (expiry 24h)
-        Server-->>Client: 6b. HTTP 200 OK {access_token, user_info}
-        Client->>Client: 7. Store access_token in localStorage / Cookies
-        Client-->>User: 8. Redirect to the Dashboard screen
+    alt Sai mật khẩu, không tồn tại hoặc tài khoản bị khóa
+        Server-->>Client: 5a. HTTP 401/403 {detail: "Incorrect email or password..."}
+        Client-->>User: 6a. Hiển thị thông báo lỗi trên giao diện
+    else Đăng nhập hợp lệ
+        Server->>Server: 5b. Xác minh bcrypt hash & Tạo JWT Token
+        Server-->>Client: 6b. HTTP 200 OK {access_token, user}
+        Client->>Client: 7. Lưu access_token vào localStorage
+        Client-->>User: 8. Chuyển hướng sang Bảng điều khiển
     end
 ```
 
 ---
 
-## 2. Scenario 2: Automatic Transaction Entry via NLP Smart Input (NLP Flow)
+## 2. Kịch bản 2: Nhập giao dịch tự động bằng NLP (`NLP Smart Input Flow`)
 
-The diagram describes the process in which the user types a natural-language sentence, the AI Engine performs semantic analysis, and the structured transaction data is extracted.
+Mô tả quy trình người dùng nhập câu ngôn ngữ tự nhiên, Core API gọi AI Engine phân tích ngữ nghĩa và trả dữ liệu giao dịch có cấu trúc.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as User
+    actor User as Người dùng
     participant Client as Client (Next.js)
-    participant AI as AI Engine (FastAPI :8001)
-    participant LLM as External LLM / LangChain
     participant Core as Core Backend (:8000)
+    participant AI as AI Engine (:8001)
     participant DB as PostgreSQL DB
 
-    User->>Client: 1. Type the string: "Refueled motorbike 50k" -> Press Enter
-    Client->>AI: 2. POST /api/v1/ai/categorize {description}
-    AI->>LLM: 3. Send Prompt to extract Entities & Categorize
-    LLM-->>AI: 4. Return JSON: {amount: 50000, category: "Transportation", confidence: 0.92}
+    User->>Client: 1. Gõ câu tự nhiên: "Hôm qua đổ xăng 50k" -> Nhấn Phân tích
+    Client->>Core: 2. POST /api/v1/ai/smart-input {text}
+    Core->>AI: 3. POST /api/v1/ai/categorize {description}
+    AI-->>Core: 4. Trả JSON {amount: 50000, category: "Transportation", confidence: 0.94}
+    Core-->>Client: 5. HTTP 200 OK kèm transaction_date, suggested_wallet, source
     
-    AI-->>Client: 5. HTTP 200 OK Parsed Result Data
-    
-    alt Confidence Score >= 75%
-        Client->>Client: 6a. Automatically fill the data into state
-        Client->>Core: 7a. POST /api/v1/transactions (auto-save)
-        Core->>DB: 8a. INSERT INTO transactions & UPDATE wallet balance
-        DB-->>Core: 9a. Success
-        Core-->>Client: 10a. HTTP 201 Created
-        Client-->>User: 11a. Show success Toast + Undo button
-    else Confidence Score < 75%
-        Client-->>User: 6b. Open a popup with the suggested data for the user to confirm
-        User->>Client: 7b. Adjust the highlighted fields & Click "Confirm Save"
-        Client->>Core: 8b. POST /api/v1/transactions
-        Core->>DB: 9b. INSERT transaction & UPDATE wallet balance
-        DB-->>Core: 10b. Success
-        Core-->>Client: 11b. HTTP 201 Created
-        Client-->>User: 12b. Show success Toast
+    alt confidence_score >= 0.75
+        Client-->>User: 6a. Hiển thị bản xem trước để xác nhận lưu nhanh
+        User->>Client: 7a. Nhấn "Xác nhận & Lưu"
+    else confidence_score < 0.75
+        Client-->>User: 6b. Mở form cho phép chỉnh sửa Ví, Danh mục, Ngày
+        User->>Client: 7b. Kiểm tra/chỉnh sửa -> Nhấn "Lưu giao dịch"
     end
+
+    Client->>Core: 8. POST /api/v1/transactions
+    Core->>DB: 9. INSERT transactions & UPDATE số dư ví
+    DB-->>Core: 10. Thành công
+    Core-->>Client: 11. HTTP 200 OK
+    Client-->>User: 12. Cập nhật Bảng điều khiển
 ```
 
 ---
 
-## 3. Scenario 3: Receipt Scanning via OCR (OCR Receipt Scan Flow)
+## 3. Kịch bản 3: Quét hóa đơn bằng OCR (`OCR Receipt Scan Flow`)
 
-The diagram describes the flow of uploading a receipt image, OCR extracting the raw string, and the LLM converting the data into a financial transaction.
+Mô tả quy trình tải ảnh hóa đơn lên hệ thống, AI Engine gọi Gemini Vision OCR để trích xuất và chuẩn hóa thành giao dịch tài chính.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as User
+    actor User as Người dùng
     participant Client as Client (Next.js)
-    participant AI as AI Engine (FastAPI :8001)
-    participant OCR as Tesseract OCR Engine
-    participant LLM as External LLM
     participant Core as Core Backend (:8000)
+    participant AI as AI Engine (:8001)
+    participant LLM as Gemini Vision API
     participant DB as PostgreSQL DB
 
-    User->>Client: 1. Choose a receipt image -> Click "Scan Receipt"
-    Client->>AI: 2. POST /api/v1/ai/scan-receipt (multipart/form-data)
-    AI->>OCR: 3. Preprocess the image & Extract the raw text (Raw OCR Text)
-    OCR-->>AI: 4. Return the raw Text string from the image
+    User->>Client: 1. Chọn ảnh hóa đơn -> Nhấn "Quét hóa đơn"
+    Client->>Core: 2. POST /api/v1/ai/scan-receipt (multipart/form-data <= 5MB)
+    Core->>AI: 3. POST /api/v1/ai/ocr-receipt
+    AI->>LLM: 4. Gửi ảnh kèm JSON Prompt (kèm chuỗi fallback model)
+    LLM-->>AI: 5. Trả JSON {merchant, total_amount, date, items, confidence}
+    AI-->>Core: 6. Trả dữ liệu đã chuẩn hóa
+    Core-->>Client: 7. HTTP 200 OK kèm suggested_category & source
+    Client-->>User: 8. Hiển thị ảnh hóa đơn cạnh biểu mẫu đã điền sẵn
     
-    AI->>LLM: 5. Send the Raw Text through the LLM together with the JSON Schema
-    LLM-->>AI: 6. Return JSON: {merchant: "WinMart", total: 185000, date: "2026-09-15", category: "Shopping"}
-    
-    AI-->>Client: 7. HTTP 200 OK Structured Data
-    Client-->>User: 8. Display the receipt image next to the pre-filled Transaction Form
-    
-    User->>Client: 9. Review & Click "Save Transaction"
+    User->>Client: 9. Đối chiếu & Nhấn "Lưu giao dịch"
     Client->>Core: 10. POST /api/v1/transactions
-    Core->>DB: 11. INSERT transaction & UPDATE wallet balance
-    DB-->>Core: 12. Success
-    Core-->>Client: 13. HTTP 201 Created
-    Client-->>User: 14. Save success notification & Dashboard update
+    Core->>DB: 11. INSERT transactions & UPDATE số dư ví
+    DB-->>Core: 12. Thành công
+    Core-->>Client: 13. HTTP 200 OK & làm mới số liệu
 ```
 
 ---
 
-## 4. Scenario 4: AI Spending Forecast & Insights (AI Forecasting & Insight Flow)
+## 4. Kịch bản 4: Dự báo Chi tiêu & Phát hiện Bất thường AI
 
-The diagram describes the process in which the AI Engine queries historical spending data to compute the spending velocity and issue early warnings.
+Mô tả quy trình Core Backend truy vấn dữ liệu lịch sử để tính tốc độ chi tiêu cuối tháng và phát hiện biến động bất thường bằng Z-Score.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as User
+    actor User as Người dùng
     participant Client as Client (Next.js)
-    participant AI as AI Engine (FastAPI :8001)
     participant Core as Core Backend (:8000)
     participant DB as PostgreSQL DB
 
-    User->>Client: 1. Open the Dashboard page
-    Client->>AI: 2. GET /api/v1/ai/insights
-    AI->>Core: 3. Internal Query: Fetch 90-day transaction history & monthly budget
-    Core->>DB: 4. SELECT sum(amount) FROM transactions GROUP BY category, month
-    DB-->>Core: 5. Return the time-series dataset
-    Core-->>AI: 6. Return the historical dataset
+    User->>Client: 1. Mở Bảng điều khiển hoặc trang Phân tích
+    Client->>Core: 2. GET /api/v1/ai/forecast & GET /api/v1/ai/insights
+    Core->>DB: 3. Truy vấn chi tiêu tháng hiện tại, 6 tháng trước & hạn mức ngân sách
+    DB-->>Core: 4. Trả về tập dữ liệu chuỗi thời gian
+    Core->>Core: 5. Tính projected_month_end & Z-Score từng danh mục
     
-    AI->>AI: 7. Compute the Z-Score & Projected Month-End Spend
-    
-    alt Projected Spent > Budget Limit * 0.9
-        AI->>Core: 8a. Record the warning log in the ai_insights_log table
-        Core->>DB: 9a. INSERT INTO ai_insights_log
-        AI-->>Client: 10a. HTTP 200 {has_overspend_risk: true, insights: [Warning Card Data]}
-        Client-->>User: 11a. Render a prominent purple/red Alert Card on the Dashboard
-    else Spending under control
-        AI-->>Client: 10b. HTTP 200 {has_overspend_risk: false}
-        Client-->>User: 11b. Render the normal safe budget indicator
+    alt Phát hiện bất thường hoặc nguy cơ vượt ngân sách
+        Core->>DB: 6a. Ghi cảnh báo vào bảng ai_insights_log
+        Core-->>Client: 7a. HTTP 200 {is_at_risk: true / anomalies: [...]}
+        Client-->>User: 8a. Hiển thị thẻ cảnh báo AI trên Dashboard / Analytics
+    else Chi tiêu ổn định
+        Core-->>Client: 7b. HTTP 200 {is_at_risk: false / anomalies: []}
+        Client-->>User: 8b. Hiển thị trạng thái ngân sách an toàn
     end
 ```
