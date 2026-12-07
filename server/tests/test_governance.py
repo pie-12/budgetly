@@ -1,10 +1,13 @@
 """Tests for the phase-2 building blocks: RBAC, CSV export, notifications, settings, admin budgets."""
 
+import io
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 import uuid
+import xml.etree.ElementTree as ET
+import zipfile
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -343,6 +346,230 @@ class AdminBudgetsApiTests(unittest.TestCase):
         self.assertEqual(mark_res.status_code, 200)
         u1_unread_after = self.client.get("/api/v1/notifications/unread-count", headers=self.user_one_headers)
         self.assertEqual(u1_unread_after.json()["data"]["unread"], 0)
+
+
+class ReportExportUnitTests(unittest.TestCase):
+    def setUp(self):
+        self.sample_report = {
+            "days": 30,
+            "generated_at": "2026-12-07 12:00:00",
+            "users_total": 10,
+            "users_active": 9,
+            "users_free": 7,
+            "users_premium": 2,
+            "users_admin": 1,
+            "premium_rate_pct": 20.0,
+            "total_volume": "5000000.00",
+            "volume_growth_pct": 25.0,
+            "transactions_count": 12,
+            "transactions_growth_pct": 20.0,
+            "ocr_scans": 4,
+            "ocr_growth_pct": 33.3,
+            "total_wallet_balance": "30000000.00",
+            "average_balance_per_user": "3000000.00",
+            "monthly_breakdown": [
+                {
+                    "month": "2026-11",
+                    "users": 8,
+                    "volume": "2000000.00",
+                    "transactions": 5,
+                    "ocr_scans": 1,
+                },
+                {
+                    "month": "2026-12",
+                    "users": 10,
+                    "volume": "3000000.00",
+                    "transactions": 7,
+                    "ocr_scans": 3,
+                },
+            ],
+        }
+
+    def test_pdf_export_is_valid_pdf_document(self):
+        pdf_bytes = csv_export.admin_report_to_pdf(self.sample_report)
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4\n"))
+        self.assertIn(b"\nxref\n", pdf_bytes)
+        self.assertTrue(pdf_bytes.endswith(b"%%EOF\n"))
+        self.assertIn(b"BUDGETLY - SYSTEM ANALYTICS & ADMIN REPORT", pdf_bytes)
+
+    def test_xlsx_export_is_valid_ooxml_workbook(self):
+        xlsx_bytes = csv_export.admin_report_to_xlsx(self.sample_report)
+        self.assertTrue(xlsx_bytes.startswith(b"PK"))
+        with zipfile.ZipFile(io.BytesIO(xlsx_bytes), "r") as zf:
+            names = set(zf.namelist())
+            self.assertIn("xl/workbook.xml", names)
+            self.assertIn("xl/worksheets/sheet1.xml", names)
+            self.assertIn("xl/worksheets/sheet2.xml", names)
+            sheet1 = ET.fromstring(zf.read("xl/worksheets/sheet1.xml"))
+            sheet2 = ET.fromstring(zf.read("xl/worksheets/sheet2.xml"))
+            self.assertTrue(sheet1.tag.endswith("worksheet"))
+            self.assertTrue(sheet2.tag.endswith("worksheet"))
+
+    def test_csv_export_has_bom_and_monthly_rows(self):
+        csv_text = csv_export.admin_report_to_csv(self.sample_report)
+        self.assertTrue(csv_text.startswith("\ufeffsection,label,value"))
+        self.assertIn("2026-12,10,3000000.00,tx=7;ocr=3", csv_text)
+
+
+class AdminReportsApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(self.engine)
+        self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
+
+        def override_get_db():
+            db = self.SessionLocal()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+        self.audit_patch = patch("server.core.audit.SessionLocal", self.SessionLocal)
+        self.audit_patch.start()
+        self.client = TestClient(app)
+
+        db = self.SessionLocal()
+        try:
+            now = datetime.utcnow()
+            admin_user = User(
+                id=uuid.uuid4(),
+                email="admin@budgetly.app",
+                password_hash="hashed",
+                full_name="Admin User",
+                role="admin",
+                is_active=True,
+                created_at=now - timedelta(days=120),
+            )
+            free_user = User(
+                id=uuid.uuid4(),
+                email="free@budgetly.app",
+                password_hash="hashed",
+                full_name="Free User",
+                role="user",
+                is_active=True,
+                created_at=now - timedelta(days=40),
+            )
+            premium_user = User(
+                id=uuid.uuid4(),
+                email="pro@budgetly.app",
+                password_hash="hashed",
+                full_name="Pro User",
+                role="premium",
+                is_active=True,
+                created_at=now - timedelta(days=10),
+            )
+            db.add_all([admin_user, free_user, premium_user])
+            db.flush()
+
+            w_free = Wallet(id=uuid.uuid4(), user_id=free_user.id, name="Cash", balance=Decimal("3000000"), currency="VND")
+            w_pro = Wallet(id=uuid.uuid4(), user_id=premium_user.id, name="Bank", balance=Decimal("9000000"), currency="VND")
+            db.add_all([w_free, w_pro])
+            db.flush()
+
+            db.add_all([
+                # Within 7 days: 1,500,000 (OCR)
+                Transaction(
+                    id=uuid.uuid4(),
+                    wallet_id=w_pro.id,
+                    amount=Decimal("1500000"),
+                    transaction_type="EXPENSE",
+                    transaction_date=now - timedelta(days=2),
+                    description="Recent OCR",
+                    input_method="OCR",
+                ),
+                # Within 30 days (older than 7d): 500,000 (MANUAL)
+                Transaction(
+                    id=uuid.uuid4(),
+                    wallet_id=w_free.id,
+                    amount=Decimal("500000"),
+                    transaction_type="EXPENSE",
+                    transaction_date=now - timedelta(days=15),
+                    description="Mid MANUAL",
+                    input_method="MANUAL",
+                ),
+                # Within 90 days (older than 30d): 2,000,000 (OCR)
+                Transaction(
+                    id=uuid.uuid4(),
+                    wallet_id=w_free.id,
+                    amount=Decimal("2000000"),
+                    transaction_type="INCOME",
+                    transaction_date=now - timedelta(days=60),
+                    description="Quarter OCR",
+                    input_method="OCR",
+                ),
+            ])
+            db.commit()
+
+            self.admin_headers = {"Authorization": f"Bearer {create_access_token({'sub': str(admin_user.id)})}"}
+            self.user_headers = {"Authorization": f"Bearer {create_access_token({'sub': str(free_user.id)})}"}
+        finally:
+            db.close()
+
+    def tearDown(self):
+        self.audit_patch.stop()
+        app.dependency_overrides.clear()
+        self.engine.dispose()
+
+    def test_requires_admin_for_reports_and_export(self):
+        self.assertEqual(self.client.get("/api/v1/admin/reports", headers=self.user_headers).status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/admin/reports/export", headers=self.user_headers).status_code, 403)
+
+    def test_rejects_invalid_days_and_format(self):
+        self.assertEqual(self.client.get("/api/v1/admin/reports?days=15", headers=self.admin_headers).status_code, 400)
+        self.assertEqual(
+            self.client.get("/api/v1/admin/reports/export?days=30&format=docx", headers=self.admin_headers).status_code,
+            400,
+        )
+
+    def test_report_aggregates_real_metrics_across_time_windows(self):
+        r7 = self.client.get("/api/v1/admin/reports?days=7", headers=self.admin_headers)
+        self.assertEqual(r7.status_code, 200)
+        d7 = r7.json()["data"]
+        self.assertEqual(d7["users_total"], 3)
+        self.assertEqual(d7["users_premium"], 1)
+        self.assertEqual(d7["users_free"], 1)
+        self.assertEqual(d7["premium_rate_pct"], 33.3)
+        self.assertEqual(d7["total_volume"], "1500000.00")
+        self.assertEqual(d7["transactions_count"], 1)
+        self.assertEqual(d7["ocr_scans"], 1)
+        self.assertEqual(d7["average_balance_per_user"], "4000000.00")
+
+        r30 = self.client.get("/api/v1/admin/reports?days=30", headers=self.admin_headers)
+        self.assertEqual(r30.status_code, 200)
+        d30 = r30.json()["data"]
+        self.assertEqual(d30["total_volume"], "2000000.00")
+        self.assertEqual(d30["transactions_count"], 2)
+        self.assertEqual(d30["ocr_scans"], 1)
+
+        r90 = self.client.get("/api/v1/admin/reports?days=90", headers=self.admin_headers)
+        self.assertEqual(r90.status_code, 200)
+        d90 = r90.json()["data"]
+        self.assertEqual(d90["total_volume"], "4000000.00")
+        self.assertEqual(d90["transactions_count"], 3)
+        self.assertEqual(d90["ocr_scans"], 2)
+        self.assertGreaterEqual(len(d90["monthly_breakdown"]), 3)
+
+    def test_export_pdf_excel_and_csv(self):
+        pdf_res = self.client.get("/api/v1/admin/reports/export?days=30&format=pdf", headers=self.admin_headers)
+        self.assertEqual(pdf_res.status_code, 200)
+        self.assertEqual(pdf_res.headers["content-type"], "application/pdf")
+        self.assertTrue(pdf_res.content.startswith(b"%PDF-1.4"))
+
+        xlsx_res = self.client.get("/api/v1/admin/reports/export?days=30&format=excel", headers=self.admin_headers)
+        self.assertEqual(xlsx_res.status_code, 200)
+        self.assertIn("spreadsheetml.sheet", xlsx_res.headers["content-type"])
+        with zipfile.ZipFile(io.BytesIO(xlsx_res.content), "r") as zf:
+            self.assertIn("xl/worksheets/sheet1.xml", zf.namelist())
+
+        csv_res = self.client.get("/api/v1/admin/reports/export?days=30&format=csv", headers=self.admin_headers)
+        self.assertEqual(csv_res.status_code, 200)
+        self.assertIn("text/csv", csv_res.headers["content-type"])
+        self.assertIn("2000000.00", csv_res.text)
 
 
 if __name__ == "__main__":

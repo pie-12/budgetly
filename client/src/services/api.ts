@@ -285,6 +285,36 @@ export interface AdminBudgetQueryParams {
   page_size?: number;
 }
 
+export type AdminReportDays = 7 | 30 | 90 | 365;
+
+export interface ApiAdminReportMonthlyItem {
+  month: string;
+  users: number;
+  volume: Numeric;
+  transactions: number;
+  ocr_scans: number;
+}
+
+export interface ApiAdminReportSummary {
+  days: AdminReportDays | number;
+  generated_at: string;
+  users_total: number;
+  users_active: number;
+  users_free: number;
+  users_premium: number;
+  users_admin: number;
+  premium_rate_pct: number;
+  total_volume: Numeric;
+  volume_growth_pct: number;
+  transactions_count: number;
+  transactions_growth_pct: number;
+  ocr_scans: number;
+  ocr_growth_pct: number;
+  total_wallet_balance: Numeric;
+  average_balance_per_user: Numeric;
+  monthly_breakdown: ApiAdminReportMonthlyItem[];
+}
+
 // --- Request payloads ---
 
 export interface WalletTransferPayload {
@@ -650,6 +680,15 @@ export const api = {
     budgetId: string,
     payload: { title?: string; message?: string } = {}
   ) => request<ApiAdminNotification>(`/admin/budgets/${budgetId}/nudge`, jsonInit("POST", payload)),
+  getAdminReports: (days: AdminReportDays = 30) =>
+    request<ApiAdminReportSummary>(`/admin/reports?days=${days}`),
+  exportAdminReport: async (
+    days: AdminReportDays = 30,
+    format: "pdf" | "excel" | "csv" = "excel"
+  ): Promise<Blob> => {
+    const res = await rawFetch(`/admin/reports/export?days=${days}&format=${format}`);
+    return res.blob();
+  },
   getSystemStatus: () => request<ApiSystemStatus>("/system/status"),
 };
 
@@ -681,10 +720,3 @@ export const mapApiTransaction = (tx: ApiTransaction): UiTransaction => ({
 
 export const getErrorMessage = (error: unknown, fallback: string): string =>
   error instanceof Error && error.message ? error.message : fallback;
-
-// ============================================================================
-// REMAINING BACKEND DEPENDENCIES (NOT YET IN server/routers/)
-// ============================================================================
-export const PENDING_BACKEND_ENDPOINTS = {
-  adminReports: "GET /api/v1/admin/reports",
-} as const;

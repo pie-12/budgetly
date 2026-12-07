@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import List, Optional
 
@@ -29,6 +29,7 @@ from server.services.categories import (
 )
 from server.services.ledger import normalize_pagination, pagination_meta
 from server.services.periods import parse_month
+from server.services.timeseries import add_months
 from server.services.rbac import (
     DEFAULT_MATRIX,
     PERMISSIONS,
@@ -52,6 +53,8 @@ from server.schemas.admin import (
     AdminCategoryUpdateRequest,
     AdminNotificationItem,
     AdminOverviewResponse,
+    AdminReportMonthlyItem,
+    AdminReportSummary,
     AdminTransactionItem,
     AuditLogItem,
     CreateNotificationRequest,
@@ -1052,4 +1055,192 @@ def send_budget_nudge(
             created_at=notification.created_at,
         ),
         message=f"Budget nudge delivered to {target_user.email}",
+    )
+
+
+ALLOWED_REPORT_DAYS = (7, 30, 90, 365)
+
+
+def _growth_pct(current: Decimal | int, previous: Decimal | int) -> float:
+    curr_val = Decimal(str(current or 0))
+    prev_val = Decimal(str(previous or 0))
+    if prev_val <= 0:
+        return 100.0 if curr_val > 0 else 0.0
+    return round(float(((curr_val - prev_val) / prev_val) * Decimal("100")), 1)
+
+
+def _enumerate_month_labels(start_dt: datetime, end_dt: datetime) -> list[str]:
+    cursor = start_dt.date().replace(day=1)
+    end_anchor = end_dt.date().replace(day=1)
+    labels: list[str] = []
+    while cursor <= end_anchor:
+        labels.append(cursor.strftime("%Y-%m"))
+        cursor = add_months(cursor, 1)
+    return labels
+
+
+def _build_admin_report_summary(db: Session, days: int) -> AdminReportSummary:
+    if days not in ALLOWED_REPORT_DAYS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="days must be one of: 7, 30, 90, 365",
+        )
+
+    now = datetime.utcnow()
+    window_start = now - timedelta(days=days)
+    prev_start = window_start - timedelta(days=days)
+
+    users = db.query(User.role, User.is_active, User.created_at).all()
+    users_total = len(users)
+    users_active = sum(1 for _, is_active, _ in users if is_active)
+    users_free = sum(1 for role, _, _ in users if (role or "user").lower() == "user")
+    users_premium = sum(1 for role, _, _ in users if (role or "").lower() == "premium")
+    users_admin = sum(1 for role, _, _ in users if (role or "").lower() == "admin")
+    premium_rate_pct = round((users_premium / users_total) * 100, 1) if users_total > 0 else 0.0
+
+    total_balance = Decimal(str(db.query(func.coalesce(func.sum(Wallet.balance), 0)).scalar() or 0))
+    avg_balance = (
+        (total_balance / Decimal(users_total)).quantize(Decimal("0.01"))
+        if users_total > 0
+        else Decimal("0.00")
+    )
+
+    tx_rows = (
+        db.query(
+            Transaction.amount,
+            Transaction.input_method,
+            Transaction.transaction_date,
+        )
+        .filter(
+            Transaction.transaction_date >= prev_start,
+            Transaction.transaction_date <= now,
+        )
+        .all()
+    )
+
+    curr_volume = Decimal("0")
+    prev_volume = Decimal("0")
+    curr_tx_count = 0
+    prev_tx_count = 0
+    curr_ocr_count = 0
+    prev_ocr_count = 0
+
+    month_labels = _enumerate_month_labels(window_start, now)
+    month_buckets: dict[str, dict] = {
+        label: {"volume": Decimal("0"), "transactions": 0, "ocr_scans": 0}
+        for label in month_labels
+    }
+
+    for amount, input_method, tx_date in tx_rows:
+        amt = Decimal(str(amount or 0))
+        is_ocr = str(input_method or "").upper() == "OCR"
+        if tx_date >= window_start:
+            curr_volume += amt
+            curr_tx_count += 1
+            if is_ocr:
+                curr_ocr_count += 1
+            label = tx_date.strftime("%Y-%m")
+            bucket = month_buckets.get(label)
+            if bucket is not None:
+                bucket["volume"] += amt
+                bucket["transactions"] += 1
+                if is_ocr:
+                    bucket["ocr_scans"] += 1
+        else:
+            prev_volume += amt
+            prev_tx_count += 1
+            if is_ocr:
+                prev_ocr_count += 1
+
+    monthly_breakdown: list[AdminReportMonthlyItem] = []
+    for label in month_labels:
+        _, _, month_end = parse_month(label)
+        cum_users = sum(1 for _, _, created_at in users if created_at and created_at < month_end)
+        bucket = month_buckets[label]
+        monthly_breakdown.append(
+            AdminReportMonthlyItem(
+                month=label,
+                users=cum_users,
+                volume=str(bucket["volume"].quantize(Decimal("0.01"))),
+                transactions=bucket["transactions"],
+                ocr_scans=bucket["ocr_scans"],
+            )
+        )
+
+    return AdminReportSummary(
+        days=days,
+        generated_at=now,
+        users_total=users_total,
+        users_active=users_active,
+        users_free=users_free,
+        users_premium=users_premium,
+        users_admin=users_admin,
+        premium_rate_pct=premium_rate_pct,
+        total_volume=str(curr_volume.quantize(Decimal("0.01"))),
+        volume_growth_pct=_growth_pct(curr_volume, prev_volume),
+        transactions_count=curr_tx_count,
+        transactions_growth_pct=_growth_pct(curr_tx_count, prev_tx_count),
+        ocr_scans=curr_ocr_count,
+        ocr_growth_pct=_growth_pct(curr_ocr_count, prev_ocr_count),
+        total_wallet_balance=str(total_balance.quantize(Decimal("0.01"))),
+        average_balance_per_user=str(avg_balance),
+        monthly_breakdown=monthly_breakdown,
+    )
+
+
+@router.get("/reports", response_model=APIResponse[AdminReportSummary])
+def get_admin_reports(
+    days: int = Query(30),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    """Aggregate real system-wide financial, user-tier and OCR metrics for admin reports."""
+    summary = _build_admin_report_summary(db, days)
+    return APIResponse(
+        data=summary,
+        message="Admin report metrics generated successfully",
+    )
+
+
+@router.get("/reports/export")
+def export_admin_report(
+    days: int = Query(30),
+    format: str = Query("excel"),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    """Export the admin system analytics report as PDF, Excel (.xlsx), or CSV."""
+    fmt = str(format or "excel").strip().lower()
+    if fmt == "xlsx":
+        fmt = "excel"
+    if fmt not in ("pdf", "excel", "csv"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="format must be one of: pdf, excel, csv",
+        )
+
+    summary = _build_admin_report_summary(db, days)
+    payload = summary.model_dump()
+    payload["generated_at"] = summary.generated_at.strftime("%Y-%m-%d %H:%M:%S")
+
+    if fmt == "pdf":
+        pdf_bytes = csv_export.admin_report_to_pdf(payload)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="budgetly-admin-report-{days}d.pdf"'},
+        )
+    if fmt == "excel":
+        xlsx_bytes = csv_export.admin_report_to_xlsx(payload)
+        return Response(
+            content=xlsx_bytes,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f'attachment; filename="budgetly-admin-report-{days}d.xlsx"'},
+        )
+
+    csv_text = csv_export.admin_report_to_csv(payload)
+    return Response(
+        content=csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="budgetly-admin-report-{days}d.csv"'},
     )
