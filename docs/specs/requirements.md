@@ -28,7 +28,8 @@ Budgetly là nền tảng web giúp cá nhân quản lý dòng tiền đa ví, p
 - **Quản lý Người dùng & RBAC `[Đã hoàn thành]`:** Tạo, sửa thông tin/mật khẩu, xóa người dùng, khóa/mở khóa tài khoản (`is_active`), gán vai trò (`user` / `premium` / `admin`) và chỉnh sửa/lưu ma trận phân quyền RBAC 10 quyền hạn (`GET/PUT /api/v1/admin/roles`).
 - **Giám sát Giao dịch Toàn hệ thống `[Đã hoàn thành]`:** Tra cứu, lọc theo cờ rủi ro/từ khóa, phân trang, gắn/gỡ cờ cảnh báo kèm lý do (`flag_reason`) và xuất tệp CSV trực tiếp từ backend.
 - **Phát thông báo, Nhật ký Kiểm toán & Cấu hình Hệ thống `[Đã hoàn thành]`:** Gửi broadcast (`ALL` / `ADMIN`), xem/lọc/xuất CSV nhật ký kiểm toán (`audit_logs` middleware ghi nhận mọi request thay đổi dữ liệu), và chỉnh sửa cấu hình toàn cục (`maintenance_mode`, `ai_model`, `ocr_confidence_threshold`, `smtp_*`, `two_factor_required`).
-- **Quản lý Danh mục Hệ thống, Giám sát Ngân sách & Báo cáo Doanh thu/PDF/Excel `[Chưa hoàn thành]`:** Hiện các trang `/admin/categories`, `/admin/budgets`, `/admin/reports` đang ở chế độ `UI Preview Mode` với dữ liệu mẫu do thiếu endpoint backend tương ứng.
+- **Quản lý Danh mục Hệ thống `[Đã hoàn thành]`:** Xem danh mục mặc định tổng hợp từ PostgreSQL kèm số lượt giao dịch (`usage_count`) và số tài khoản (`users_count`), tạo mới (tự lan truyền tới các user hiện có), cập nhật hàng loạt và xóa danh mục mặc định chưa bị tham chiếu qua `/admin/categories`.
+- **Giám sát Ngân sách & Báo cáo Doanh thu/PDF/Excel `[Chưa hoàn thành]`:** Hiện các trang `/admin/budgets`, `/admin/reports` đang ở chế độ `UI Preview Mode` với dữ liệu mẫu do thiếu endpoint backend tương ứng.
 
 ---
 
@@ -57,7 +58,8 @@ Budgetly là nền tảng web giúp cá nhân quản lý dòng tiền đa ví, p
 - `/admin/notifications`: Danh sách lịch sử thông báo đã phát và modal Tạo bản tin mới tới `ALL` hoặc `ADMIN`.
 - `/admin/audit-logs`: Danh sách nhật ký kiểm toán có lọc đường dẫn (`path`), phân loại severity theo mã HTTP/method, modal chi tiết, phân trang và xuất CSV.
 - `/admin/settings`: 4 tab cấu hình (**Bảo trì hệ thống**, **AI Engine & OCR**, **Máy chủ email SMTP**, **Bảo mật & 2FA**) đồng bộ với DB.
-- `/admin/categories`, `/admin/budgets`, `/admin/reports`: Giao diện chuẩn bị sẵn trên Tr-Save/Tailwind với thông báo `UI Preview Mode` chờ API backend tương ứng `[Chưa hoàn thành phần nối API]`.
+- `/admin/categories`: Quản lý danh mục mặc định toàn hệ thống đồng bộ với PostgreSQL (tìm kiếm, lọc `INCOME`/`EXPENSE`, xem số giao dịch & tài khoản sử dụng, Thêm/Sửa hàng loạt/Xóa kèm chặn `409` khi đang tham chiếu).
+- `/admin/budgets`, `/admin/reports`: Giao diện chuẩn bị sẵn trên Tr-Save/Tailwind với thông báo `UI Preview Mode` chờ API backend tương ứng `[Chưa hoàn thành phần nối API]`.
 
 ---
 

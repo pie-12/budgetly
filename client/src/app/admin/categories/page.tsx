@@ -1,203 +1,246 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
 import CategoryIcon from "@/components/common/CategoryIcon";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
-import { useLanguage } from "@/context/LanguageContext";
+import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
+import { api, ApiAdminCategory, getErrorMessage } from "@/services/api";
 import {
   Search,
   Plus,
+  Pencil,
   Trash2,
   CheckCircle2,
   Tags,
+  RefreshCw,
+  AlertCircle,
+  Loader2,
+  Users,
 } from "lucide-react";
 
-interface Category {
-  id: string;
-  name_vi: string;
-  name_en: string;
-  type: "income" | "expense";
-  description_vi: string;
-  description_en: string;
-  usageCount: number;
-  isSystemDefault: boolean;
-}
-
-const initialCategories: Category[] = [
-  {
-    id: "CAT-01",
-    name_vi: "Ăn uống & nhà hàng",
-    name_en: "Food & Dining",
-    type: "expense",
-    description_vi: "Bữa ăn, cà phê, nhà hàng và dịch vụ giao đồ ăn tận nơi",
-    description_en: "Meals, cafes, restaurants, and food delivery services",
-    usageCount: 14250,
-    isSystemDefault: true,
-  },
-  {
-    id: "CAT-02",
-    name_vi: "Di chuyển & xăng xe",
-    name_en: "Transport & Fuel",
-    type: "expense",
-    description_vi: "Xăng dầu, xe ôm công nghệ, taxi, vé xe buýt và bảo dưỡng",
-    description_en: "Fuel, ride-hailing, taxi, bus fares, and vehicle maintenance",
-    usageCount: 8900,
-    isSystemDefault: true,
-  },
-  {
-    id: "CAT-03",
-    name_vi: "Lương & thu nhập cố định",
-    name_en: "Income / Salary",
-    type: "income",
-    description_vi: "Tiền lương hàng tháng, phụ cấp và các khoản thu nhập chính",
-    description_en: "Fixed monthly salary, allowances, and primary income",
-    usageCount: 5400,
-    isSystemDefault: true,
-  },
-  {
-    id: "CAT-04",
-    name_vi: "Mua sắm & thời trang",
-    name_en: "Shopping & Fashion",
-    type: "expense",
-    description_vi: "Mua sắm trực tuyến, quần áo, phụ kiện và đồ dùng cá nhân",
-    description_en: "Online shopping, clothing, accessories, and personal items",
-    usageCount: 11200,
-    isSystemDefault: true,
-  },
-  {
-    id: "CAT-05",
-    name_vi: "Giải trí & du lịch",
-    name_en: "Entertainment & Travel",
-    type: "expense",
-    description_vi: "Xem phim, vé du lịch, khách sạn, trò chơi và sở thích cá nhân",
-    description_en: "Movies, travel tickets, hotels, gaming, and personal hobbies",
-    usageCount: 4300,
-    isSystemDefault: true,
-  },
-  {
-    id: "CAT-06",
-    name_vi: "Hóa đơn & tiện ích",
-    name_en: "Bills & Utilities",
-    type: "expense",
-    description_vi: "Hóa đơn điện thoại, tiền điện, nước, internet và phí quản lý",
-    description_en: "Phone bills, electricity, water, internet, and building fees",
-    usageCount: 3800,
-    isSystemDefault: true,
-  },
-  {
-    id: "CAT-07",
-    name_vi: "Thưởng & việc tự do",
-    name_en: "Bonuses & Freelance",
-    type: "income",
-    description_vi: "Thu nhập ngoài giờ, dự án freelance và tiền thưởng hiệu suất",
-    description_en: "Overtime income, freelance contracts, and performance bonuses",
-    usageCount: 2100,
-    isSystemDefault: true,
-  },
-  {
-    id: "CAT-08",
-    name_vi: "Đầu tư & tích lũy",
-    name_en: "Investments & Crypto",
-    type: "income",
-    description_vi: "Lợi nhuận cổ phiếu, quỹ tài chính, tiền mã hóa và lãi tiết kiệm",
-    description_en: "Stock returns, mutual funds, crypto, and savings interest",
-    usageCount: 1950,
-    isSystemDefault: false,
-  },
+const COLOR_OPTIONS = [
+  { value: "bg-emerald-500", labelVi: "Xanh rêu", labelEn: "Olive / Emerald" },
+  { value: "bg-amber-500", labelVi: "Vàng hổ phách", labelEn: "Amber" },
+  { value: "bg-blue-500", labelVi: "Xanh dương", labelEn: "Blue" },
+  { value: "bg-rose-500", labelVi: "Hồng đỏ", labelEn: "Rose" },
+  { value: "bg-purple-500", labelVi: "Tím", labelEn: "Purple" },
+  { value: "bg-teal-500", labelVi: "Xanh mòng két", labelEn: "Teal" },
 ];
 
 export default function AdminCategoriesPage() {
   const { language, t } = useLanguage();
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("All");
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [categories, setCategories] = useState<ApiAdminCategory[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"ALL" | "EXPENSE" | "INCOME">("ALL");
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<ApiAdminCategory | null>(null);
   const [name, setName] = useState("");
-  const [type, setType] = useState<"income" | "expense">("expense");
-  const [description, setDescription] = useState("");
+  const [type, setType] = useState<"INCOME" | "EXPENSE">("EXPENSE");
+  const [color, setColor] = useState("bg-emerald-500");
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const [categoryToDelete, setCategoryToDelete] = useState<ApiAdminCategory | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showNotification = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleCreateCategory = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
+  const loadData = useCallback(() => {
+    setIsLoading(true);
+    setError(null);
+    setReloadKey((prev) => prev + 1);
+  }, []);
 
-    const newCat: Category = {
-      id: `CAT-0${categories.length + 1}`,
-      name_vi: name.trim(),
-      name_en: name.trim(),
-      type,
-      description_vi:
-        description.trim() ||
-        (language === "vi" ? "Danh mục do quản trị viên tạo" : "Custom admin category"),
-      description_en: description.trim() || "Custom admin category",
-      usageCount: 0,
-      isSystemDefault: true,
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getAdminCategories()
+      .then((res) => {
+        if (!cancelled) {
+          setCategories(res.data);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            getErrorMessage(
+              err,
+              language === "vi"
+                ? "Không thể tải danh mục hệ thống từ PostgreSQL."
+                : "Could not load system categories from PostgreSQL."
+            )
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
+  }, [reloadKey, language]);
 
-    setCategories([newCat, ...categories]);
-    setIsModalOpen(false);
+  const openCreateModal = () => {
+    setEditingCategory(null);
     setName("");
-    setDescription("");
-    showNotification(
-      language === "vi"
-        ? `Đã thêm "${newCat.name_vi}" trên UI (chờ backend /admin/categories)`
-        : `Added "${newCat.name_en}" in UI (awaiting /admin/categories backend API)`
-    );
+    setType("EXPENSE");
+    setColor("bg-emerald-500");
+    setFormError(null);
+    setIsModalOpen(true);
   };
 
-  const handleConfirmDelete = () => {
+  const openEditModal = (cat: ApiAdminCategory) => {
+    setEditingCategory(cat);
+    setName(cat.name);
+    setType(cat.type === "INCOME" ? "INCOME" : "EXPENSE");
+    setColor(cat.color || "bg-emerald-500");
+    setFormError(null);
+    setIsModalOpen(true);
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setFormError(
+        language === "vi" ? "Tên danh mục không được để trống." : "Category name is required."
+      );
+      return;
+    }
+
+    setIsSaving(true);
+    setFormError(null);
+    try {
+      if (editingCategory) {
+        const res = await api.updateAdminCategory(editingCategory.id, {
+          name: trimmed,
+          type,
+          color,
+        });
+        setCategories((prev) =>
+          prev.map((item) => (item.id === editingCategory.id ? res.data : item))
+        );
+        setIsModalOpen(false);
+        setEditingCategory(null);
+        showNotification(
+          language === "vi"
+            ? `Đã cập nhật danh mục "${res.data.name}" cho toàn bộ người dùng.`
+            : `Updated system category "${res.data.name}" across users.`
+        );
+      } else {
+        const res = await api.createAdminCategory({
+          name: trimmed,
+          type,
+          color,
+        });
+        setCategories((prev) => [res.data, ...prev]);
+        setIsModalOpen(false);
+        showNotification(
+          language === "vi"
+            ? `Đã tạo danh mục hệ thống "${res.data.name}" trong PostgreSQL.`
+            : `Created system category "${res.data.name}" in PostgreSQL.`
+        );
+      }
+      setName("");
+    } catch (err) {
+      setFormError(
+        getErrorMessage(
+          err,
+          language === "vi"
+            ? "Không thể lưu danh mục hệ thống."
+            : "Could not save system category."
+        )
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
     if (!categoryToDelete) return;
-    setCategories(categories.filter((c) => c.id !== categoryToDelete.id));
-    setCategoryToDelete(null);
-    showNotification(
-      language === "vi"
-        ? "Đã gỡ danh mục trên giao diện (chờ API /admin/categories)"
-        : "Removed category in UI (awaiting /admin/categories API)"
-    );
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.deleteAdminCategory(categoryToDelete.id);
+      const removedName = categoryToDelete.name;
+      setCategories((prev) => prev.filter((c) => c.id !== categoryToDelete.id));
+      setCategoryToDelete(null);
+      showNotification(
+        language === "vi"
+          ? `Đã xóa danh mục hệ thống "${removedName}".`
+          : `Deleted system category "${removedName}".`
+      );
+    } catch (err) {
+      setDeleteError(
+        getErrorMessage(
+          err,
+          language === "vi"
+            ? "Không thể xóa danh mục đang được giao dịch hoặc ngân sách sử dụng."
+            : "Cannot delete category referenced by transactions or budgets."
+        )
+      );
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
-  const filteredCategories = categories.filter((c) => {
-    const q = search.toLowerCase();
-    const matchesSearch =
-      c.name_vi.toLowerCase().includes(q) ||
-      c.name_en.toLowerCase().includes(q) ||
-      c.description_vi.toLowerCase().includes(q) ||
-      c.description_en.toLowerCase().includes(q);
-    const matchesType = typeFilter === "All" || c.type === typeFilter;
-    return matchesSearch && matchesType;
-  });
+  const filteredCategories = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return categories.filter((c) => {
+      if (typeFilter !== "ALL" && c.type !== typeFilter) return false;
+      if (!q) return true;
+      const localized = formatCategoryName(c.name, language).toLowerCase();
+      return c.name.toLowerCase().includes(q) || localized.includes(q);
+    });
+  }, [categories, search, typeFilter, language]);
 
   return (
     <div className="flex-1 pb-12 font-sans transition-colors duration-200">
       <AdminHeader
-        title={language === "vi" ? "Quản lý danh mục thu chi hệ thống" : "System Categories Management"}
+        title={
+          language === "vi" ? "Quản lý danh mục thu chi hệ thống" : "System Categories Management"
+        }
         subtitle={
           language === "vi"
-            ? "Quản lý tập danh mục mặc định, định danh biểu tượng và phân loại cho người dùng"
-            : "Manage default categories, icons, and classification for users"
+            ? "Đồng bộ danh mục mặc định từ PostgreSQL kèm lượt sử dụng thực tế trên toàn hệ thống"
+            : "Manage PostgreSQL default categories with real usage statistics across users"
         }
       />
 
       <div className="p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 max-w-7xl mx-auto">
-        <div className="px-4 py-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-500/30 text-[11px] sm:text-xs text-amber-800 dark:text-amber-200">
-          {language === "vi"
-            ? "Chế độ xem giao diện: danh mục hệ thống dùng dữ liệu mẫu trong lúc chờ backend hoàn tất /api/v1/admin/categories."
-            : "UI Preview Mode: system categories use sample data while awaiting backend /api/v1/admin/categories."}
-        </div>
-
         {/* Toast */}
         {toastMessage && (
           <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 px-4 py-3 bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 rounded-xl shadow-lg text-xs font-medium max-w-[calc(100vw-2rem)]">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{toastMessage}</span>
+          </div>
+        )}
+
+        {error && (
+          <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-2xl flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-400">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={loadData}
+              className="px-3 py-1.5 bg-rose-600 text-white rounded-lg font-semibold cursor-pointer"
+            >
+              {t("retry")}
+            </button>
           </div>
         )}
 
@@ -217,123 +260,197 @@ export default function AdminCategoriesPage() {
 
             <select
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
+              onChange={(e) => setTypeFilter(e.target.value as "ALL" | "EXPENSE" | "INCOME")}
               className="min-h-[40px] px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
             >
-              <option value="All">{language === "vi" ? "Tất cả loại (Thu & chi)" : "All types (Income & Expense)"}</option>
-              <option value="expense">{t("expense")}</option>
-              <option value="income">{t("income")}</option>
+              <option value="ALL">
+                {language === "vi" ? "Tất cả loại (Thu & chi)" : "All types (Income & Expense)"}
+              </option>
+              <option value="EXPENSE">{t("expense")}</option>
+              <option value="INCOME">{t("income")}</option>
             </select>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-            className="min-h-[42px] flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-xs transition-all shrink-0 active:scale-95 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{language === "vi" ? "Thêm danh mục mới" : "Add New Category"}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={loadData}
+              disabled={isLoading}
+              aria-label={t("refresh")}
+              className="min-h-[42px] px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="flex-1 sm:flex-initial min-h-[42px] flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-xs transition-all shrink-0 active:scale-95 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{language === "vi" ? "Thêm danh mục hệ thống" : "Add System Category"}</span>
+            </button>
+          </div>
         </div>
 
         {/* Categories Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-          {filteredCategories.map((cat) => {
-            const catName = language === "vi" ? cat.name_vi : cat.name_en;
-            const catDesc = language === "vi" ? cat.description_vi : cat.description_en;
+        {isLoading ? (
+          <div className="h-56 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs gap-2 animate-pulse">
+            <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
+            <span>{t("loading")}</span>
+          </div>
+        ) : filteredCategories.length === 0 ? (
+          <div className="h-44 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 text-xs gap-2">
+            <Tags className="w-6 h-6 opacity-40" />
+            <span>
+              {language === "vi"
+                ? "Không tìm thấy danh mục hệ thống phù hợp."
+                : "No matching system categories found."}
+            </span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            {filteredCategories.map((cat) => {
+              const displayName = formatCategoryName(cat.name, language);
+              const isIncome = cat.type === "INCOME";
 
-            return (
-              <div
-                key={cat.id}
-                className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between group transition-all"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-3.5">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center text-slate-700 dark:text-slate-200 shadow-xs shrink-0">
-                        <CategoryIcon
-                          name={cat.name_vi}
-                          type={cat.type === "income" ? "INCOME" : "EXPENSE"}
-                          className="w-5 h-5"
-                        />
+              return (
+                <div
+                  key={cat.id}
+                  className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between group transition-all"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center text-slate-700 dark:text-slate-200 shadow-xs shrink-0">
+                          <CategoryIcon
+                            name={cat.name}
+                            icon={cat.icon || undefined}
+                            type={isIncome ? "INCOME" : "EXPENSE"}
+                            className="w-5 h-5"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
+                            {displayName}
+                          </h4>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded border inline-block mt-0.5 ${
+                              isIncome
+                                ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20"
+                                : "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/20"
+                            }`}
+                          >
+                            {isIncome ? t("income") : t("expense")}
+                          </span>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
-                          {catName}
-                        </h4>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded border inline-block mt-0.5 ${
-                            cat.type === "income"
-                              ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20"
-                              : "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/20"
-                          }`}
-                        >
-                          {cat.type === "income" ? t("income") : t("expense")}
+                    </div>
+
+                    {displayName !== cat.name && (
+                      <p className="text-[11px] font-mono text-slate-400 dark:text-slate-500 truncate">
+                        {cat.name}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
+                      <div>
+                        <span className="font-bold text-slate-900 dark:text-slate-200 tabular-nums">
+                          {cat.usage_count.toLocaleString("en-US")}
+                        </span>{" "}
+                        {language === "vi" ? "giao dịch" : "transactions"}
+                      </div>
+                      <div className="flex items-center gap-1 text-[10px] text-slate-400">
+                        <Users className="w-3 h-3" />
+                        <span className="tabular-nums">
+                          {cat.users_count} {language === "vi" ? "tài khoản" : "users"}
                         </span>
                       </div>
                     </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(cat)}
+                        aria-label={`${t("edit")} ${displayName}`}
+                        title={t("edit")}
+                        className="min-w-[34px] min-h-[34px] flex items-center justify-center text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded-xl transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setCategoryToDelete(cat);
+                        }}
+                        aria-label={`${t("delete")} ${displayName}`}
+                        title={t("delete")}
+                        className="min-w-[34px] min-h-[34px] flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-
-                  <p className="text-xs text-slate-500 dark:text-slate-400 min-h-[36px] line-clamp-2">
-                    {catDesc}
-                  </p>
                 </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    <span className="font-bold text-slate-900 dark:text-slate-200 tabular-nums">
-                      {cat.usageCount.toLocaleString()}
-                    </span>{" "}
-                    {language === "vi" ? "lượt dùng" : "uses"}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setCategoryToDelete(cat)}
-                    aria-label={`${t("delete")} ${catName}`}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-colors cursor-pointer"
-                    title={t("delete")}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Add Category Modal */}
+      {/* Add / Edit System Category Modal */}
       <ResponsiveModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={language === "vi" ? "Thêm danh mục hệ thống" : "Add System Category"}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingCategory(null);
+        }}
+        disableClose={isSaving}
+        title={
+          editingCategory
+            ? language === "vi"
+              ? "Chỉnh sửa danh mục hệ thống"
+              : "Edit System Category"
+            : language === "vi"
+            ? "Thêm danh mục hệ thống"
+            : "Add System Category"
+        }
         subtitle={
           language === "vi"
-            ? "Danh mục này sẽ hiển thị làm mặc định cho tất cả người dùng"
-            : "This category will be set as default for all users"
+            ? "Thay đổi được đồng bộ xuống toàn bộ tài khoản người dùng"
+            : "Changes apply across all user default category lists"
         }
         icon={<Tags className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
         footer={
           <div className="flex gap-3">
             <button
               type="button"
-              onClick={() => setIsModalOpen(false)}
+              onClick={() => {
+                setIsModalOpen(false);
+                setEditingCategory(null);
+              }}
+              disabled={isSaving}
               className="w-1/2 min-h-[44px] py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               {t("cancel")}
             </button>
             <button
               type="submit"
-              form="admin-add-category-form"
-              className="w-1/2 min-h-[44px] py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white shadow-xs cursor-pointer active:scale-95"
+              form="admin-category-form"
+              disabled={isSaving}
+              className="w-1/2 min-h-[44px] py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
             >
-              {language === "vi" ? "Lưu danh mục" : "Save Category"}
+              {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{language === "vi" ? "Lưu danh mục" : "Save Category"}</span>
             </button>
           </div>
         }
       >
-        <form id="admin-add-category-form" onSubmit={handleCreateCategory} className="space-y-4">
+        <form id="admin-category-form" onSubmit={handleSaveCategory} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               {language === "vi" ? "Tên danh mục *" : "Category Name *"}
@@ -341,39 +458,54 @@ export default function AdminCategoriesPage() {
             <input
               type="text"
               required
-              placeholder={language === "vi" ? "Ví dụ: Học phí & giáo dục" : "e.g. Tuition & Education"}
+              placeholder={
+                language === "vi" ? "Ví dụ: Healthcare, Education..." : "e.g. Healthcare, Education..."
+              }
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              {language === "vi" ? "Phân loại" : "Type"}
-            </label>
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value as "income" | "expense")}
-              className="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-            >
-              <option value="expense">{t("expense")}</option>
-              <option value="income">{t("income")}</option>
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                {language === "vi" ? "Phân loại" : "Type"}
+              </label>
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value as "INCOME" | "EXPENSE")}
+                className="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+              >
+                <option value="EXPENSE">{t("expense")}</option>
+                <option value="INCOME">{t("income")}</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                {language === "vi" ? "Màu sắc" : "Color"}
+              </label>
+              <select
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+                className="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+              >
+                {COLOR_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {language === "vi" ? opt.labelVi : opt.labelEn}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              {language === "vi" ? "Mô tả danh mục" : "Description"}
-            </label>
-            <textarea
-              rows={2}
-              placeholder={language === "vi" ? "Mô tả phạm vi chi tiêu của danh mục này..." : "Describe this category..."}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-            />
-          </div>
+          {formError && (
+            <div className="px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
         </form>
       </ResponsiveModal>
 
@@ -381,13 +513,15 @@ export default function AdminCategoriesPage() {
       <ResponsiveModal
         isOpen={Boolean(categoryToDelete)}
         onClose={() => setCategoryToDelete(null)}
-        title={language === "vi" ? "Xác nhận xóa danh mục" : "Confirm Delete Category"}
+        disableClose={isDeleting}
+        title={language === "vi" ? "Xác nhận xóa danh mục hệ thống" : "Confirm Delete System Category"}
         icon={<Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
         footer={
           <div className="flex gap-3">
             <button
               type="button"
               onClick={() => setCategoryToDelete(null)}
+              disabled={isDeleting}
               className="w-1/2 min-h-[44px] py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               {t("cancel")}
@@ -395,19 +529,29 @@ export default function AdminCategoriesPage() {
             <button
               type="button"
               onClick={handleConfirmDelete}
-              className="w-1/2 min-h-[44px] py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer"
+              disabled={isDeleting}
+              className="w-1/2 min-h-[44px] py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              {t("delete")}
+              {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{t("delete")}</span>
             </button>
           </div>
         }
       >
         {categoryToDelete && (
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            {language === "vi"
-              ? `Bạn có chắc chắn muốn xóa danh mục "${categoryToDelete.name_vi}" không?`
-              : `Are you sure you want to delete category "${categoryToDelete.name_en}"?`}
-          </p>
+          <div className="space-y-3">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              {language === "vi"
+                ? `Bạn có chắc chắn muốn xóa danh mục hệ thống "${formatCategoryName(categoryToDelete.name, language)}" trên toàn bộ tài khoản? Không thể xóa nếu đang có giao dịch hoặc ngân sách gắn với danh mục này.`
+                : `Are you sure you want to delete "${categoryToDelete.name}" across all user accounts? Categories still used by transactions or budgets cannot be deleted.`}
+            </p>
+            {deleteError && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{deleteError}</span>
+              </div>
+            )}
+          </div>
         )}
       </ResponsiveModal>
     </div>

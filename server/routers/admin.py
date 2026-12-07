@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from server.db.session import DB_DIALECT, get_db
 from server.models.ai_insight import AIInsightsLog
 from server.models.audit_log import AuditLog
+from server.models.budget import Budget
 from server.models.category import Category
 from server.models.notification import Notification
 from server.models.role_permission import RolePermission
@@ -18,6 +19,13 @@ from server.models.user import User
 from server.models.wallet import Wallet
 from server.core.deps import get_current_admin_user
 from server.services import csv_export, notifications as notification_rules
+from server.services.categories import (
+    aggregate_default_categories,
+    category_group_key,
+    find_duplicate,
+    normalize_category_name,
+    validate_category_type,
+)
 from server.services.ledger import normalize_pagination, pagination_meta
 from server.services.rbac import (
     DEFAULT_MATRIX,
@@ -33,6 +41,9 @@ from server.services.system_settings import (
     validate_settings_payload,
 )
 from server.schemas.admin import (
+    AdminCategoryCreateRequest,
+    AdminCategoryItem,
+    AdminCategoryUpdateRequest,
     AdminNotificationItem,
     AdminOverviewResponse,
     AdminTransactionItem,
@@ -491,3 +502,272 @@ def update_system_settings(
 
     db.commit()
     return get_system_settings(db=db, admin=admin)
+
+
+def _fetch_aggregated_default_categories(db: Session) -> List[AdminCategoryItem]:
+    rows = (
+        db.query(
+            Category,
+            func.count(Transaction.id).label("usage_count"),
+        )
+        .outerjoin(Transaction, Transaction.category_id == Category.id)
+        .filter(Category.is_default.is_(True))
+        .group_by(Category.id)
+        .all()
+    )
+    payload = [
+        {
+            "id": cat.id,
+            "name": cat.name,
+            "type": cat.type,
+            "icon": cat.icon,
+            "color": cat.color,
+            "user_id": cat.user_id,
+            "created_at": cat.created_at,
+            "usage_count": int(usage_count or 0),
+        }
+        for cat, usage_count in rows
+    ]
+    return [AdminCategoryItem(**item) for item in aggregate_default_categories(payload)]
+
+
+def _get_default_category_siblings(db: Session, category_id: uuid.UUID) -> tuple[Category, List[Category]]:
+    target = (
+        db.query(Category)
+        .filter(Category.id == category_id, Category.is_default.is_(True))
+        .first()
+    )
+    if not target:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="System category not found",
+        )
+
+    target_key = category_group_key(target.name, target.type)
+    all_defaults = db.query(Category).filter(Category.is_default.is_(True)).all()
+    siblings = [
+        cat for cat in all_defaults if category_group_key(cat.name, cat.type) == target_key
+    ]
+    return target, siblings
+
+
+@router.get("/categories", response_model=APIResponse[List[AdminCategoryItem]])
+def list_admin_categories(
+    q: Optional[str] = Query(None, max_length=100),
+    type: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    """List system default categories aggregated with real transaction usage counts."""
+    items = _fetch_aggregated_default_categories(db)
+    if type:
+        try:
+            norm_type = validate_category_type(type)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        items = [item for item in items if item.type == norm_type]
+
+    if q and q.strip():
+        needle = q.strip().casefold()
+        items = [item for item in items if needle in item.name.casefold()]
+
+    return APIResponse(
+        data=items,
+        message=f"Retrieved {len(items)} system categories",
+    )
+
+
+@router.post(
+    "/categories",
+    response_model=APIResponse[AdminCategoryItem],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_admin_category(
+    payload: AdminCategoryCreateRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    """Create a new system default category and propagate it across existing users."""
+    try:
+        category_type = validate_category_type(payload.type)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    name = normalize_category_name(payload.name)
+    if not name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Category name cannot be empty",
+        )
+
+    existing = (
+        db.query(Category.id, Category.name)
+        .filter(Category.is_default.is_(True))
+        .all()
+    )
+    if find_duplicate(existing, name):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A system category with this name already exists",
+        )
+
+    users = db.query(User.id).all()
+    now = datetime.utcnow()
+    created_rows: List[Category] = []
+    if users:
+        for (user_id,) in users:
+            row = Category(
+                id=uuid.uuid4(),
+                user_id=user_id,
+                name=name,
+                type=category_type,
+                icon=payload.icon or "🏷️",
+                color=payload.color or "bg-emerald-500",
+                is_default=True,
+                created_at=now,
+            )
+            db.add(row)
+            created_rows.append(row)
+    else:
+        row = Category(
+            id=uuid.uuid4(),
+            user_id=None,
+            name=name,
+            type=category_type,
+            icon=payload.icon or "🏷️",
+            color=payload.color or "bg-emerald-500",
+            is_default=True,
+            created_at=now,
+        )
+        db.add(row)
+        created_rows.append(row)
+
+    db.commit()
+    target_key = category_group_key(name, category_type)
+    created_item = next(
+        (
+            item
+            for item in _fetch_aggregated_default_categories(db)
+            if category_group_key(item.name, item.type) == target_key
+        ),
+        AdminCategoryItem(
+            id=str(created_rows[0].id),
+            name=name,
+            type=category_type,
+            icon=created_rows[0].icon,
+            color=created_rows[0].color,
+            is_default=True,
+            usage_count=0,
+            users_count=len(users),
+            created_at=now,
+        ),
+    )
+
+    return APIResponse(
+        data=created_item,
+        message="System category created successfully",
+    )
+
+
+@router.put("/categories/{category_id}", response_model=APIResponse[AdminCategoryItem])
+def update_admin_category(
+    category_id: uuid.UUID,
+    payload: AdminCategoryUpdateRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    """Bulk-update a system default category across all user copies."""
+    target, siblings = _get_default_category_siblings(db, category_id)
+    sibling_ids = {str(item.id) for item in siblings}
+
+    next_name = target.name
+    if payload.name is not None:
+        cleaned = normalize_category_name(payload.name)
+        if not cleaned:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Category name cannot be empty",
+            )
+        all_defaults = (
+            db.query(Category.id, Category.name)
+            .filter(Category.is_default.is_(True))
+            .all()
+        )
+        non_sibling_defaults = [
+            (cid, cname) for cid, cname in all_defaults if str(cid) not in sibling_ids
+        ]
+        if find_duplicate(non_sibling_defaults, cleaned):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A system category with this name already exists",
+            )
+        next_name = cleaned
+
+    next_type = target.type
+    if payload.type is not None:
+        try:
+            next_type = validate_category_type(payload.type)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    for cat in siblings:
+        cat.name = next_name
+        cat.type = next_type
+        if payload.icon is not None:
+            cat.icon = payload.icon
+        if payload.color is not None:
+            cat.color = payload.color
+        db.add(cat)
+
+    db.commit()
+    target_key = category_group_key(next_name, next_type)
+    updated_item = next(
+        item
+        for item in _fetch_aggregated_default_categories(db)
+        if category_group_key(item.name, item.type) == target_key
+    )
+    return APIResponse(
+        data=updated_item,
+        message="System category updated successfully",
+    )
+
+
+@router.delete("/categories/{category_id}", response_model=APIResponse[dict])
+def delete_admin_category(
+    category_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    """Delete a system default category across all users if unreferenced."""
+    _, siblings = _get_default_category_siblings(db, category_id)
+    sibling_ids = [cat.id for cat in siblings]
+
+    tx_count = (
+        db.query(func.count(Transaction.id))
+        .filter(Transaction.category_id.in_(sibling_ids))
+        .scalar()
+        or 0
+    )
+    budget_count = (
+        db.query(func.count(Budget.id))
+        .filter(Budget.category_id.in_(sibling_ids))
+        .scalar()
+        or 0
+    )
+    if tx_count or budget_count:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"System category is referenced by {tx_count} transaction(s) and "
+                f"{budget_count} budget(s); reassign them first"
+            ),
+        )
+
+    for cat in siblings:
+        db.delete(cat)
+    db.commit()
+
+    return APIResponse(
+        data={"deleted_id": str(category_id), "deleted_count": len(siblings)},
+        message="System category deleted successfully",
+    )
