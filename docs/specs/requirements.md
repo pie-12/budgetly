@@ -30,7 +30,7 @@ Budgetly là nền tảng web giúp cá nhân quản lý dòng tiền đa ví, p
 - **Phát thông báo, Nhật ký Kiểm toán & Cấu hình Hệ thống `[Đã hoàn thành]`:** Gửi broadcast (`ALL` / `ADMIN`), xem/lọc/xuất CSV nhật ký kiểm toán (`audit_logs` middleware ghi nhận mọi request thay đổi dữ liệu), và chỉnh sửa cấu hình toàn cục (`maintenance_mode`, `ai_model`, `ocr_confidence_threshold`, `smtp_*`, `two_factor_required`).
 - **Quản lý Danh mục Hệ thống `[Đã hoàn thành]`:** Xem danh mục mặc định tổng hợp từ PostgreSQL kèm số lượt giao dịch (`usage_count`) và số tài khoản (`users_count`), tạo mới (tự lan truyền tới các user hiện có), cập nhật hàng loạt và xóa danh mục mặc định chưa bị tham chiếu qua `/admin/categories`.
 - **Giám sát Ngân sách Toàn hệ thống `[Đã hoàn thành]`:** Xem toàn bộ ngân sách của người dùng đồng bộ từ PostgreSQL (kèm số đã chi, phần trăm sử dụng và trạng thái `Normal` / `Warning` / `Exceeded`), lưu ngưỡng trần gói Free/Premium vào `system_settings` (`GET/PUT /api/v1/admin/budgets/tier-limits`) và gửi nhắc nhở trực tiếp tới `NotificationBell` của chủ ngân sách qua `/admin/budgets`.
-- **Báo cáo Doanh thu/PDF/Excel `[Chưa hoàn thành]`:** Hiện trang `/admin/reports` đang ở chế độ `UI Preview Mode` với dữ liệu mẫu do thiếu endpoint backend tương ứng.
+- **Báo cáo Tổng hợp & Xuất PDF/Excel `[Đã hoàn thành]`:** Tổng hợp khối lượng luân chuyển tiền tệ, tỷ lệ user Premium/Free, lượt quét OCR, số dư bình quân/user và bảng tăng trưởng hàng tháng theo mốc `7/30/90/365` ngày trực tiếp từ PostgreSQL, hỗ trợ tải tệp `.pdf` và `.xlsx` tại `/admin/reports`.
 
 ---
 
@@ -61,7 +61,7 @@ Budgetly là nền tảng web giúp cá nhân quản lý dòng tiền đa ví, p
 - `/admin/settings`: 4 tab cấu hình (**Bảo trì hệ thống**, **AI Engine & OCR**, **Máy chủ email SMTP**, **Bảo mật & 2FA**) đồng bộ với DB.
 - `/admin/categories`: Quản lý danh mục mặc định toàn hệ thống đồng bộ với PostgreSQL (tìm kiếm, lọc `INCOME`/`EXPENSE`, xem số giao dịch & tài khoản sử dụng, Thêm/Sửa hàng loạt/Xóa kèm chặn `409` khi đang tham chiếu).
 - `/admin/budgets`: Giám sát ngân sách toàn hệ thống đồng bộ với PostgreSQL (thẻ tổng hợp, lọc từ khóa/tháng/trạng thái, cấu hình ngưỡng trần gói Free & Premium, modal gửi nhắc nhở trực tiếp tới chuông thông báo người dùng).
-- `/admin/reports`: Giao diện chuẩn bị sẵn trên Tr-Save/Tailwind với thông báo `UI Preview Mode` chờ API backend tương ứng `[Chưa hoàn thành phần nối API]`.
+- `/admin/reports`: Báo cáo phân tích tăng trưởng hệ thống đồng bộ với PostgreSQL theo mốc `7/30/90/365` ngày (5 thẻ KPI, biểu đồ cột Giao dịch & OCR, bảng/thẻ phân tích theo tháng, xuất tệp `.pdf` và `.xlsx`).
 
 ---
 

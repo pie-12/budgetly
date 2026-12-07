@@ -142,3 +142,31 @@ class UpdateAdminBudgetTierLimitsRequest(BaseModel):
 class AdminBudgetNudgeRequest(BaseModel):
     title: Optional[str] = None
     message: Optional[str] = None
+
+
+class AdminReportMonthlyItem(BaseModel):
+    month: str
+    users: int
+    volume: str
+    transactions: int
+    ocr_scans: int
+
+
+class AdminReportSummary(BaseModel):
+    days: int
+    generated_at: datetime
+    users_total: int
+    users_active: int
+    users_free: int
+    users_premium: int
+    users_admin: int
+    premium_rate_pct: float
+    total_volume: str
+    volume_growth_pct: float
+    transactions_count: int
+    transactions_growth_pct: float
+    ocr_scans: int
+    ocr_growth_pct: float
+    total_wallet_balance: str
+    average_balance_per_user: str
+    monthly_breakdown: List[AdminReportMonthlyItem]
