@@ -33,6 +33,10 @@ ADDED_TRANSACTION_COLUMNS = {
     "flag_reason": "TEXT",
 }
 
+ADDED_NOTIFICATION_COLUMNS = {
+    "target_user_id": "UUID REFERENCES users(id) ON DELETE CASCADE",
+}
+
 
 def ensure_added_columns() -> None:
     """Add columns introduced after a database was created.
@@ -43,7 +47,11 @@ def ensure_added_columns() -> None:
     inspector = inspect(engine)
     tables = inspector.get_table_names()
 
-    for table, columns in (("users", ADDED_USER_COLUMNS), ("transactions", ADDED_TRANSACTION_COLUMNS)):
+    for table, columns in (
+        ("users", ADDED_USER_COLUMNS),
+        ("transactions", ADDED_TRANSACTION_COLUMNS),
+        ("notifications", ADDED_NOTIFICATION_COLUMNS),
+    ):
         if table not in tables:
             continue
 

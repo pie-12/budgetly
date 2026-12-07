@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from server.db.session import get_db
@@ -18,10 +18,11 @@ router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 def visible_notifications(db: Session, user: User) -> list[Notification]:
     query = db.query(Notification)
+    direct_filter = and_(Notification.audience == "USER", Notification.target_user_id == user.id)
     if str(getattr(user, "role", "") or "").lower() != "admin":
-        query = query.filter(Notification.audience == "ALL")
+        query = query.filter(or_(Notification.audience == "ALL", direct_filter))
     else:
-        query = query.filter(or_(Notification.audience == "ALL", Notification.audience == "ADMIN"))
+        query = query.filter(or_(Notification.audience == "ALL", Notification.audience == "ADMIN", direct_filter))
     return query.order_by(Notification.created_at.desc()).limit(100).all()
 
 
@@ -37,7 +38,12 @@ def get_inbox(
         for row in db.query(NotificationRead).filter(NotificationRead.user_id == current_user.id).all()
     }
     return APIResponse(
-        data=build_inbox(rows, read_ids, getattr(current_user, "role", None)),
+        data=build_inbox(
+            rows,
+            read_ids,
+            getattr(current_user, "role", None),
+            user_id=current_user.id,
+        ),
         message="Notifications retrieved successfully",
     )
 
@@ -65,7 +71,12 @@ def mark_read(
     notification = db.query(Notification).filter(Notification.id == notification_id).first()
     if not notification:
         raise HTTPException(status_code=404, detail="Notification not found")
-    if not is_visible(notification.audience, getattr(current_user, "role", None)):
+    if not is_visible(
+        notification.audience,
+        getattr(current_user, "role", None),
+        target_user_id=getattr(notification, "target_user_id", None),
+        user_id=current_user.id,
+    ):
         raise HTTPException(status_code=404, detail="Notification not found")
 
     existing = db.query(NotificationRead).filter(

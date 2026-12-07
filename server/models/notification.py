@@ -13,9 +13,10 @@ class Notification(Base):
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     title = Column(String(150), nullable=False)
     message = Column(Text, nullable=False)
-    # "ALL" everyone, "ADMIN" administrators only. Kept as a string for the same
-    # reason as User.role: no enum migration when a new audience appears.
+    # "ALL" everyone, "ADMIN" administrators only, "USER" targeted recipient.
+    # Kept as a string so no enum migration is needed when audiences evolve.
     audience = Column(String(20), nullable=False, default="ALL")
+    target_user_id = Column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     created_by = Column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

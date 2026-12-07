@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -27,6 +28,7 @@ from server.services.categories import (
     validate_category_type,
 )
 from server.services.ledger import normalize_pagination, pagination_meta
+from server.services.periods import parse_month
 from server.services.rbac import (
     DEFAULT_MATRIX,
     PERMISSIONS,
@@ -39,8 +41,12 @@ from server.services.system_settings import (
     DEFAULT_SETTINGS,
     merge_defaults,
     validate_settings_payload,
+    validate_tier_limit_amount,
 )
 from server.schemas.admin import (
+    AdminBudgetItem,
+    AdminBudgetNudgeRequest,
+    AdminBudgetTierLimits,
     AdminCategoryCreateRequest,
     AdminCategoryItem,
     AdminCategoryUpdateRequest,
@@ -52,6 +58,7 @@ from server.schemas.admin import (
     FlagTransactionRequest,
     RoleMatrixResponse,
     SystemSettingsResponse,
+    UpdateAdminBudgetTierLimitsRequest,
     UpdateRoleMatrixRequest,
     UpdateSettingsRequest,
     UpdateUserRoleRequest,
@@ -386,6 +393,7 @@ def list_admin_notifications(
                 title=row.title,
                 message=row.message,
                 audience=row.audience,
+                target_user_id=str(row.target_user_id) if row.target_user_id else None,
                 created_at=row.created_at,
             )
             for row in rows
@@ -406,16 +414,33 @@ def create_notification(
     if not title or not message:
         raise HTTPException(status_code=400, detail="Title and message cannot be empty")
 
+    target_uuid: uuid.UUID | None = None
+    if payload.target_user_id:
+        try:
+            target_uuid = uuid.UUID(str(payload.target_user_id))
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid target_user_id")
+        target_user = db.query(User).filter(User.id == target_uuid).first()
+        if not target_user:
+            raise HTTPException(status_code=404, detail="Target user not found")
+
     try:
-        audience = notification_rules.normalize_audience(payload.audience)
+        audience = notification_rules.normalize_audience(
+            payload.audience,
+            allow_user=target_uuid is not None,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+    if audience == notification_rules.DIRECT_AUDIENCE and target_uuid is None:
+        raise HTTPException(status_code=400, detail="target_user_id is required when audience is USER")
 
     notification = Notification(
         id=uuid.uuid4(),
         title=title,
         message=message,
         audience=audience,
+        target_user_id=target_uuid if audience == notification_rules.DIRECT_AUDIENCE else None,
         created_by=admin.id,
     )
     db.add(notification)
@@ -428,6 +453,7 @@ def create_notification(
             title=notification.title,
             message=notification.message,
             audience=notification.audience,
+            target_user_id=str(notification.target_user_id) if notification.target_user_id else None,
             created_at=notification.created_at,
         ),
         message="Notification broadcast successfully",
@@ -770,4 +796,260 @@ def delete_admin_category(
     return APIResponse(
         data={"deleted_id": str(category_id), "deleted_count": len(siblings)},
         message="System category deleted successfully",
+    )
+
+
+BUDGET_WARNING_PERCENTAGE = 85.0
+
+
+def _classify_budget_status(spent: Decimal, allocated: Decimal) -> tuple[float, str]:
+    if allocated <= 0:
+        pct = 100.0 if spent > 0 else 0.0
+    else:
+        pct = round(float((spent / allocated) * Decimal("100")), 1)
+
+    if pct >= 100.0:
+        return pct, "Exceeded"
+    if pct >= BUDGET_WARNING_PERCENTAGE:
+        return pct, "Warning"
+    return pct, "Normal"
+
+
+def _normalize_budget_status_filter(value: str) -> str:
+    cleaned = str(value or "").strip().lower()
+    mapping = {
+        "normal": "Normal",
+        "safe": "Normal",
+        "warning": "Warning",
+        "exceeded": "Exceeded",
+    }
+    if cleaned not in mapping:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="status must be one of: Normal, Warning, Exceeded",
+        )
+    return mapping[cleaned]
+
+
+def _month_spent_map(db: Session, month_labels: set[str]) -> dict[tuple[str, str, str], Decimal]:
+    """Compute spent totals per (user_id, category_id, month_year) without N+1 queries."""
+    spent_map: dict[tuple[str, str, str], Decimal] = {}
+    for month_label in month_labels:
+        try:
+            _, month_start, month_end = parse_month(month_label)
+        except ValueError:
+            continue
+
+        grouped = (
+            db.query(
+                Wallet.user_id,
+                Transaction.category_id,
+                func.coalesce(func.sum(Transaction.amount), 0),
+            )
+            .join(Wallet, Transaction.wallet_id == Wallet.id)
+            .filter(
+                Transaction.transaction_type == "EXPENSE",
+                Transaction.transaction_date >= month_start,
+                Transaction.transaction_date < month_end,
+                Transaction.category_id.isnot(None),
+            )
+            .group_by(Wallet.user_id, Transaction.category_id)
+            .all()
+        )
+        for uid, cid, total in grouped:
+            spent_map[(str(uid), str(cid), month_label)] = Decimal(str(total or 0))
+    return spent_map
+
+
+def _read_tier_limits(db: Session) -> AdminBudgetTierLimits:
+    stored = {
+        row.key: row.value
+        for row in db.query(SystemSetting)
+        .filter(SystemSetting.key.in_(("free_tier_limit", "premium_tier_limit")))
+        .all()
+    }
+    merged = merge_defaults(stored)
+    return AdminBudgetTierLimits(
+        free_tier_limit=int(float(merged["free_tier_limit"])),
+        premium_tier_limit=int(float(merged["premium_tier_limit"])),
+    )
+
+
+@router.get("/budgets", response_model=APIResponse[List[AdminBudgetItem]])
+def list_admin_budgets(
+    month: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None, alias="status"),
+    q: Optional[str] = Query(None, max_length=100),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    """List user budgets across the system with real monthly spending and status."""
+    query = (
+        db.query(Budget, User, Category)
+        .join(User, Budget.user_id == User.id)
+        .outerjoin(Category, Budget.category_id == Category.id)
+    )
+
+    if month and month.strip():
+        try:
+            month_label, _, _ = parse_month(month)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        query = query.filter(Budget.month_year == month_label)
+
+    rows = query.all()
+    spent_map = _month_spent_map(db, {budget.month_year for budget, _, _ in rows})
+
+    normalized_status: Optional[str] = None
+    if status_filter and status_filter.strip():
+        normalized_status = _normalize_budget_status_filter(status_filter)
+
+    needle = q.strip().casefold() if q and q.strip() else None
+
+    items: List[AdminBudgetItem] = []
+    for budget, user, category in rows:
+        user_name = user.full_name or user.email.split("@")[0]
+        cat_name = category.name if category else "Category"
+        if needle and not (
+            needle in (user_name or "").casefold()
+            or needle in user.email.casefold()
+            or needle in cat_name.casefold()
+        ):
+            continue
+
+        spent = spent_map.get((str(budget.user_id), str(budget.category_id), budget.month_year), Decimal("0"))
+        allocated = Decimal(str(budget.amount_limit or 0))
+        pct, budget_status = _classify_budget_status(spent, allocated)
+        if normalized_status and budget_status != normalized_status:
+            continue
+
+        items.append(
+            AdminBudgetItem(
+                id=str(budget.id),
+                user_id=str(budget.user_id),
+                user_name=user.full_name,
+                user_email=user.email,
+                user_role=user.role or "user",
+                category_id=str(budget.category_id),
+                category_name=cat_name,
+                category_icon=category.icon if category else "💰",
+                month_year=budget.month_year,
+                allocated_amount=str(allocated),
+                spent_amount=str(spent),
+                percentage_used=pct,
+                status=budget_status,
+                created_at=budget.created_at,
+            )
+        )
+
+    items.sort(key=lambda item: (item.percentage_used, Decimal(item.spent_amount), item.created_at), reverse=True)
+    total = len(items)
+    safe_page, safe_size = normalize_pagination(page, page_size)
+    offset = (safe_page - 1) * safe_size
+    paged_items = items[offset : offset + safe_size]
+
+    return APIResponse(
+        data=paged_items,
+        message=f"Retrieved {len(paged_items)} of {total} budgets",
+        meta=pagination_meta(total, safe_page, safe_size),
+    )
+
+
+@router.get("/budgets/tier-limits", response_model=APIResponse[AdminBudgetTierLimits])
+def get_admin_budget_tier_limits(
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    return APIResponse(
+        data=_read_tier_limits(db),
+        message="Budget tier limits retrieved successfully",
+    )
+
+
+@router.put("/budgets/tier-limits", response_model=APIResponse[AdminBudgetTierLimits])
+def update_admin_budget_tier_limits(
+    payload: UpdateAdminBudgetTierLimitsRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    try:
+        updates = {
+            "free_tier_limit": validate_tier_limit_amount(payload.free_tier_limit, "free_tier_limit"),
+            "premium_tier_limit": validate_tier_limit_amount(payload.premium_tier_limit, "premium_tier_limit"),
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    for key, value in updates.items():
+        row = db.query(SystemSetting).filter(SystemSetting.key == key).first()
+        if row:
+            row.value = value
+        else:
+            db.add(SystemSetting(key=key, value=value))
+
+    db.commit()
+    return APIResponse(
+        data=_read_tier_limits(db),
+        message="Budget tier limits updated successfully",
+    )
+
+
+@router.post("/budgets/{budget_id}/nudge", response_model=APIResponse[AdminNotificationItem], status_code=201)
+def send_budget_nudge(
+    budget_id: uuid.UUID,
+    payload: AdminBudgetNudgeRequest = AdminBudgetNudgeRequest(),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    """Send a targeted budget warning notification directly to the budget owner's inbox."""
+    row = (
+        db.query(Budget, User, Category)
+        .join(User, Budget.user_id == User.id)
+        .outerjoin(Category, Budget.category_id == Category.id)
+        .filter(Budget.id == budget_id)
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Budget not found")
+
+    budget, target_user, category = row
+    spent_map = _month_spent_map(db, {budget.month_year})
+    spent = spent_map.get((str(budget.user_id), str(budget.category_id), budget.month_year), Decimal("0"))
+    allocated = Decimal(str(budget.amount_limit or 0))
+    pct, _ = _classify_budget_status(spent, allocated)
+
+    cat_name = category.name if category else "Budget"
+    default_title = f"Cảnh báo ngân sách: {cat_name} ({budget.month_year})"
+    default_message = (
+        f"Ngân sách {cat_name} tháng {budget.month_year} đã sử dụng {pct}% "
+        f"({spent:,.0f} đ / {allocated:,.0f} đ). Vui lòng kiểm tra lại kế hoạch chi tiêu của bạn."
+    )
+
+    title = payload.title.strip() if payload.title and payload.title.strip() else default_title
+    message = payload.message.strip() if payload.message and payload.message.strip() else default_message
+
+    notification = Notification(
+        id=uuid.uuid4(),
+        title=title[:150],
+        message=message,
+        audience=notification_rules.DIRECT_AUDIENCE,
+        target_user_id=target_user.id,
+        created_by=admin.id,
+    )
+    db.add(notification)
+    db.commit()
+    db.refresh(notification)
+
+    return APIResponse(
+        data=AdminNotificationItem(
+            id=str(notification.id),
+            title=notification.title,
+            message=notification.message,
+            audience=notification.audience,
+            target_user_id=str(notification.target_user_id) if notification.target_user_id else None,
+            created_at=notification.created_at,
+        ),
+        message=f"Budget nudge delivered to {target_user.email}",
     )
