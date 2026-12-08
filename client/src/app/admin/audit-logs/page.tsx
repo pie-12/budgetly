@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import Card from "@/components/ui/Card";
+import StatusBadge from "@/components/ui/StatusBadge";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, ApiAuditLog, ApiPaginationMeta, getErrorMessage } from "@/services/api";
 import {
@@ -12,7 +17,7 @@ import {
   Eye,
   RefreshCw,
   AlertCircle,
-  Loader2,
+  FileText,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -26,14 +31,11 @@ const getSeverity = (log: ApiAuditLog): SeverityLevel => {
   return "Info";
 };
 
-const SEVERITY_BADGE_CLASSES: Record<SeverityLevel, string> = {
-  Critical:
-    "bg-rose-50 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 border-rose-200 dark:border-rose-500/40",
-  Danger:
-    "bg-pink-50 dark:bg-pink-500/20 text-pink-600 dark:text-pink-300 border-pink-200 dark:border-pink-500/40",
-  Warning:
-    "bg-amber-50 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-200 dark:border-amber-500/40",
-  Info: "bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-blue-300 border-blue-200 dark:border-blue-500/40",
+const SEVERITY_TONES: Record<SeverityLevel, "danger" | "warning" | "info"> = {
+  Critical: "danger",
+  Danger: "danger",
+  Warning: "warning",
+  Info: "info",
 };
 
 export default function AdminAuditLogsPage() {
@@ -153,90 +155,100 @@ export default function AdminAuditLogsPage() {
         )}
 
         {error && (
-          <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-2xl flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-400">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadData}>
+                {t("retry")}
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={loadData}
-              className="px-3 py-1.5 bg-rose-600 text-white rounded-lg font-semibold cursor-pointer"
-            >
-              {t("retry")}
-            </button>
-          </div>
+          </Card>
         )}
 
         {/* Toolbar */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder={
-                  language === "vi"
-                    ? "Lọc theo endpoint path (ví dụ: /admin)..."
-                    : "Filter by endpoint path (e.g. /admin)..."
-                }
-                value={pathFilter}
-                onChange={(e) => {
-                  setCurrentPage(1);
-                  setPathFilter(e.target.value);
-                }}
-                className="w-full min-h-[40px] pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
-              />
+        <Card className="p-3.5 sm:p-4">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+              <div className="relative flex-1 sm:max-w-xs">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder={
+                    language === "vi"
+                      ? "Lọc theo endpoint path (ví dụ: /admin)..."
+                      : "Filter by endpoint path (e.g. /admin)..."
+                  }
+                  value={pathFilter}
+                  onChange={(e) => {
+                    setCurrentPage(1);
+                    setPathFilter(e.target.value);
+                  }}
+                  className="w-full min-h-[40px] pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
+                />
+              </div>
+
+              <select
+                value={severityFilter}
+                onChange={(e) => setSeverityFilter(e.target.value)}
+                className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+              >
+                <option value="All">
+                  {language === "vi" ? "Tất cả mức độ" : "All severities"}
+                </option>
+                <option value="Info">Info</option>
+                <option value="Warning">Warning</option>
+                <option value="Danger">Danger</option>
+                <option value="Critical">Critical</option>
+              </select>
             </div>
 
-            <select
-              value={severityFilter}
-              onChange={(e) => setSeverityFilter(e.target.value)}
-              className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
-            >
-              <option value="All">
-                {language === "vi" ? "Tất cả mức độ" : "All severities"}
-              </option>
-              <option value="Info">Info</option>
-              <option value="Warning">Warning</option>
-              <option value="Danger">Danger</option>
-              <option value="Critical">Critical</option>
-            </select>
-          </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={loadData}
+                disabled={isLoading}
+                aria-label={t("refresh")}
+                className="min-h-[40px] px-3"
+              >
+                <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+              </Button>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={loadData}
-              disabled={isLoading}
-              aria-label={t("refresh")}
-              className="min-h-[40px] px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="flex-1 md:flex-initial min-h-[40px] flex items-center justify-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-all shrink-0 cursor-pointer active:scale-95"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>{language === "vi" ? "Xuất CSV" : "Export CSV"}</span>
-            </button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleExportCsv}
+                className="flex-1 md:flex-initial min-h-[40px] px-4 shrink-0"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span>{language === "vi" ? "Xuất CSV" : "Export CSV"}</span>
+              </Button>
+            </div>
           </div>
-        </div>
+        </Card>
 
         {isLoading ? (
-          <div className="h-56 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs gap-2 animate-pulse">
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-            <span>{t("loading")}</span>
+          <div className="space-y-3">
+            {[0, 1, 2, 3].map((idx) => (
+              <Skeleton key={idx} className="h-20 rounded-3xl" />
+            ))}
           </div>
         ) : filteredLogs.length === 0 ? (
-          <div className="h-44 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 text-xs">
-            {language === "vi"
-              ? "Không có nhật ký kiểm toán phù hợp."
-              : "No matching audit logs found."}
-          </div>
+          <Card>
+            <EmptyState
+              icon={FileText}
+              title={
+                language === "vi"
+                  ? "Không có nhật ký kiểm toán phù hợp."
+                  : "No matching audit logs found."
+              }
+            />
+          </Card>
         ) : (
           <>
             {/* Mobile Cards */}
@@ -244,10 +256,7 @@ export default function AdminAuditLogsPage() {
               {filteredLogs.map((log) => {
                 const severity = getSeverity(log);
                 return (
-                  <div
-                    key={log.id}
-                    className="p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs space-y-2.5"
-                  >
+                  <Card key={log.id} className="p-4 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -262,11 +271,7 @@ export default function AdminAuditLogsPage() {
                           {log.path}
                         </p>
                       </div>
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${SEVERITY_BADGE_CLASSES[severity]}`}
-                      >
-                        {severity}
-                      </span>
+                      <StatusBadge tone={SEVERITY_TONES[severity]}>{severity}</StatusBadge>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
@@ -276,22 +281,23 @@ export default function AdminAuditLogsPage() {
                           language === "vi" ? "vi-VN" : "en-US"
                         )}
                       </span>
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => setSelectedLog(log)}
-                        className="min-h-[34px] px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>{language === "vi" ? "Chi tiết" : "Details"}</span>
-                      </button>
+                      </Button>
                     </div>
-                  </div>
+                  </Card>
                 );
               })}
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden md:block bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            <Card padded={false} className="hidden md:block overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                   <thead className="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -330,19 +336,17 @@ export default function AdminAuditLogsPage() {
                             {log.user_id ? log.user_id.slice(0, 8) : "anonymous"}
                           </td>
                           <td className="px-6 py-4">
-                            <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px]">
+                            <StatusBadge tone="neutral" className="font-mono">
                               {log.action}
-                            </span>
+                            </StatusBadge>
                           </td>
                           <td className="px-6 py-4 text-slate-800 dark:text-slate-200">
                             {log.path}
                           </td>
                           <td className="px-6 py-4">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${SEVERITY_BADGE_CLASSES[severity]}`}
-                            >
+                            <StatusBadge tone={SEVERITY_TONES[severity]}>
                               {log.status_code} · {severity}
-                            </span>
+                            </StatusBadge>
                           </td>
                           <td className="px-6 py-4 text-slate-500 dark:text-slate-400">
                             {log.client_ip || "—"}
@@ -353,32 +357,36 @@ export default function AdminAuditLogsPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
 
             {meta && meta.pages > 1 && (
-              <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage <= 1}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 disabled:opacity-40 font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>{t("previous_page")}</span>
-                </button>
-                <span className="font-mono text-slate-500">
-                  {t("page_label")} {meta.page} / {meta.pages} ({meta.total})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(meta.pages, p + 1))}
-                  disabled={currentPage >= meta.pages}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 disabled:opacity-40 font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer"
-                >
-                  <span>{t("next_page")}</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+              <Card className="p-3.5">
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage <= 1}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>{t("previous_page")}</span>
+                  </Button>
+                  <span className="font-mono text-slate-500">
+                    {t("page_label")} {meta.page} / {meta.pages} ({meta.total})
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setCurrentPage((p) => Math.min(meta.pages, p + 1))}
+                    disabled={currentPage >= meta.pages}
+                  >
+                    <span>{t("next_page")}</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </div>
+              </Card>
             )}
           </>
         )}

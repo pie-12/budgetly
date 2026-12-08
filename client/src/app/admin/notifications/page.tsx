@@ -3,13 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import Card from "@/components/ui/Card";
+import SectionHeader from "@/components/ui/SectionHeader";
+import StatusBadge from "@/components/ui/StatusBadge";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, ApiAdminNotification, getErrorMessage } from "@/services/api";
 import {
   Bell,
   Send,
   CheckCircle2,
-  Sparkles,
   RefreshCw,
   AlertCircle,
   Loader2,
@@ -141,84 +146,84 @@ export default function AdminNotificationsPage() {
         )}
 
         {error && (
-          <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-2xl flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-400">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadData}>
+                {t("retry")}
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={loadData}
-              className="px-3 py-1.5 bg-rose-600 text-white rounded-lg font-semibold cursor-pointer"
-            >
-              {t("retry")}
-            </button>
-          </div>
+          </Card>
         )}
 
         {/* Action Header */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div>
-            <h3 className="text-sm sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>
-                {language === "vi"
-                  ? "Trung tâm phát tin & thông báo hàng loạt"
-                  : "Broadcast & Notification Center"}
-              </span>
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {language === "vi"
+        <Card>
+          <SectionHeader
+            className="mb-0"
+            title={
+              language === "vi"
+                ? "Trung tâm phát tin & thông báo hàng loạt"
+                : "Broadcast & Notification Center"
+            }
+            subtitle={
+              language === "vi"
                 ? "Gửi thông báo cập nhật hệ thống hoặc cảnh báo bảo trì tới người dùng"
-                : "Send system updates or announcements directly to active accounts"}
-            </p>
-          </div>
+                : "Send system updates or announcements directly to active accounts"
+            }
+            action={
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={loadData}
+                  disabled={isLoading}
+                  aria-label={t("refresh")}
+                  className="min-h-[40px] px-3"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+                </Button>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={loadData}
-              disabled={isLoading}
-              aria-label={t("refresh")}
-              className="min-h-[42px] px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsBroadcastModalOpen(true)}
-              className="min-h-[42px] flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer active:scale-95 shrink-0"
-            >
-              <Send className="w-4 h-4" />
-              <span>{language === "vi" ? "Tạo bản tin mới" : "New Broadcast"}</span>
-            </button>
-          </div>
-        </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setIsBroadcastModalOpen(true)}
+                  className="min-h-[40px] px-4 shrink-0"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>{language === "vi" ? "Tạo bản tin mới" : "New Broadcast"}</span>
+                </Button>
+              </div>
+            }
+          />
+        </Card>
 
         {isLoading ? (
-          <div className="h-56 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs gap-2 animate-pulse">
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-            <span>{t("loading")}</span>
+          <div className="space-y-3">
+            {[0, 1, 2].map((idx) => (
+              <Skeleton key={idx} className="h-24 rounded-3xl" />
+            ))}
           </div>
         ) : notifications.length === 0 ? (
-          <div className="h-44 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 text-xs gap-2">
-            <Bell className="w-6 h-6 opacity-40" />
-            <span>
-              {language === "vi"
-                ? "Chưa có thông báo nào được phát."
-                : "No broadcast notifications sent yet."}
-            </span>
-          </div>
+          <Card>
+            <EmptyState
+              icon={Bell}
+              title={
+                language === "vi"
+                  ? "Chưa có thông báo nào được phát."
+                  : "No broadcast notifications sent yet."
+              }
+            />
+          </Card>
         ) : (
           <>
             {/* Mobile Cards */}
             <div className="md:hidden space-y-3">
               {notifications.map((n) => (
-                <div
-                  key={n.id}
-                  className="p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs space-y-2.5"
-                >
+                <Card key={n.id} className="p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <span className="font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -228,9 +233,9 @@ export default function AdminNotificationsPage() {
                         {n.title}
                       </h4>
                     </div>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20 shrink-0">
+                    <StatusBadge tone="success">
                       {language === "vi" ? "Đã phát" : "Sent"}
-                    </span>
+                    </StatusBadge>
                   </div>
 
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -238,30 +243,29 @@ export default function AdminNotificationsPage() {
                   </p>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded font-medium">
-                      {formatAudienceLabel(n.audience)}
-                    </span>
+                    <StatusBadge tone="neutral">{formatAudienceLabel(n.audience)}</StatusBadge>
                     <span className="font-mono">
                       {new Date(n.created_at).toLocaleString(
                         language === "vi" ? "vi-VN" : "en-US"
                       )}
                     </span>
                   </div>
-                </div>
+                </Card>
               ))}
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden md:block bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            <Card padded={false} className="hidden md:block overflow-hidden">
               <div className="p-6 border-b border-slate-100 dark:border-slate-800">
-                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-                  {language === "vi" ? "Lịch sử phát tin" : "Broadcast History"}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {language === "vi"
-                    ? "Danh sách thông báo đã phát lưu trên PostgreSQL"
-                    : "Published system notifications persisted in PostgreSQL"}
-                </p>
+                <SectionHeader
+                  className="mb-0"
+                  title={language === "vi" ? "Lịch sử phát tin" : "Broadcast History"}
+                  subtitle={
+                    language === "vi"
+                      ? "Danh sách thông báo đã phát lưu trên PostgreSQL"
+                      : "Published system notifications persisted in PostgreSQL"
+                  }
+                />
               </div>
 
               <div className="overflow-x-auto">
@@ -301,9 +305,7 @@ export default function AdminNotificationsPage() {
                         </td>
 
                         <td className="px-6 py-4">
-                          <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded text-[10px] font-medium">
-                            {formatAudienceLabel(n.audience)}
-                          </span>
+                          <StatusBadge tone="neutral">{formatAudienceLabel(n.audience)}</StatusBadge>
                         </td>
 
                         <td className="px-6 py-4 text-slate-400 dark:text-slate-500 font-mono text-[11px]">
@@ -313,16 +315,16 @@ export default function AdminNotificationsPage() {
                         </td>
 
                         <td className="px-6 py-4 text-right">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20">
+                          <StatusBadge tone="success">
                             {language === "vi" ? "Đã phát" : "Sent"}
-                          </span>
+                          </StatusBadge>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           </>
         )}
       </div>

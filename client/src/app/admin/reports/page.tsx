@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
+import Card from "@/components/ui/Card";
+import StatCard from "@/components/ui/StatCard";
+import SectionHeader from "@/components/ui/SectionHeader";
+import StatusBadge from "@/components/ui/StatusBadge";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   api,
@@ -13,7 +20,6 @@ import {
 import {
   BarChart3,
   TrendingUp,
-  TrendingDown,
   Calendar,
   Users,
   Receipt,
@@ -241,181 +247,155 @@ export default function AdminReportsPage() {
         )}
 
         {error && (
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadReport}>
+                {t("retry")}
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={loadReport}
-              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold cursor-pointer"
-            >
-              {t("retry")}
-            </button>
-          </div>
+          </Card>
         )}
 
         {/* Header Toolbar */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0 whitespace-nowrap">
-              {language === "vi" ? "Khoảng thời gian:" : "Time period:"}
-            </span>
-            <select
-              value={String(timeRange)}
-              onChange={(e) => {
-                setIsLoading(true);
-                setTimeRange(Number(e.target.value) as AdminReportDays);
-              }}
-              aria-label={language === "vi" ? "Khoảng thời gian báo cáo" : "Report time period"}
-              className="min-w-[165px] flex-1 sm:flex-initial min-h-[40px] px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
-            >
-              <option value="7">{language === "vi" ? "7 ngày gần nhất" : "Last 7 days"}</option>
-              <option value="30">{language === "vi" ? "30 ngày gần nhất" : "Last 30 days"}</option>
-              <option value="90">{language === "vi" ? "Quý gần nhất (90 ngày)" : "Last Quarter (90 days)"}</option>
-              <option value="365">{language === "vi" ? "365 ngày gần nhất" : "Last 365 days"}</option>
-            </select>
-            <button
-              type="button"
-              onClick={loadReport}
-              disabled={isLoading}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
-              <span>{t("refresh")}</span>
-            </button>
-          </div>
+        <Card className="p-3.5 sm:p-4">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0 whitespace-nowrap">
+                {language === "vi" ? "Khoảng thời gian:" : "Time period:"}
+              </span>
+              <select
+                value={String(timeRange)}
+                onChange={(e) => {
+                  setIsLoading(true);
+                  setTimeRange(Number(e.target.value) as AdminReportDays);
+                }}
+                aria-label={language === "vi" ? "Khoảng thời gian báo cáo" : "Report time period"}
+                className="min-w-[165px] flex-1 sm:flex-initial min-h-[40px] px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
+              >
+                <option value="7">{language === "vi" ? "7 ngày gần nhất" : "Last 7 days"}</option>
+                <option value="30">{language === "vi" ? "30 ngày gần nhất" : "Last 30 days"}</option>
+                <option value="90">{language === "vi" ? "Quý gần nhất (90 ngày)" : "Last Quarter (90 days)"}</option>
+                <option value="365">{language === "vi" ? "365 ngày gần nhất" : "Last 365 days"}</option>
+              </select>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={loadReport}
+                disabled={isLoading}
+                className="min-h-[40px]"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
+                <span>{t("refresh")}</span>
+              </Button>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={isLoading || exportingFormat !== null}
-              onClick={() => handleExport("pdf")}
-              className="flex-1 sm:flex-initial min-h-[40px] flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer active:scale-95"
-            >
-              {exportingFormat === "pdf" ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <FileText className="w-4 h-4" />
-              )}
-              <span>{language === "vi" ? "Xuất PDF" : "Export PDF"}</span>
-            </button>
-            <button
-              type="button"
-              disabled={isLoading || exportingFormat !== null}
-              onClick={() => handleExport("excel")}
-              className="flex-1 sm:flex-initial min-h-[40px] flex items-center justify-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-60 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer active:scale-95"
-            >
-              {exportingFormat === "excel" ? (
-                <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              )}
-              <span>{language === "vi" ? "Xuất Excel" : "Export Excel"}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                type="button"
+                size="sm"
+                disabled={isLoading || exportingFormat !== null}
+                onClick={() => handleExport("pdf")}
+                className="flex-1 sm:flex-initial min-h-[40px] px-4"
+              >
+                {exportingFormat === "pdf" ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <FileText className="w-4 h-4" />
+                )}
+                <span>{language === "vi" ? "Xuất PDF" : "Export PDF"}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={isLoading || exportingFormat !== null}
+                onClick={() => handleExport("excel")}
+                className="flex-1 sm:flex-initial min-h-[40px] px-4"
+              >
+                {exportingFormat === "excel" ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                )}
+                <span>{language === "vi" ? "Xuất Excel" : "Export Excel"}</span>
+              </Button>
+            </div>
           </div>
-        </div>
+        </Card>
 
         {/* Loading State */}
         {isLoading && !report ? (
           <div className="space-y-4">
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
               {[0, 1, 2, 3, 4].map((idx) => (
-                <div
-                  key={idx}
-                  className="h-28 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 animate-pulse"
-                />
+                <Skeleton key={idx} className="h-28 rounded-3xl" />
               ))}
             </div>
-            <div className="h-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 animate-pulse" />
+            <Skeleton className="h-64 rounded-3xl" />
           </div>
         ) : (
           <>
             {/* Key Metrics Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
               {metrics.map((m, idx) => {
-                const Icon = m.icon;
-                const isNegative = m.growth !== null && m.growth < 0;
+                const growthPrefix =
+                  m.growth !== null ? `${m.growth > 0 ? `+${m.growth}%` : `${m.growth}%`} · ` : "";
                 return (
-                  <div
+                  <StatCard
                     key={idx}
-                    className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-5 shadow-xs relative overflow-hidden group transition-all min-w-0"
-                  >
-                    <div className="flex items-start justify-between gap-2 mb-2.5 sm:mb-3">
-                      <span className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-semibold line-clamp-2">
-                        {m.title}
-                      </span>
-                      <div className={`p-2 rounded-xl bg-gradient-to-tr ${m.color} text-white shrink-0`}>
-                        <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      </div>
-                    </div>
-                    <h3 className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight truncate tabular-nums">
-                      {m.value}
-                    </h3>
-                    <div className="mt-1.5 flex items-center justify-between gap-1 flex-wrap">
-                      {m.growth !== null ? (
-                        <span
-                          className={`inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold tabular-nums ${
-                            isNegative
-                              ? "text-rose-600 dark:text-rose-400"
-                              : "text-emerald-600 dark:text-emerald-400"
-                          }`}
-                        >
-                          {isNegative ? (
-                            <TrendingDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                          ) : (
-                            <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                          )}
-                          {m.growth > 0 ? `+${m.growth}%` : `${m.growth}%`}
-                        </span>
-                      ) : null}
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        {m.subtext}
-                      </span>
-                    </div>
-                  </div>
+                    label={m.title}
+                    value={m.value}
+                    hint={`${growthPrefix}${m.subtext}`}
+                    icon={m.icon}
+                    tone={idx === 0 ? "dark" : idx === 1 ? "sage" : "default"}
+                  />
                 );
               })}
             </div>
 
             {/* Responsive Monthly Growth Chart */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    <span>
-                      {language === "vi"
-                        ? "Biểu đồ tăng trưởng giao dịch & OCR"
-                        : "Transactions & OCR Growth Chart"}
+            <Card className="space-y-4">
+              <SectionHeader
+                className="mb-0"
+                title={
+                  language === "vi"
+                    ? "Biểu đồ tăng trưởng giao dịch & OCR"
+                    : "Transactions & OCR Growth Chart"
+                }
+                subtitle={
+                  language === "vi"
+                    ? `Số liệu tổng hợp thực từ PostgreSQL trong ${timeRange} ngày gần nhất`
+                    : `Live PostgreSQL aggregation across the last ${timeRange} days`
+                }
+                action={
+                  <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
+                      {language === "vi" ? "Giao dịch" : "Transactions"}
                     </span>
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {language === "vi"
-                      ? `Số liệu tổng hợp thực từ PostgreSQL trong ${timeRange} ngày gần nhất`
-                      : `Live PostgreSQL aggregation across the last ${timeRange} days`}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
-                    {language === "vi" ? "Giao dịch" : "Transactions"}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-indigo-500 inline-block" />
-                    OCR
-                  </span>
-                </div>
-              </div>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-indigo-500 inline-block" />
+                      OCR
+                    </span>
+                  </div>
+                }
+              />
 
               {monthlyBreakdown.length === 0 ? (
-                <div className="h-44 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
-                  {language === "vi"
-                    ? "Chưa có dữ liệu phát sinh trong khoảng thời gian này."
-                    : "No transactions recorded in this time range."}
-                </div>
+                <EmptyState
+                  icon={BarChart3}
+                  title={
+                    language === "vi"
+                      ? "Chưa có dữ liệu phát sinh trong khoảng thời gian này."
+                      : "No transactions recorded in this time range."
+                  }
+                />
               ) : (
                 <div className="overflow-x-auto pb-1">
                   <div className="h-52 flex items-end gap-4 sm:gap-6 pt-6 px-2 border-b border-slate-200 dark:border-slate-800 min-w-[300px]">
@@ -448,15 +428,12 @@ export default function AdminReportsPage() {
                   </div>
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Mobile Monthly Breakdown Cards (md:hidden) */}
             <div className="md:hidden space-y-3">
               {monthlyBreakdown.map((row) => (
-                <div
-                  key={row.month}
-                  className="p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs space-y-2.5"
-                >
+                <Card key={row.month} className="p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100">
                       {formatMonthLabel(row.month, language)}
@@ -489,21 +466,24 @@ export default function AdminReportsPage() {
                       </span>
                     </div>
                   </div>
-                </div>
+                </Card>
               ))}
             </div>
 
             {/* Desktop Monthly Breakdown Table (hidden md:block) */}
-            <div className="hidden md:block bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            <Card padded={false} className="hidden md:block overflow-hidden">
               <div className="p-6 border-b border-slate-100 dark:border-slate-800">
-                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-                  {language === "vi" ? "Bảng tổng hợp tăng trưởng hàng tháng" : "Monthly Growth Summary Table"}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {language === "vi"
-                    ? "Chi tiết số người dùng tích lũy, tổng tiền luân chuyển và lượt quét OCR theo từng tháng"
-                    : "Cumulative user accounts, transaction volume, and OCR scans by month"}
-                </p>
+                <SectionHeader
+                  className="mb-0"
+                  title={
+                    language === "vi" ? "Bảng tổng hợp tăng trưởng hàng tháng" : "Monthly Growth Summary Table"
+                  }
+                  subtitle={
+                    language === "vi"
+                      ? "Chi tiết số người dùng tích lũy, tổng tiền luân chuyển và lượt quét OCR theo từng tháng"
+                      : "Cumulative user accounts, transaction volume, and OCR scans by month"
+                  }
+                />
               </div>
 
               <div className="overflow-x-auto">
@@ -538,8 +518,8 @@ export default function AdminReportsPage() {
                           {row.ocr_scans.toLocaleString()}
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
-                            <TrendingUp className="w-3.5 h-3.5" />
+                          <StatusBadge tone={row.transactions > 0 ? "success" : "neutral"}>
+                            <TrendingUp className="w-3 h-3" />
                             {row.transactions > 0
                               ? language === "vi"
                                 ? "Có phát sinh"
@@ -547,14 +527,14 @@ export default function AdminReportsPage() {
                               : language === "vi"
                               ? "Ổn định"
                               : "Quiet"}
-                          </span>
+                          </StatusBadge>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           </>
         )}
       </div>

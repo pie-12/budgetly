@@ -2,10 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
+import Card from "@/components/ui/Card";
+import SectionHeader from "@/components/ui/SectionHeader";
+import StatusBadge from "@/components/ui/StatusBadge";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, ApiRoleMatrix, getErrorMessage } from "@/services/api";
 import {
-  ShieldCheck,
   CheckCircle2,
   Check,
   X,
@@ -226,85 +230,86 @@ export default function AdminRolesPage() {
         )}
 
         {error && (
-          <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-2xl flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-400">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadData}>
+                {t("retry")}
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={loadData}
-              className="px-3 py-1.5 bg-rose-600 text-white rounded-lg font-semibold cursor-pointer"
-            >
-              {t("retry")}
-            </button>
-          </div>
+          </Card>
         )}
 
         {/* Roles overview header */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
-          <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-              <span>{language === "vi" ? "Ma trận vai trò hệ thống" : "System RBAC Matrix"}</span>
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {language === "vi"
-                ? `${roles.length} vai trò & ${permissions.length} quyền hạn đang kích hoạt`
-                : `${roles.length} roles & ${permissions.length} permissions active`}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {isDirty && (
-              <button
-                type="button"
-                onClick={() => setMatrix(savedMatrix)}
-                disabled={isSaving}
-                className="min-h-[42px] flex items-center justify-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{language === "vi" ? "Hoàn tác" : "Discard"}</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleSaveMatrix}
-              disabled={isSaving || isLoading || !isDirty}
-              className="min-h-[42px] flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:text-slate-500 text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer active:scale-95"
-            >
-              {isSaving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>{language === "vi" ? "Đang lưu..." : "Saving..."}</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  <span>
-                    {language === "vi" ? "Lưu ma trận phân quyền" : "Save Permissions Matrix"}
-                  </span>
-                </>
+        <SectionHeader
+          className="mb-0"
+          title={language === "vi" ? "Ma trận vai trò hệ thống" : "System RBAC Matrix"}
+          subtitle={
+            language === "vi"
+              ? `${roles.length} vai trò & ${permissions.length} quyền hạn đang kích hoạt`
+              : `${roles.length} roles & ${permissions.length} permissions active`
+          }
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              {isDirty && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setMatrix(savedMatrix)}
+                  disabled={isSaving}
+                  className="min-h-[40px]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{language === "vi" ? "Hoàn tác" : "Discard"}</span>
+                </Button>
               )}
-            </button>
 
-            <button
-              type="button"
-              onClick={loadData}
-              disabled={isLoading}
-              aria-label={t("refresh")}
-              className="min-h-[42px] px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
-        </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSaveMatrix}
+                disabled={isSaving || isLoading || !isDirty}
+                className="min-h-[40px] px-4"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>{language === "vi" ? "Đang lưu..." : "Saving..."}</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>
+                      {language === "vi" ? "Lưu ma trận phân quyền" : "Save Permissions Matrix"}
+                    </span>
+                  </>
+                )}
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={loadData}
+                disabled={isLoading}
+                aria-label={t("refresh")}
+                className="min-h-[40px] px-3"
+              >
+                <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+              </Button>
+            </div>
+          }
+        />
 
         {isLoading ? (
-          <div className="h-56 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs gap-2 animate-pulse">
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-            <span>{t("loading")}</span>
+          <div className="space-y-3">
+            {[0, 1, 2].map((idx) => (
+              <Skeleton key={idx} className="h-24 rounded-3xl" />
+            ))}
           </div>
         ) : (
           <>
@@ -324,10 +329,7 @@ export default function AdminRolesPage() {
                 const count = roleCounts[roleKey];
 
                 return (
-                  <div
-                    key={roleKey}
-                    className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs"
-                  >
+                  <Card key={roleKey} padded={false} className="overflow-hidden">
                     <button
                       type="button"
                       onClick={() => setExpandedRole(isExpanded ? "" : roleKey)}
@@ -343,9 +345,9 @@ export default function AdminRolesPage() {
                             <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                           )}
                           {count !== undefined && (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <StatusBadge tone="neutral">
                               {count} {language === "vi" ? "tài khoản" : "accounts"}
-                            </span>
+                            </StatusBadge>
                           )}
                         </div>
                         {desc && (
@@ -411,24 +413,23 @@ export default function AdminRolesPage() {
                         })}
                       </div>
                     )}
-                  </div>
+                  </Card>
                 );
               })}
             </div>
 
             {/* Desktop Permission Matrix Table (hidden md:block) */}
-            <div className="hidden md:block bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
-              <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-                    {language === "vi" ? "Ma trận phân quyền chi tiết" : "Granular Permission Matrix"}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {language === "vi"
+            <Card padded={false} className="hidden md:block overflow-hidden">
+              <div className="p-6 border-b border-slate-100 dark:border-slate-800">
+                <SectionHeader
+                  className="mb-0"
+                  title={language === "vi" ? "Ma trận phân quyền chi tiết" : "Granular Permission Matrix"}
+                  subtitle={
+                    language === "vi"
                       ? "Nhấp vào ô để bật/tắt quyền hạn, sau đó nhấn Lưu ma trận phân quyền"
-                      : "Click toggles to update role permissions, then click Save Permissions Matrix"}
-                  </p>
-                </div>
+                      : "Click toggles to update role permissions, then click Save Permissions Matrix"
+                  }
+                />
               </div>
 
               <div className="overflow-x-auto">
@@ -505,7 +506,7 @@ export default function AdminRolesPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           </>
         )}
       </div>

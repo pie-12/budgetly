@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AdminHeader from "@/components/admin/AdminHeader";
+import Card from "@/components/ui/Card";
+import Pill from "@/components/ui/Pill";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, getErrorMessage } from "@/services/api";
 import {
@@ -148,128 +152,94 @@ export default function AdminSettingsPage() {
         )}
 
         {error && (
-          <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-2xl flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-400">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadSettings}>
+                {t("retry")}
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={loadSettings}
-              className="px-3 py-1.5 bg-rose-600 text-white rounded-lg font-semibold cursor-pointer"
-            >
-              {t("retry")}
-            </button>
-          </div>
+          </Card>
         )}
 
         {/* Maintenance Banner Warning */}
         {maintenanceMode && (
-          <div className="p-4 bg-rose-50 dark:bg-rose-950/80 border border-rose-200 dark:border-rose-500/40 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-rose-800 dark:text-rose-200 text-xs shadow-xs">
-            <div className="flex items-start sm:items-center gap-2 font-semibold">
-              <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
-              <span>
-                {language === "vi"
-                  ? "CẢNH BÁO: Chế độ bảo trì đang BẬT. Nhấn Lưu cấu hình để áp dụng trạng thái này lên toàn hệ thống."
-                  : "WARNING: Maintenance mode is ON. Click Save configuration to apply globally."}
-              </span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-950/80 border-rose-200 dark:border-rose-500/40">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-rose-800 dark:text-rose-200 text-xs">
+              <div className="flex items-start sm:items-center gap-2 font-semibold">
+                <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span>
+                  {language === "vi"
+                    ? "CẢNH BÁO: Chế độ bảo trì đang BẬT. Nhấn Lưu cấu hình để áp dụng trạng thái này lên toàn hệ thống."
+                    : "WARNING: Maintenance mode is ON. Click Save configuration to apply globally."}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Link
+                  href="/maintenance"
+                  className="min-h-[36px] px-3 py-1.5 bg-white/80 dark:bg-slate-900 border border-rose-200 dark:border-rose-500/30 rounded-xl text-xs font-semibold inline-flex items-center gap-1"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{language === "vi" ? "Xem màn hình bảo trì" : "Preview screen"}</span>
+                </Link>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setMaintenanceMode(false)}
+                >
+                  {language === "vi" ? "Tắt nhanh" : "Turn Off"}
+                </Button>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Link
-                href="/maintenance"
-                className="min-h-[36px] px-3 py-1.5 bg-white/80 dark:bg-slate-900 border border-rose-200 dark:border-rose-500/30 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>{language === "vi" ? "Xem màn hình bảo trì" : "Preview screen"}</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => setMaintenanceMode(false)}
-                className="min-h-[36px] px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold cursor-pointer"
-              >
-                {language === "vi" ? "Tắt nhanh" : "Turn Off"}
-              </button>
-            </div>
-          </div>
+          </Card>
         )}
 
         {/* Tab Selection Navigation */}
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5 overflow-x-auto">
+        <div className="flex items-center justify-between gap-2 pb-1 overflow-x-auto">
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("general")}
-              className={`min-h-[40px] shrink-0 whitespace-nowrap flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "general"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <Globe className="w-4 h-4" />
+            <Pill active={activeTab === "general"} onClick={() => setActiveTab("general")} className="whitespace-nowrap">
+              <Globe className="w-3.5 h-3.5" />
               <span>{language === "vi" ? "Bảo trì hệ thống" : "Maintenance"}</span>
-            </button>
+            </Pill>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("ai")}
-              className={`min-h-[40px] shrink-0 whitespace-nowrap flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "ai"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <Cpu className="w-4 h-4" />
+            <Pill active={activeTab === "ai"} onClick={() => setActiveTab("ai")} className="whitespace-nowrap">
+              <Cpu className="w-3.5 h-3.5" />
               <span>AI Engine & OCR</span>
-            </button>
+            </Pill>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("email")}
-              className={`min-h-[40px] shrink-0 whitespace-nowrap flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "email"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <Mail className="w-4 h-4" />
+            <Pill active={activeTab === "email"} onClick={() => setActiveTab("email")} className="whitespace-nowrap">
+              <Mail className="w-3.5 h-3.5" />
               <span>{language === "vi" ? "Máy chủ email SMTP" : "SMTP Email Server"}</span>
-            </button>
+            </Pill>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("security")}
-              className={`min-h-[40px] shrink-0 whitespace-nowrap flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "security"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <Lock className="w-4 h-4" />
+            <Pill active={activeTab === "security"} onClick={() => setActiveTab("security")} className="whitespace-nowrap">
+              <Lock className="w-3.5 h-3.5" />
               <span>{language === "vi" ? "Bảo mật & 2FA" : "Security & 2FA"}</span>
-            </button>
+            </Pill>
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={loadSettings}
             disabled={isLoading}
             aria-label={t("refresh")}
-            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0 cursor-pointer"
+            className="min-h-[38px] px-3 shrink-0"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-          </button>
+          </Button>
         </div>
 
         {isLoading ? (
-          <div className="h-56 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs gap-2 animate-pulse">
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-            <span>{t("loading")}</span>
-          </div>
+          <Skeleton className="h-56 rounded-3xl" />
         ) : (
-          <form
-            onSubmit={handleSaveSettings}
-            className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs space-y-6"
-          >
+          <Card>
+            <form onSubmit={handleSaveSettings} className="space-y-6">
             {/* TAB 1: General & Maintenance */}
             {activeTab === "general" && (
               <div className="space-y-4">
@@ -448,10 +418,10 @@ export default function AdminSettingsPage() {
             )}
 
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-              <button
+              <Button
                 type="submit"
                 disabled={isSaving}
-                className="w-full sm:w-auto min-h-[44px] flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer active:scale-95"
+                className="w-full sm:w-auto min-h-[44px] px-5 text-xs"
               >
                 {isSaving ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -461,9 +431,10 @@ export default function AdminSettingsPage() {
                 <span>
                   {language === "vi" ? "Lưu cấu hình" : "Save configuration"}
                 </span>
-              </button>
+              </Button>
             </div>
-          </form>
+            </form>
+          </Card>
         )}
       </div>
     </div>
