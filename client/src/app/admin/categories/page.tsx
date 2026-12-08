@@ -4,6 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
 import CategoryIcon from "@/components/common/CategoryIcon";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import Card from "@/components/ui/Card";
+import StatusBadge from "@/components/ui/StatusBadge";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import { api, ApiAdminCategory, getErrorMessage } from "@/services/api";
 import {
@@ -229,85 +234,91 @@ export default function AdminCategoriesPage() {
         )}
 
         {error && (
-          <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-2xl flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-400">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadData}>
+                {t("retry")}
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={loadData}
-              className="px-3 py-1.5 bg-rose-600 text-white rounded-lg font-semibold cursor-pointer"
-            >
-              {t("retry")}
-            </button>
-          </div>
+          </Card>
         )}
 
         {/* Toolbar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder={language === "vi" ? "Tìm kiếm danh mục..." : "Search categories..."}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full min-h-[40px] pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
-              />
+        <Card className="p-3.5 sm:p-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+              <div className="relative flex-1 sm:max-w-xs">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder={language === "vi" ? "Tìm kiếm danh mục..." : "Search categories..."}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full min-h-[40px] pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
+                />
+              </div>
+
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as "ALL" | "EXPENSE" | "INCOME")}
+                className="min-h-[40px] px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+              >
+                <option value="ALL">
+                  {language === "vi" ? "Tất cả loại (Thu & chi)" : "All types (Income & Expense)"}
+                </option>
+                <option value="EXPENSE">{t("expense")}</option>
+                <option value="INCOME">{t("income")}</option>
+              </select>
             </div>
 
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as "ALL" | "EXPENSE" | "INCOME")}
-              className="min-h-[40px] px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
-            >
-              <option value="ALL">
-                {language === "vi" ? "Tất cả loại (Thu & chi)" : "All types (Income & Expense)"}
-              </option>
-              <option value="EXPENSE">{t("expense")}</option>
-              <option value="INCOME">{t("income")}</option>
-            </select>
-          </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={loadData}
+                disabled={isLoading}
+                aria-label={t("refresh")}
+                className="min-h-[40px] px-3"
+              >
+                <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+              </Button>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={loadData}
-              disabled={isLoading}
-              aria-label={t("refresh")}
-              className="min-h-[42px] px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-            </button>
-
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="flex-1 sm:flex-initial min-h-[42px] flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-xs transition-all shrink-0 active:scale-95 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{language === "vi" ? "Thêm danh mục hệ thống" : "Add System Category"}</span>
-            </button>
+              <Button
+                type="button"
+                onClick={openCreateModal}
+                size="sm"
+                className="flex-1 sm:flex-initial min-h-[40px] px-4 shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{language === "vi" ? "Thêm danh mục hệ thống" : "Add System Category"}</span>
+              </Button>
+            </div>
           </div>
-        </div>
+        </Card>
 
         {/* Categories Grid */}
         {isLoading ? (
-          <div className="h-56 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs gap-2 animate-pulse">
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-            <span>{t("loading")}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            {[0, 1, 2, 3].map((idx) => (
+              <Skeleton key={idx} className="h-36 rounded-3xl" />
+            ))}
           </div>
         ) : filteredCategories.length === 0 ? (
-          <div className="h-44 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 text-xs gap-2">
-            <Tags className="w-6 h-6 opacity-40" />
-            <span>
-              {language === "vi"
-                ? "Không tìm thấy danh mục hệ thống phù hợp."
-                : "No matching system categories found."}
-            </span>
-          </div>
+          <Card>
+            <EmptyState
+              icon={Tags}
+              title={
+                language === "vi"
+                  ? "Không tìm thấy danh mục hệ thống phù hợp."
+                  : "No matching system categories found."
+              }
+            />
+          </Card>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {filteredCategories.map((cat) => {
@@ -315,9 +326,9 @@ export default function AdminCategoriesPage() {
               const isIncome = cat.type === "INCOME";
 
               return (
-                <div
+                <Card
                   key={cat.id}
-                  className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between group transition-all"
+                  className="p-4 sm:p-5 hover:border-slate-300 dark:hover:border-slate-700 flex flex-col justify-between group transition-all"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2 mb-3">
@@ -334,15 +345,9 @@ export default function AdminCategoriesPage() {
                           <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
                             {displayName}
                           </h4>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded border inline-block mt-0.5 ${
-                              isIncome
-                                ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20"
-                                : "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/20"
-                            }`}
-                          >
+                          <StatusBadge tone={isIncome ? "success" : "danger"} className="mt-1">
                             {isIncome ? t("income") : t("expense")}
-                          </span>
+                          </StatusBadge>
                         </div>
                       </div>
                     </div>
@@ -395,7 +400,7 @@ export default function AdminCategoriesPage() {
                       </button>
                     </div>
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>

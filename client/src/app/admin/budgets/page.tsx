@@ -4,6 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
 import CategoryIcon from "@/components/common/CategoryIcon";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import Card from "@/components/ui/Card";
+import StatCard from "@/components/ui/StatCard";
+import SectionHeader from "@/components/ui/SectionHeader";
+import Pill from "@/components/ui/Pill";
+import StatusBadge from "@/components/ui/StatusBadge";
+import ProgressBar from "@/components/ui/ProgressBar";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import { api, ApiAdminBudget, getErrorMessage, toNumber } from "@/services/api";
 import {
@@ -225,12 +234,12 @@ export default function AdminBudgetsPage() {
   };
 
   const renderStatusBadge = (status: string) => {
-    const badgeClass =
+    const tone =
       status === "Exceeded"
-        ? "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/30"
+        ? "danger"
         : status === "Warning"
-        ? "bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-500/30"
-        : "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20";
+        ? "warning"
+        : "success";
     const label =
       status === "Exceeded"
         ? language === "vi"
@@ -242,15 +251,8 @@ export default function AdminBudgetsPage() {
         ? "An toàn"
         : "Normal";
 
-    return (
-      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${badgeClass}`}>
-        {label}
-      </span>
-    );
+    return <StatusBadge tone={tone}>{label}</StatusBadge>;
   };
-
-  const getProgressColor = (pct: number) =>
-    pct >= 100 ? "bg-rose-500" : pct >= 85 ? "bg-amber-500" : "bg-emerald-500";
 
   return (
     <div className="flex-1 pb-12 font-sans transition-colors duration-200">
@@ -276,91 +278,64 @@ export default function AdminBudgetsPage() {
         )}
 
         {error && (
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadData}>
+                {t("retry")}
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={loadData}
-              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold cursor-pointer"
-            >
-              {t("retry")}
-            </button>
-          </div>
+          </Card>
         )}
 
         {/* KPI Summary Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {language === "vi" ? "Tổng ngân sách" : "Monitored"}
-              </p>
-              <PiggyBank className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <p className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-              {summary.total}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {language === "vi" ? "Vượt mức (≥100%)" : "Exceeded"}
-              </p>
-              <Flame className="w-4 h-4 text-rose-500" />
-            </div>
-            <p className="mt-2 text-2xl font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
-              {summary.exceeded}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {language === "vi" ? "Cảnh báo (≥85%)" : "Warning (≥85%)"}
-              </p>
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-            </div>
-            <p className="mt-2 text-2xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
-              {summary.warning}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {language === "vi" ? "Trong mức (<85%)" : "Normal (<85%)"}
-              </p>
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />
-            </div>
-            <p className="mt-2 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-              {summary.normal}
-            </p>
-          </div>
+          <StatCard
+            label={language === "vi" ? "Tổng ngân sách" : "Monitored"}
+            value={String(summary.total)}
+            icon={PiggyBank}
+            tone="dark"
+          />
+          <StatCard
+            label={language === "vi" ? "Vượt mức (≥100%)" : "Exceeded"}
+            value={String(summary.exceeded)}
+            icon={Flame}
+          />
+          <StatCard
+            label={language === "vi" ? "Cảnh báo (≥85%)" : "Warning (≥85%)"}
+            value={String(summary.warning)}
+            icon={AlertTriangle}
+          />
+          <StatCard
+            label={language === "vi" ? "Trong mức (<85%)" : "Normal (<85%)"}
+            value={String(summary.normal)}
+            icon={ShieldCheck}
+            tone="sage"
+          />
         </div>
 
         {/* Global Limits Configuration Panel */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs">
-          <div className="flex items-center gap-3 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="p-2.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-200 dark:border-emerald-500/20 shrink-0">
-              <Settings className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
-                {language === "vi"
-                  ? "Cấu hình trần ngân sách theo gói người dùng"
-                  : "Budget tier caps configuration"}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {language === "vi"
-                  ? "Lưu trực tiếp cấu hình giới hạn ngân sách tối đa cho gói Free và Premium vào PostgreSQL"
-                  : "Persist maximum monthly budget tier limits for Free and Premium accounts"}
-              </p>
-            </div>
-          </div>
+        <Card>
+          <SectionHeader
+            title={
+              language === "vi"
+                ? "Cấu hình trần ngân sách theo gói người dùng"
+                : "Budget tier caps configuration"
+            }
+            subtitle={
+              language === "vi"
+                ? "Lưu trực tiếp cấu hình giới hạn ngân sách tối đa cho gói Free và Premium vào PostgreSQL"
+                : "Persist maximum monthly budget tier limits for Free and Premium accounts"
+            }
+            action={
+              <span className="p-2.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-200 dark:border-emerald-500/20 inline-flex">
+                <Settings className="w-4 h-4" />
+              </span>
+            }
+          />
 
           {limitsError && (
             <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
@@ -414,114 +389,112 @@ export default function AdminBudgetsPage() {
             </div>
 
             <div className="flex items-start md:items-end md:pb-5">
-              <button
+              <Button
                 type="submit"
                 disabled={isSavingLimits || isLoading}
-                className="w-full min-h-[42px] py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2"
+                className="w-full min-h-[42px] text-xs"
               >
                 {isSavingLimits && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>
                   {language === "vi" ? "Lưu cấu hình hạn mức" : "Save Tier Limits"}
                 </span>
-              </button>
+              </Button>
             </div>
           </form>
-        </div>
+        </Card>
 
         {/* Filter & Search Toolbar */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex flex-col sm:flex-row gap-2.5 flex-1">
-            <div className="relative flex-1 min-w-0">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={
-                  language === "vi"
-                    ? "Tìm theo tên, email người dùng hoặc danh mục..."
-                    : "Search by user name, email, or category..."
-                }
-                className="w-full min-h-[40px] pl-10 pr-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-              />
+        <Card className="p-3.5 sm:p-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row gap-2.5 flex-1">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={
+                    language === "vi"
+                      ? "Tìm theo tên, email người dùng hoặc danh mục..."
+                      : "Search by user name, email, or category..."
+                  }
+                  className="w-full min-h-[40px] pl-10 pr-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <select
+                value={monthFilter}
+                onChange={(e) => setMonthFilter(e.target.value)}
+                aria-label={language === "vi" ? "Lọc theo tháng" : "Filter by month"}
+                className="min-h-[40px] px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+              >
+                <option value="ALL">
+                  {language === "vi" ? "Tất cả các tháng" : "All months"}
+                </option>
+                {monthOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <select
-              value={monthFilter}
-              onChange={(e) => setMonthFilter(e.target.value)}
-              aria-label={language === "vi" ? "Lọc theo tháng" : "Filter by month"}
-              className="min-h-[40px] px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
-            >
-              <option value="ALL">
-                {language === "vi" ? "Tất cả các tháng" : "All months"}
-              </option>
-              {monthOptions.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { key: "ALL", labelVi: "Tất cả", labelEn: "All" },
+                  { key: "Exceeded", labelVi: "Vượt mức", labelEn: "Exceeded" },
+                  { key: "Warning", labelVi: "Cảnh báo", labelEn: "Warning" },
+                  { key: "Normal", labelVi: "An toàn", labelEn: "Normal" },
+                ] as const
+              ).map((opt) => (
+                <Pill
+                  key={opt.key}
+                  active={statusFilter === opt.key}
+                  onClick={() => setStatusFilter(opt.key)}
+                >
+                  {language === "vi" ? opt.labelVi : opt.labelEn}
+                </Pill>
               ))}
-            </select>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { key: "ALL", labelVi: "Tất cả", labelEn: "All" },
-                { key: "Exceeded", labelVi: "Vượt mức", labelEn: "Exceeded" },
-                { key: "Warning", labelVi: "Cảnh báo", labelEn: "Warning" },
-                { key: "Normal", labelVi: "An toàn", labelEn: "Normal" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.key}
+              <Button
                 type="button"
-                onClick={() => setStatusFilter(opt.key)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
-                  statusFilter === opt.key
-                    ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                    : "bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
+                variant="secondary"
+                size="sm"
+                onClick={loadData}
+                disabled={isLoading}
+                className="min-h-[36px]"
               >
-                {language === "vi" ? opt.labelVi : opt.labelEn}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              onClick={loadData}
-              disabled={isLoading}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
-              <span>{t("refresh")}</span>
-            </button>
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
+                <span>{t("refresh")}</span>
+              </Button>
+            </div>
           </div>
-        </div>
+        </Card>
 
         {/* Loading Skeleton */}
         {isLoading ? (
           <div className="space-y-3">
             {[0, 1, 2, 3].map((idx) => (
-              <div
-                key={idx}
-                className="h-24 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 animate-pulse"
-              />
+              <Skeleton key={idx} className="h-24 rounded-3xl" />
             ))}
           </div>
         ) : filteredBudgets.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-8 text-center">
-            <PiggyBank className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
-              {language === "vi"
-                ? "Không có ngân sách nào khớp bộ lọc"
-                : "No budgets match the current filters"}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {language === "vi"
-                ? "Thử xóa bộ lọc hoặc chờ người dùng thiết lập ngân sách chi tiêu."
-                : "Try clearing filters or wait for users to configure monthly budgets."}
-            </p>
-          </div>
+          <Card>
+            <EmptyState
+              icon={PiggyBank}
+              title={
+                language === "vi"
+                  ? "Không có ngân sách nào khớp bộ lọc"
+                  : "No budgets match the current filters"
+              }
+              description={
+                language === "vi"
+                  ? "Thử xóa bộ lọc hoặc chờ người dùng thiết lập ngân sách chi tiêu."
+                  : "Try clearing filters or wait for users to configure monthly budgets."
+              }
+            />
+          </Card>
         ) : (
           <>
             {/* Mobile Budget Cards (md:hidden) */}
@@ -533,10 +506,7 @@ export default function AdminBudgetsPage() {
                 const isNudged = Boolean(nudgedIds[b.id]);
 
                 return (
-                  <div
-                    key={b.id}
-                    className="p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs space-y-3"
-                  >
+                  <Card key={b.id} className="p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-start gap-2.5 min-w-0">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/20">
@@ -564,31 +534,20 @@ export default function AdminBudgetsPage() {
                       {renderStatusBadge(b.status)}
                     </div>
 
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-mono tabular-nums">
-                        <span className="text-slate-500 dark:text-slate-400">
-                          {spent.toLocaleString("vi-VN")} ₫ / {allocated.toLocaleString("vi-VN")} ₫
-                        </span>
-                        <span className="font-bold text-slate-900 dark:text-slate-100">
-                          {b.percentage_used}%
-                        </span>
-                      </div>
-                      <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${getProgressColor(b.percentage_used)}`}
-                          style={{ width: `${Math.min(b.percentage_used, 100)}%` }}
-                        />
-                      </div>
-                    </div>
+                    <ProgressBar
+                      value={b.percentage_used}
+                      label={`${spent.toLocaleString("vi-VN")} ₫ / ${allocated.toLocaleString("vi-VN")} ₫`}
+                    />
 
                     <div className="flex items-center justify-between pt-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                      <StatusBadge tone="neutral" className="uppercase">
                         {b.user_role}
-                      </span>
-                      <button
+                      </StatusBadge>
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => openNudgeModal(b)}
-                        className="min-h-[38px] px-3.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer"
                       >
                         <Send className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>
@@ -600,28 +559,29 @@ export default function AdminBudgetsPage() {
                             ? "Nhắc nhở"
                             : "Send Nudge"}
                         </span>
-                      </button>
+                      </Button>
                     </div>
-                  </div>
+                  </Card>
                 );
               })}
             </div>
 
             {/* Desktop User Budget Health Monitor Table (hidden md:block) */}
-            <div className="hidden md:block bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
-              <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-                    {language === "vi"
+            <Card padded={false} className="hidden md:block overflow-hidden">
+              <div className="p-6 border-b border-slate-100 dark:border-slate-800">
+                <SectionHeader
+                  className="mb-0"
+                  title={
+                    language === "vi"
                       ? "Giám sát cảnh báo ngân sách toàn hệ thống"
-                      : "System-wide Budget Health Monitor"}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {language === "vi"
+                      : "System-wide Budget Health Monitor"
+                  }
+                  subtitle={
+                    language === "vi"
                       ? `Đang hiển thị ${filteredBudgets.length} ngân sách đồng bộ trực tiếp từ PostgreSQL (cảnh báo từ ≥85%)`
-                      : `Showing ${filteredBudgets.length} live budgets from PostgreSQL (warning threshold ≥85%)`}
-                  </p>
-                </div>
+                      : `Showing ${filteredBudgets.length} live budgets from PostgreSQL (warning threshold ≥85%)`
+                  }
+                />
               </div>
 
               <div className="overflow-x-auto">
@@ -654,11 +614,11 @@ export default function AdminBudgetsPage() {
                               <span className="font-semibold text-slate-900 dark:text-slate-200">
                                 {ownerLabel}
                               </span>
-                              <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                              <StatusBadge tone="neutral" className="uppercase">
                                 {b.user_role}
-                              </span>
+                              </StatusBadge>
                             </div>
-                            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
                               {b.user_email}
                             </p>
                           </td>
@@ -692,36 +652,17 @@ export default function AdminBudgetsPage() {
                           </td>
 
                           <td className="px-6 py-4">
-                            <div className="w-36 space-y-1">
-                              <div className="flex justify-between text-[10px] font-bold tabular-nums">
-                                <span
-                                  className={
-                                    b.percentage_used >= 100
-                                      ? "text-rose-600 dark:text-rose-400"
-                                      : b.percentage_used >= 85
-                                      ? "text-amber-600 dark:text-amber-400"
-                                      : "text-emerald-600 dark:text-emerald-400"
-                                  }
-                                >
-                                  {b.percentage_used}%
-                                </span>
-                              </div>
-                              <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full ${getProgressColor(b.percentage_used)}`}
-                                  style={{ width: `${Math.min(b.percentage_used, 100)}%` }}
-                                />
-                              </div>
-                            </div>
+                            <ProgressBar value={b.percentage_used} label={`${b.percentage_used}%`} className="w-36" />
                           </td>
 
                           <td className="px-6 py-4">{renderStatusBadge(b.status)}</td>
 
                           <td className="px-6 py-4 text-right">
-                            <button
+                            <Button
                               type="button"
+                              variant="secondary"
+                              size="sm"
                               onClick={() => openNudgeModal(b)}
-                              className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-all inline-flex items-center gap-1.5 cursor-pointer"
                             >
                               <Send className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                               <span>
@@ -733,7 +674,7 @@ export default function AdminBudgetsPage() {
                                   ? "Nhắc nhở"
                                   : "Nudge"}
                               </span>
-                            </button>
+                            </Button>
                           </td>
                         </tr>
                       );
@@ -741,7 +682,7 @@ export default function AdminBudgetsPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           </>
         )}
       </div>

@@ -19,6 +19,9 @@ import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { api } from "@/services/api";
+import Card from "@/components/ui/Card";
+import StatusBadge from "@/components/ui/StatusBadge";
+import Button from "@/components/ui/Button";
 
 interface MaintenanceScreenProps {
   customTitle?: string;
@@ -128,7 +131,7 @@ export default function MaintenanceScreen({
 
       {/* Centered Content */}
       <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
-        <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-6 sm:p-10 text-center shadow-xl space-y-6">
+        <Card className="w-full max-w-lg sm:p-10 text-center shadow-xl space-y-6">
           {/* Icon Illustration */}
           <div className="relative mx-auto w-20 h-20 rounded-3xl bg-gradient-to-tr from-emerald-500/15 to-amber-500/15 dark:from-emerald-500/20 dark:to-amber-500/20 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center">
             <Wrench className="w-9 h-9 text-emerald-600 dark:text-emerald-400" strokeWidth={1.8} />
@@ -138,12 +141,9 @@ export default function MaintenanceScreen({
           </div>
 
           <div className="space-y-2.5">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
-                isSystemOnline
-                  ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30"
-                  : "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
-              }`}
+            <StatusBadge
+              tone={isSystemOnline ? "success" : "warning"}
+              className="px-3 py-1 text-[11px] uppercase tracking-wider"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>
@@ -153,7 +153,7 @@ export default function MaintenanceScreen({
                     : "System Back Online"
                   : "Budgetly System Status"}
               </span>
-            </span>
+            </StatusBadge>
 
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               {customTitle || t("maintenance_title")}
@@ -176,44 +176,45 @@ export default function MaintenanceScreen({
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1">
-            <button
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 pt-1">
+            <Button
               type="button"
               onClick={handleCheckConnection}
               disabled={isChecking}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+              className="min-h-[44px] px-5 text-xs sm:text-sm"
             >
               <RefreshCw className={`w-4 h-4 ${isChecking ? "animate-spin" : ""}`} />
               <span>{t("maintenance_retry")}</span>
-            </button>
+            </Button>
 
             <Link
               href="/admin/settings"
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 transition-all flex items-center justify-center"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center"
             >
               <span>{t("admin_nav_settings")}</span>
             </Link>
 
             {isAuthenticated && !isAdmin ? (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={logout}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="min-h-[44px] px-5 text-xs sm:text-sm"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{language === "vi" ? "Đổi tài khoản" : "Switch Account"}</span>
-              </button>
+              </Button>
             ) : !isAuthenticated ? (
               <Link
                 href="/login"
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 transition-all flex items-center justify-center gap-2"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2"
               >
                 <LogIn className="w-4 h-4" />
                 <span>{t("login")}</span>
               </Link>
             ) : null}
           </div>
-        </div>
+        </Card>
       </main>
     </div>
   );

@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
+import Card from "@/components/ui/Card";
+import StatCard from "@/components/ui/StatCard";
+import SectionHeader from "@/components/ui/SectionHeader";
+import StatusBadge from "@/components/ui/StatusBadge";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, ApiAdminOverview, ApiAuditLog, getErrorMessage } from "@/services/api";
 import Link from "next/link";
@@ -24,11 +31,9 @@ import {
   Tags,
   ArrowLeftRight,
   Settings,
-  LayoutGrid,
   RefreshCw,
   AlertCircle,
   Loader2,
-  Sparkles,
 } from "lucide-react";
 
 export default function AdminDashboardPage() {
@@ -228,131 +233,98 @@ export default function AdminDashboardPage() {
 
       <div className="p-3.5 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 max-w-7xl mx-auto">
         {/* Live Data Status Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30 text-[11px] sm:text-xs text-emerald-800 dark:text-emerald-300">
-          <div className="flex items-center gap-2 font-semibold">
-            <Database className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>
-              {language === "vi"
-                ? `Dữ liệu trực tiếp từ ${overview ? overview.database_dialect.toUpperCase() : "PostgreSQL"}`
-                : `Live metrics synchronized from ${overview ? overview.database_dialect.toUpperCase() : "PostgreSQL"}`}
-            </span>
+        <Card className="p-3.5 sm:p-4 bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/20">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-800 dark:text-emerald-200">
+            <div className="flex items-center gap-2 font-semibold">
+              <Database className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+              <span>
+                {language === "vi"
+                  ? `Dữ liệu trực tiếp từ ${overview ? overview.database_dialect.toUpperCase() : "PostgreSQL"}`
+                  : `Live metrics synchronized from ${overview ? overview.database_dialect.toUpperCase() : "PostgreSQL"}`}
+              </span>
+            </div>
+            <Button variant="secondary" size="sm" onClick={loadData} disabled={isLoading}>
+              {isLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" />
+              )}
+              <span>{t("refresh")}</span>
+            </Button>
           </div>
-          <button
-            type="button"
-            onClick={loadData}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/30 font-semibold hover:bg-white dark:hover:bg-slate-800 cursor-pointer"
-          >
-            {isLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="w-3.5 h-3.5" />
-            )}
-            <span>{t("refresh")}</span>
-          </button>
-        </div>
+        </Card>
 
         {error && (
-          <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-2xl flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-400">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadData}>
+                {t("retry")}
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={loadData}
-              className="px-3 py-1.5 bg-rose-600 text-white rounded-lg font-semibold cursor-pointer"
-            >
-              {t("retry")}
-            </button>
-          </div>
+          </Card>
         )}
 
         {/* 1. Stat Indicator Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-          {statCards.map((card, idx) => {
-            const Icon = card.icon;
-            return (
-              <div
+        {isLoading && !overview ? (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            {[0, 1, 2, 3].map((idx) => (
+              <Skeleton key={idx} className="h-32 rounded-3xl" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            {statCards.map((card, idx) => (
+              <StatCard
                 key={idx}
-                className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-5 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md transition-all duration-300 shadow-xs relative overflow-hidden group min-w-0"
-              >
-                <div className="flex items-start justify-between gap-2 mb-3 sm:mb-4">
-                  <span className="text-[10px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider line-clamp-2">
-                    {card.title}
-                  </span>
-                  <div
-                    className={`p-2 sm:p-2.5 rounded-xl bg-gradient-to-tr ${card.color} text-white shadow-xs shrink-0`}
-                  >
-                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
-                  <h2 className="text-xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight tabular-nums">
-                    {isLoading ? "..." : card.value}
-                  </h2>
-                  <span
-                    className={`text-[10px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded-full ${
-                      card.isPositive
-                        ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20"
-                        : "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20"
-                    }`}
-                  >
-                    {card.badgeText}
-                  </span>
-                </div>
-
-                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
-                  {card.subtext}
-                </p>
-              </div>
-            );
-          })}
-        </div>
+                label={card.title}
+                value={isLoading ? "..." : card.value}
+                hint={`${card.badgeText} · ${card.subtext}`}
+                icon={card.icon}
+                tone={idx === 0 ? "dark" : idx === 1 ? "sage" : "default"}
+              />
+            ))}
+          </div>
+        )}
 
         {/* 2. Quick Access Hub to all 9 modules */}
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <LayoutGrid className="w-4 h-4 text-emerald-500" />
-                <span>{t("core_modules")}</span>
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {language === "vi"
-                  ? "Truy cập nhanh vào các tính năng quản lý và phân quyền"
-                  : "Quick access to all management modules"}
-              </p>
-            </div>
-          </div>
+          <SectionHeader
+            title={t("core_modules")}
+            subtitle={
+              language === "vi"
+                ? "Truy cập nhanh vào các tính năng quản lý và phân quyền"
+                : "Quick access to all management modules"
+            }
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {quickModules.map((item, idx) => {
               const ItemIcon = item.icon;
               return (
-                <Link
-                  key={idx}
-                  href={item.href}
-                  className="p-5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-emerald-500/40 rounded-2xl transition-all duration-200 group flex items-start justify-between shadow-xs hover:shadow-md"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center text-slate-700 dark:text-slate-300 group-hover:text-emerald-500 transition-colors shrink-0">
-                      <ItemIcon className="w-4 h-4" />
+                <Link key={idx} href={item.href} className="group block min-w-0">
+                  <Card className="h-full p-4 sm:p-5 hover:border-emerald-500/40 hover:shadow-md transition-all flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center text-slate-700 dark:text-slate-300 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors shrink-0">
+                        <ItemIcon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 text-sm truncate">
+                          {item.title}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                          {item.desc}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-bold text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 text-sm">
-                        {item.title}
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{item.desc}</p>
+                    <div className="flex flex-col items-end gap-2 shrink-0">
+                      <StatusBadge tone="neutral">{item.count}</StatusBadge>
+                      <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
                     </div>
-                  </div>
-                  <div className="flex flex-col items-end gap-2">
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                      {item.count}
-                    </span>
-                    <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-                  </div>
+                  </Card>
                 </Link>
               );
             })}
@@ -361,41 +333,35 @@ export default function AdminDashboardPage() {
 
         {/* 3. Live Audit Stream + Quick Actions */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
-          <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs min-w-0">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 border-b border-slate-100 dark:border-slate-800 pb-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-200 dark:border-emerald-500/20 shrink-0">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base truncate">
-                    {t("recent_audit_stream")}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                    {language === "vi"
-                      ? "Nhật ký thao tác quản trị mới nhất từ cơ sở dữ liệu"
-                      : "Latest administrative actions recorded in PostgreSQL"}
-                  </p>
-                </div>
-              </div>
-              <Link
-                href="/admin/audit-logs"
-                className="self-start sm:self-auto text-[11px] font-semibold px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl transition-colors"
-              >
-                {language === "vi" ? "Xem tất cả" : "View all"}
-              </Link>
-            </div>
+          <Card className="lg:col-span-2 min-w-0">
+            <SectionHeader
+              title={t("recent_audit_stream")}
+              subtitle={
+                language === "vi"
+                  ? "Nhật ký thao tác quản trị mới nhất từ cơ sở dữ liệu"
+                  : "Latest administrative actions recorded in PostgreSQL"
+              }
+              action={
+                <Link
+                  href="/admin/audit-logs"
+                  className="inline-flex items-center px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors"
+                >
+                  {language === "vi" ? "Xem tất cả" : "View all"}
+                </Link>
+              }
+            />
 
             {recentLogs.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400 dark:text-slate-500">
-                {language === "vi" ? "Chưa có nhật ký thao tác nào." : "No audit logs recorded yet."}
-              </div>
+              <EmptyState
+                icon={FileText}
+                title={language === "vi" ? "Chưa có nhật ký thao tác nào." : "No audit logs recorded yet."}
+              />
             ) : (
               <div className="space-y-2.5">
                 {recentLogs.map((log) => (
                   <div
                     key={log.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-200/60 dark:border-slate-800/60 text-xs"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/40 border border-slate-200/60 dark:border-slate-800/60 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                       <span
@@ -403,15 +369,15 @@ export default function AdminDashboardPage() {
                           log.status_code >= 400 ? "bg-rose-500" : "bg-emerald-500"
                         }`}
                       />
-                      <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-mono text-[11px] border border-indigo-200 dark:border-indigo-500/20">
+                      <StatusBadge tone="info" className="font-mono">
                         {log.action}
-                      </span>
-                      <span className="font-mono text-slate-700 dark:text-slate-300 truncate max-w-[240px] sm:max-w-none">
+                      </StatusBadge>
+                      <span className="font-mono text-slate-700 dark:text-slate-300 truncate max-w-[220px] sm:max-w-none">
                         {log.path}
                       </span>
-                      <span className="text-[11px] font-mono text-slate-400">
+                      <StatusBadge tone={log.status_code >= 400 ? "danger" : "neutral"} className="font-mono">
                         HTTP {log.status_code}
-                      </span>
+                      </StatusBadge>
                     </div>
                     <span className="text-slate-400 dark:text-slate-500 text-[11px] font-mono shrink-0">
                       {new Date(log.created_at).toLocaleString(
@@ -422,32 +388,32 @@ export default function AdminDashboardPage() {
                 ))}
               </div>
             )}
-          </div>
+          </Card>
 
           {/* Quick Actions Panel */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xs">
+          <Card className="flex flex-col justify-between">
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base mb-1">
-                {t("quick_actions")}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-                {language === "vi"
-                  ? "Thực hiện các tác vụ phổ biến với 1 nhấp chuột"
-                  : "Perform routine admin tasks with one click"}
-              </p>
+              <SectionHeader
+                title={t("quick_actions")}
+                subtitle={
+                  language === "vi"
+                    ? "Thực hiện các tác vụ phổ biến với 1 nhấp chuột"
+                    : "Perform routine admin tasks with one click"
+                }
+              />
 
               <div className="space-y-3">
                 <Link
                   href="/admin/notifications"
-                  className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-600/10 hover:bg-indigo-100 dark:hover:bg-indigo-600/20 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 transition-all font-medium text-xs"
+                  className="w-full flex items-center gap-3 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 transition-all font-semibold text-xs"
                 >
-                  <Send className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <Send className="w-4 h-4 text-emerald-700 dark:text-emerald-300" />
                   <span>{t("broadcast_btn")}</span>
                 </Link>
 
                 <Link
                   href="/admin/categories"
-                  className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 transition-all font-medium text-xs"
+                  className="w-full flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 transition-all font-medium text-xs"
                 >
                   <PlusCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <span>{t("add_category_btn")}</span>
@@ -455,22 +421,23 @@ export default function AdminDashboardPage() {
 
                 <Link
                   href="/admin/users"
-                  className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 transition-all font-medium text-xs"
+                  className="w-full flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 transition-all font-medium text-xs"
                 >
-                  <UserPlus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <UserPlus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <span>{t("create_admin_acc")}</span>
                 </Link>
 
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={handleDownloadTransactionsCsv}
-                  className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 transition-all font-medium text-xs text-left cursor-pointer"
+                  className="w-full justify-start p-3.5 rounded-2xl text-xs"
                 >
                   <FileSpreadsheet className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                   <span>
                     {language === "vi" ? "Xuất giao dịch CSV" : "Export Transactions CSV"}
                   </span>
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -481,7 +448,7 @@ export default function AdminDashboardPage() {
                   : "Technical Support: Contact Budgetly Infrastructure Team"}
               </p>
             </div>
-          </div>
+          </Card>
         </div>
       </div>
     </div>

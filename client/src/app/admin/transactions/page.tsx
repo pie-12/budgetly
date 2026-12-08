@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import Card from "@/components/ui/Card";
+import StatusBadge from "@/components/ui/StatusBadge";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import {
   api,
@@ -24,6 +29,7 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  ArrowLeftRight,
 } from "lucide-react";
 
 export default function AdminTransactionsPage() {
@@ -215,130 +221,142 @@ export default function AdminTransactionsPage() {
         )}
 
         {error && (
-          <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-2xl flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-400">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadData}>
+                {t("retry")}
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={loadData}
-              className="px-3 py-1.5 bg-rose-600 text-white rounded-lg font-semibold cursor-pointer"
-            >
-              {t("retry")}
-            </button>
-          </div>
+          </Card>
         )}
 
         {/* Toolbar */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder={
-                  language === "vi"
-                    ? "Tìm email, mô tả, lý do gắn cờ..."
-                    : "Search email, description, flag reason..."
-                }
-                value={search}
-                onChange={(e) => {
-                  setCurrentPage(1);
-                  setSearch(e.target.value);
-                }}
-                className="w-full min-h-[40px] pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
-              />
+        <Card className="p-3.5 sm:p-4">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+              <div className="relative flex-1 sm:max-w-xs">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder={
+                    language === "vi"
+                      ? "Tìm email, mô tả, lý do gắn cờ..."
+                      : "Search email, description, flag reason..."
+                  }
+                  value={search}
+                  onChange={(e) => {
+                    setCurrentPage(1);
+                    setSearch(e.target.value);
+                  }}
+                  className="w-full min-h-[40px] pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
+                />
+              </div>
+
+              <div className="hidden md:flex items-center gap-2.5">
+                <select
+                  value={typeFilter}
+                  onChange={(e) =>
+                    setTypeFilter(e.target.value as "All" | "INCOME" | "EXPENSE")
+                  }
+                  className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+                >
+                  <option value="All">
+                    {language === "vi" ? "Tất cả loại (Thu & Chi)" : "All types"}
+                  </option>
+                  <option value="EXPENSE">{t("expense")}</option>
+                  <option value="INCOME">{t("income")}</option>
+                </select>
+
+                <select
+                  value={flagFilter}
+                  onChange={(e) => {
+                    setCurrentPage(1);
+                    setFlagFilter(e.target.value as "All" | "Flagged" | "Normal");
+                  }}
+                  className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+                >
+                  <option value="All">
+                    {language === "vi" ? "Tất cả trạng thái cờ" : "All flag statuses"}
+                  </option>
+                  <option value="Flagged">{language === "vi" ? "Đang gắn cờ" : "Flagged"}</option>
+                  <option value="Normal">{language === "vi" ? "Bình thường" : "Normal"}</option>
+                </select>
+              </div>
             </div>
 
-            <div className="hidden md:flex items-center gap-2.5">
-              <select
-                value={typeFilter}
-                onChange={(e) =>
-                  setTypeFilter(e.target.value as "All" | "INCOME" | "EXPENSE")
-                }
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
-              >
-                <option value="All">
-                  {language === "vi" ? "Tất cả loại (Thu & Chi)" : "All types"}
-                </option>
-                <option value="EXPENSE">{t("expense")}</option>
-                <option value="INCOME">{t("income")}</option>
-              </select>
-
-              <select
-                value={flagFilter}
-                onChange={(e) => {
-                  setCurrentPage(1);
-                  setFlagFilter(e.target.value as "All" | "Flagged" | "Normal");
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setDraftTypeFilter(typeFilter);
+                  setDraftFlagFilter(flagFilter);
+                  setIsMobileFilterOpen(true);
                 }}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+                className="md:hidden min-h-[40px]"
               >
-                <option value="All">
-                  {language === "vi" ? "Tất cả trạng thái cờ" : "All flag statuses"}
-                </option>
-                <option value="Flagged">{language === "vi" ? "Đang gắn cờ" : "Flagged"}</option>
-                <option value="Normal">{language === "vi" ? "Bình thường" : "Normal"}</option>
-              </select>
+                <Filter className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>{t("filter_btn")}</span>
+                {activeFilterCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={loadData}
+                disabled={isLoading}
+                aria-label={t("refresh")}
+                className="min-h-[40px] px-3"
+              >
+                <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleExportCSV}
+                disabled={isExporting}
+                className="flex-1 md:flex-initial min-h-[40px] px-4 shrink-0"
+              >
+                {isExporting ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                ) : (
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                )}
+                <span>{language === "vi" ? "Xuất CSV" : "Export CSV"}</span>
+              </Button>
             </div>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setDraftTypeFilter(typeFilter);
-                setDraftFlagFilter(flagFilter);
-                setIsMobileFilterOpen(true);
-              }}
-              className="md:hidden min-h-[40px] px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Filter className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>{t("filter_btn")}</span>
-              {activeFilterCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={loadData}
-              disabled={isLoading}
-              aria-label={t("refresh")}
-              className="min-h-[40px] px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              disabled={isExporting}
-              className="flex-1 md:flex-initial min-h-[40px] flex items-center justify-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-all shrink-0 cursor-pointer active:scale-95"
-            >
-              {isExporting ? (
-                <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-              ) : (
-                <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              )}
-              <span>{language === "vi" ? "Xuất CSV" : "Export CSV"}</span>
-            </button>
-          </div>
-        </div>
+        </Card>
 
         {isLoading ? (
-          <div className="h-56 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs gap-2 animate-pulse">
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-            <span>{t("loading")}</span>
+          <div className="space-y-3">
+            {[0, 1, 2, 3].map((idx) => (
+              <Skeleton key={idx} className="h-24 rounded-3xl" />
+            ))}
           </div>
         ) : displayedTransactions.length === 0 ? (
-          <div className="h-44 flex flex-col items-center justify-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 text-xs">
-            {language === "vi"
-              ? "Không tìm thấy giao dịch phù hợp."
-              : "No matching transactions found."}
-          </div>
+          <Card>
+            <EmptyState
+              icon={ArrowLeftRight}
+              title={
+                language === "vi"
+                  ? "Không tìm thấy giao dịch phù hợp."
+                  : "No matching transactions found."
+              }
+            />
+          </Card>
         ) : (
           <>
             {/* Mobile Transaction Card List */}
@@ -347,10 +365,7 @@ export default function AdminTransactionsPage() {
                 const amt = toNumber(tx.amount);
                 const isIncome = tx.type === "INCOME";
                 return (
-                  <div
-                    key={tx.id}
-                    className="p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs space-y-3"
-                  >
+                  <Card key={tx.id} className="p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -383,18 +398,16 @@ export default function AdminTransactionsPage() {
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                        <StatusBadge tone="neutral">
                           {formatCategoryName(tx.category_name || "Miscellaneous", language)}
-                        </span>
+                        </StatusBadge>
                         {tx.is_flagged ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30">
+                          <StatusBadge tone="danger">
                             <AlertTriangle className="w-3 h-3" />
                             {language === "vi" ? "Gắn cờ" : "Flagged"}
-                          </span>
+                          </StatusBadge>
                         ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
-                            {t("normal")}
-                          </span>
+                          <StatusBadge tone="success">{t("normal")}</StatusBadge>
                         )}
                       </div>
 
@@ -421,13 +434,13 @@ export default function AdminTransactionsPage() {
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </Card>
                 );
               })}
             </div>
 
             {/* Desktop Transactions Table */}
-            <div className="hidden md:block bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            <Card padded={false} className="hidden md:block overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                   <thead className="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -468,15 +481,15 @@ export default function AdminTransactionsPage() {
                           </td>
 
                           <td className="px-6 py-4">
-                            <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                            <StatusBadge tone="neutral">
                               {formatCategoryName(tx.category_name || "Miscellaneous", language)}
-                            </span>
+                            </StatusBadge>
                             <span className="ml-1.5 text-[10px] font-mono text-slate-400">
                               {tx.input_method}
                             </span>
                           </td>
 
-                          <td className="px-6 py-4 font-mono font-bold text-sm">
+                          <td className="px-6 py-4 font-mono font-bold text-sm tabular-nums">
                             <span
                               className={
                                 isIncome
@@ -495,14 +508,12 @@ export default function AdminTransactionsPage() {
 
                           <td className="px-6 py-4">
                             {tx.is_flagged ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30">
-                                <AlertTriangle className="w-3.5 h-3.5" />
+                              <StatusBadge tone="danger">
+                                <AlertTriangle className="w-3 h-3" />
                                 {language === "vi" ? "Đã gắn cờ" : "Flagged"}
-                              </span>
+                              </StatusBadge>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
-                                {t("normal")}
-                              </span>
+                              <StatusBadge tone="success">{t("normal")}</StatusBadge>
                             )}
                           </td>
 
@@ -549,32 +560,36 @@ export default function AdminTransactionsPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
 
             {meta && meta.pages > 1 && (
-              <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage <= 1}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 disabled:opacity-40 font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>{t("previous_page")}</span>
-                </button>
-                <span className="font-mono text-slate-500">
-                  {t("page_label")} {meta.page} / {meta.pages} ({meta.total})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(meta.pages, p + 1))}
-                  disabled={currentPage >= meta.pages}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 disabled:opacity-40 font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer"
-                >
-                  <span>{t("next_page")}</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+              <Card className="p-3.5">
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage <= 1}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>{t("previous_page")}</span>
+                  </Button>
+                  <span className="font-mono text-slate-500">
+                    {t("page_label")} {meta.page} / {meta.pages} ({meta.total})
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setCurrentPage((p) => Math.min(meta.pages, p + 1))}
+                    disabled={currentPage >= meta.pages}
+                  >
+                    <span>{t("next_page")}</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </div>
+              </Card>
             )}
           </>
         )}

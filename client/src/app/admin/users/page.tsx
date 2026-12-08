@@ -3,6 +3,12 @@
 import { useState, useEffect, useCallback } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import Card from "@/components/ui/Card";
+import StatCard from "@/components/ui/StatCard";
+import StatusBadge from "@/components/ui/StatusBadge";
+import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
+import Button from "@/components/ui/Button";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, getErrorMessage, AdminUser } from "@/services/api";
 import {
@@ -384,175 +390,155 @@ export default function AdminUsersPage() {
 
         {/* Error state */}
         {error && (
-          <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-400">
-            <div className="flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          <Card className="p-4 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={loadUsersFromDatabase} className="self-start sm:self-auto">
+                {t("retry")}
+              </Button>
             </div>
-            <button
-              onClick={loadUsersFromDatabase}
-              className="self-start sm:self-auto px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg font-semibold shrink-0 cursor-pointer"
-            >
-              {t("retry")}
-            </button>
-          </div>
+          </Card>
         )}
 
         {/* Stats Summary Bar */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="p-3.5 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl flex items-center justify-between gap-2 shadow-xs">
-            <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
-                {language === "vi" ? "Tổng người dùng" : "Total Users"}
-              </p>
-              <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
-                {isLoading ? "..." : users.length}
-              </h3>
-            </div>
-            <div className="p-2.5 sm:p-3 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-xl border border-blue-200 dark:border-blue-500/20 shrink-0">
-              <UsersIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-            </div>
-          </div>
-
-          <div className="p-3.5 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl flex items-center justify-between gap-2 shadow-xs">
-            <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
-                {language === "vi" ? "Đang hoạt động" : "Active Users"}
-              </p>
-              <h3 className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-                {isLoading ? "..." : users.filter((u) => u.status === "Active").length}
-              </h3>
-            </div>
-            <div className="p-2.5 sm:p-3 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-200 dark:border-emerald-500/20 shrink-0">
-              <UserCheck className="w-4 h-4 sm:w-5 sm:h-5" />
-            </div>
-          </div>
-
-          <div className="p-3.5 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl flex items-center justify-between gap-2 shadow-xs">
-            <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
-                {language === "vi" ? "Quản trị viên" : "Administrators"}
-              </p>
-              <h3 className="text-xl sm:text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
-                {isLoading ? "..." : users.filter((u) => u.role === "Super Admin" || u.role === "Admin").length}
-              </h3>
-            </div>
-            <div className="p-2.5 sm:p-3 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-xl border border-indigo-200 dark:border-indigo-500/20 shrink-0">
-              <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
-            </div>
-          </div>
-
-          <div className="p-3.5 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl flex items-center justify-between gap-2 shadow-xs">
-            <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
-                {language === "vi" ? "Tài khoản đang khóa" : "Suspended"}
-              </p>
-              <h3 className="text-xl sm:text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
-                {isLoading ? "..." : users.filter((u) => u.status === "Suspended").length}
-              </h3>
-            </div>
-            <div className="p-2.5 sm:p-3 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-xl border border-rose-200 dark:border-rose-500/20 shrink-0">
-              <UserX className="w-4 h-4 sm:w-5 sm:h-5" />
-            </div>
-          </div>
+          <StatCard
+            label={language === "vi" ? "Tổng người dùng" : "Total Users"}
+            value={isLoading ? "..." : String(users.length)}
+            icon={UsersIcon}
+            tone="dark"
+          />
+          <StatCard
+            label={language === "vi" ? "Đang hoạt động" : "Active Users"}
+            value={isLoading ? "..." : String(users.filter((u) => u.status === "Active").length)}
+            icon={UserCheck}
+            tone="sage"
+          />
+          <StatCard
+            label={language === "vi" ? "Quản trị viên" : "Administrators"}
+            value={
+              isLoading
+                ? "..."
+                : String(users.filter((u) => u.role === "Super Admin" || u.role === "Admin").length)
+            }
+            icon={Crown}
+          />
+          <StatCard
+            label={language === "vi" ? "Tài khoản đang khóa" : "Suspended"}
+            value={isLoading ? "..." : String(users.filter((u) => u.status === "Suspended").length)}
+            icon={UserX}
+          />
         </div>
 
         {/* Search & Filter Toolbar */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder={language === "vi" ? "Tìm theo tên, email, UUID..." : "Search name, email, UUID..."}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full min-h-[40px] pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
-              />
+        <Card className="p-3.5 sm:p-4">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+              <div className="relative flex-1 sm:max-w-xs">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder={language === "vi" ? "Tìm theo tên, email, UUID..." : "Search name, email, UUID..."}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full min-h-[40px] pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
+                />
+              </div>
+
+              {/* Desktop selects */}
+              <div className="hidden md:flex items-center gap-2.5">
+                <select
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value)}
+                  className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+                >
+                  <option value="All">{language === "vi" ? "Tất cả vai trò" : "All roles"}</option>
+                  <option value="Super Admin">Super Admin</option>
+                  <option value="Admin">Admin</option>
+                  <option value="Premium User">Premium User</option>
+                  <option value="Free User">Free User</option>
+                </select>
+
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+                >
+                  <option value="All">{language === "vi" ? "Tất cả trạng thái" : "All statuses"}</option>
+                  <option value="Active">{language === "vi" ? "Hoạt động" : "Active"}</option>
+                  <option value="Suspended">{language === "vi" ? "Bị khóa" : "Suspended"}</option>
+                </select>
+              </div>
             </div>
 
-            {/* Desktop selects */}
-            <div className="hidden md:flex items-center gap-2.5">
-              <select
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setDraftRoleFilter(roleFilter);
+                  setDraftStatusFilter(statusFilter);
+                  setIsMobileFilterOpen(true);
+                }}
+                className="md:hidden min-h-[40px]"
               >
-                <option value="All">{language === "vi" ? "Tất cả vai trò" : "All roles"}</option>
-                <option value="Super Admin">Super Admin</option>
-                <option value="Admin">Admin</option>
-                <option value="Premium User">Premium User</option>
-                <option value="Free User">Free User</option>
-              </select>
+                <Filter className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>{t("filter_btn")}</span>
+                {activeFilterCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </Button>
 
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={loadUsersFromDatabase}
+                disabled={isLoading}
+                aria-label={t("refresh")}
+                className="min-w-[40px] min-h-[40px] px-3"
+                title={t("refresh")}
               >
-                <option value="All">{language === "vi" ? "Tất cả trạng thái" : "All statuses"}</option>
-                <option value="Active">{language === "vi" ? "Hoạt động" : "Active"}</option>
-                <option value="Suspended">{language === "vi" ? "Bị khóa" : "Suspended"}</option>
-              </select>
+                <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setIsAddModalOpen(true)}
+                className="flex-1 md:flex-initial min-h-[40px] px-4 shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{language === "vi" ? "Thêm người dùng" : "Add New User"}</span>
+              </Button>
             </div>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setDraftRoleFilter(roleFilter);
-                setDraftStatusFilter(statusFilter);
-                setIsMobileFilterOpen(true);
-              }}
-              className="md:hidden min-h-[40px] px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Filter className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>{t("filter_btn")}</span>
-              {activeFilterCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={loadUsersFromDatabase}
-              disabled={isLoading}
-              aria-label={t("refresh")}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs transition-colors cursor-pointer shrink-0"
-              title={t("refresh")}
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-            </button>
-
-            <button
-              onClick={() => setIsAddModalOpen(true)}
-              className="flex-1 md:flex-initial min-h-[40px] flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-xs transition-all shrink-0 cursor-pointer active:scale-95"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{language === "vi" ? "Thêm người dùng" : "Add New User"}</span>
-            </button>
-          </div>
-        </div>
+        </Card>
 
         {/* Mobile Card List (md:hidden) */}
         <div className="md:hidden space-y-3">
           {isLoading ? (
-            <div className="p-10 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl flex flex-col items-center justify-center gap-2 text-xs text-slate-400">
-              <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
-              <span>{language === "vi" ? "Đang tải dữ liệu từ PostgreSQL..." : "Loading accounts from PostgreSQL..."}</span>
+            <div className="space-y-3">
+              {[0, 1, 2].map((idx) => (
+                <Skeleton key={idx} className="h-32 rounded-3xl" />
+              ))}
             </div>
           ) : filteredUsers.length === 0 ? (
-            <div className="p-8 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl text-center text-xs text-slate-400">
-              {language === "vi" ? "Không tìm thấy người dùng phù hợp." : "No users match the current filters."}
-            </div>
+            <Card>
+              <EmptyState
+                icon={UsersIcon}
+                title={language === "vi" ? "Không tìm thấy người dùng phù hợp." : "No users match the current filters."}
+              />
+            </Card>
           ) : (
             filteredUsers.map((u) => (
-              <div
-                key={u.id}
-                className="p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs space-y-3"
-              >
+              <Card key={u.id} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div
@@ -570,29 +556,23 @@ export default function AdminUsersPage() {
                       </p>
                     </div>
                   </div>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${
-                      u.status === "Active"
-                        ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20"
-                        : "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/20"
-                    }`}
-                  >
+                  <StatusBadge tone={u.status === "Active" ? "success" : "danger"}>
                     {u.status === "Active" ? (language === "vi" ? "Hoạt động" : "Active") : (language === "vi" ? "Bị khóa" : "Suspended")}
-                  </span>
+                  </StatusBadge>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <span
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold border ${
+                  <StatusBadge
+                    tone={
                       u.role === "Super Admin"
-                        ? "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/40"
+                        ? "info"
                         : u.role === "Admin"
-                        ? "bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/40"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-                    }`}
+                        ? "warning"
+                        : "neutral"
+                    }
                   >
                     {u.role}
-                  </span>
+                  </StatusBadge>
 
                   <span className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {u.balance.toLocaleString("vi-VN")} ₫
@@ -671,13 +651,13 @@ export default function AdminUsersPage() {
                     </button>
                   </div>
                 </div>
-              </div>
+              </Card>
             ))
           )}
         </div>
 
         {/* Desktop Users Table (hidden md:block) */}
-        <div className="hidden md:block bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+        <Card padded={false} className="hidden md:block overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -703,8 +683,11 @@ export default function AdminUsersPage() {
                   </tr>
                 ) : filteredUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="text-center py-12 text-slate-400 dark:text-slate-500 text-sm">
-                      {language === "vi" ? "Không tìm thấy người dùng phù hợp." : "No users match the current filters."}
+                    <td colSpan={7} className="py-6">
+                      <EmptyState
+                        icon={UsersIcon}
+                        title={language === "vi" ? "Không tìm thấy người dùng phù hợp." : "No users match the current filters."}
+                      />
                     </td>
                   </tr>
                 ) : (
@@ -733,41 +716,33 @@ export default function AdminUsersPage() {
                       </td>
 
                       <td className="px-6 py-4">
-                        <span
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                        <StatusBadge
+                          tone={
                             u.role === "Super Admin"
-                              ? "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/40"
+                              ? "info"
                               : u.role === "Admin"
-                              ? "bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/40"
-                              : u.role === "Premium User"
-                              ? "bg-purple-50 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-500/40"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-                          }`}
+                              ? "warning"
+                              : "neutral"
+                          }
                         >
                           {u.role}
-                        </span>
+                        </StatusBadge>
                       </td>
 
                       <td className="px-6 py-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
-                            u.status === "Active"
-                              ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20"
-                              : "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/20"
-                          }`}
-                        >
+                        <StatusBadge tone={u.status === "Active" ? "success" : "danger"}>
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
                               u.status === "Active" ? "bg-emerald-500" : "bg-rose-500"
                             }`}
-                          ></span>
+                          />
                           {u.status === "Active"
                             ? (language === "vi" ? "Hoạt động" : "Active")
                             : (language === "vi" ? "Bị khóa" : "Suspended")}
-                        </span>
+                        </StatusBadge>
                       </td>
 
-                      <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-200">
+                      <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
                         {u.balance.toLocaleString("vi-VN")} ₫
                       </td>
 
@@ -850,7 +825,7 @@ export default function AdminUsersPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* Mobile Filter Bottom Sheet */}
