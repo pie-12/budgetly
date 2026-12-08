@@ -20,7 +20,7 @@ Budgetly là nền tảng web giúp cá nhân quản lý dòng tiền đa ví, p
 - **Ngân sách & Cảnh báo `[Đã hoàn thành]`:** Thiết lập/cập nhật hạn mức chi tiêu tháng theo danh mục, theo dõi tiến độ (`Trong tầm kiểm soát`, `Sắp chạm hạn mức >= 85%`, `Vượt mức >= 100%`) và xóa ngân sách.
 - **Phân tích & Dự báo AI `[Đã hoàn thành]`:** Tổng hợp Thu/Chi tháng, phân bổ chi tiêu theo danh mục (Donut chart), xu hướng dòng tiền theo ngày/tháng (`/analytics/timeseries`), dự báo tổng chi cuối tháng theo số ngày thực của tháng (`/ai/forecast`) và phát hiện chi tiêu bất thường theo Z-score 6 tháng (`/ai/insights`).
 - **Hộp thư Thông báo `[Đã hoàn thành]`:** Xem số lượng thông báo chưa đọc và chi tiết thông báo broadcast từ quản trị viên qua chuông thông báo, hỗ trợ đánh dấu đã đọc từng tin hoặc tất cả.
-- **Tự động điều hướng Bảo trì `[Chưa hoàn thành]`:** Tự động chuyển hướng người dùng thường sang màn hình `/maintenance` khi hệ thống bật `maintenance_mode` qua `GET /api/v1/system/status`.
+- **Tự động điều hướng Bảo trì `[Đã hoàn thành]`:** Tự động chuyển hướng người dùng thường sang màn hình `/maintenance` qua `UserShell` + `GET /api/v1/system/status` và chặn API người dùng bằng `HTTP 503` từ `MaintenanceMiddleware` khi bật `maintenance_mode`, trong khi tài khoản Admin vẫn truy cập và tắt chế độ bảo trì bình thường tại `/admin/settings`.
 - **Quên mật khẩu, Nhập liệu Giọng nói & 2FA `[Chưa hoàn thành]`:** Khôi phục mật khẩu qua email SMTP, nhập chi tiêu bằng micro/giọng nói và xác thực 2FA cho tài khoản.
 
 ### 1.2. Phân hệ Quản trị (Admin Portal)
@@ -75,7 +75,8 @@ Budgetly là nền tảng web giúp cá nhân quản lý dòng tiền đa ví, p
   2. Chọn ảnh hóa đơn -> `POST /ai/scan-receipt` (multipart/form-data <= 5MB) -> `server` chuyển sang `ai_engine` `/ai/ocr-receipt` (Gemini Vision OCR + fallback demo) -> điền vào form xác nhận để người dùng kiểm tra rồi gọi `POST /transactions`.
 - **Luồng Admin RBAC & Khóa tài khoản `[Đã hoàn thành]`:** Admin thay đổi ma trận quyền tại `/admin/roles` -> `PUT /admin/roles` lưu DB và làm mới cache phân quyền. Khi admin khóa một user qua `PATCH /admin/users/{id}/status`, backend từ chối cấp token mới và chặn ngay mọi request cũ của user đó; hệ thống chặn tự khóa hoặc hạ quyền admin cuối cùng đang hoạt động (`HTTP 400`).
 - **Luồng thông báo Admin → User `[Đã hoàn thành]`:** Admin gửi thông báo qua `POST /admin/notifications` -> người dùng thuộc nhóm `ALL` (hoặc `ADMIN`) thấy số đếm đỏ trên `NotificationBell` qua `GET /notifications/unread-count`, mở popover xem và bấm để gọi `POST /notifications/{id}/read`.
-- **Luồng bảo trì & cài đặt chưa khép kín `[Chưa hoàn thành]`:** Admin đã có thể bật `maintenance_mode` ở `/admin/settings` và kiểm tra trạng thái ở `/maintenance`, nhưng app User chưa tự động chặn/chuyển hướng khi tải trang, và `two_factor_required` / `smtp_*` chưa kích hoạt luồng OTP/Email thực tế.
+- **Luồng thực thi Chế độ Bảo trì (`Maintenance Enforcement`) `[Đã hoàn thành]`:** Khi Admin bật `maintenance_mode` ở `/admin/settings`, `MaintenanceMiddleware` trên backend trả `503 Service Unavailable` cho mọi API người dùng thường (giữ `/system/status`, `/health`, `/auth/login`, `/auth/me`, `/admin/*` và phiên Admin), đồng thời `UserShell` tự động điều hướng người dùng không phải Admin sang `/maintenance` và khôi phục truy cập ngay khi Admin tắt chế độ bảo trì.
+- **Luồng Email SMTP & 2FA chưa kích hoạt thực tế `[Chưa hoàn thành]`:** `two_factor_required` và cấu hình `smtp_*` đã lưu được vào DB nhưng chưa kích hoạt luồng gửi Email quên mật khẩu và xác thực mã OTP 2FA thực tế.
 
 ---
 

@@ -1,9 +1,19 @@
 from contextlib import asynccontextmanager
+import uuid
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 from server.core.audit import AuditMiddleware
+from server.core.deps import ADMIN_EMAILS
+from server.core.security import decode_access_token
 from server.db.init_db import init_db
-from server.db.session import DB_DIALECT, DATABASE_FALLBACK, check_database
+from server.db.session import DB_DIALECT, DATABASE_FALLBACK, SessionLocal, check_database, get_db
+from server.models.system_setting import SystemSetting
+from server.models.user import User
+from server.schemas.common import APIResponse
+from server.services.rbac import is_admin_role
+from server.services.system_settings import DEFAULT_SETTINGS, parse_bool
 from server.routers import (
     auth,
     users,
@@ -30,7 +40,108 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS configuration
+MAINTENANCE_EXEMPT_PATHS = {
+    "/",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+    "/api/v1/system/status",
+    "/api/v1/health",
+    "/api/v1/auth/login",
+    "/api/v1/auth/me",
+}
+
+
+def _open_request_db(target_app: FastAPI):
+    override = target_app.dependency_overrides.get(get_db)
+    if override is not None:
+        gen = override()
+        return next(gen), gen
+    return SessionLocal(), None
+
+
+def _close_request_db(db, gen) -> None:
+    if gen is not None:
+        gen.close()
+    elif db is not None:
+        db.close()
+
+
+def is_maintenance_exempt_path(path: str, method: str) -> bool:
+    """Routes that remain reachable during maintenance (health, login, status, admin)."""
+    if method.upper() == "OPTIONS":
+        return True
+    if path in MAINTENANCE_EXEMPT_PATHS:
+        return True
+    if path.startswith("/api/v1/admin"):
+        return True
+    return False
+
+
+def read_maintenance_mode(target_app: FastAPI) -> bool:
+    """Safely resolve the global ``maintenance_mode`` flag from system settings."""
+    db = None
+    gen = None
+    try:
+        db, gen = _open_request_db(target_app)
+        row = db.query(SystemSetting).filter(SystemSetting.key == "maintenance_mode").first()
+        return parse_bool(row.value if row else DEFAULT_SETTINGS["maintenance_mode"])
+    except Exception:
+        return False
+    finally:
+        _close_request_db(db, gen)
+
+
+def _request_is_active_admin(request, target_app: FastAPI) -> bool:
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("bearer "):
+        return False
+
+    payload = decode_access_token(header.split(" ", 1)[1].strip())
+    if not payload or not payload.get("sub"):
+        return False
+
+    try:
+        user_uuid = uuid.UUID(str(payload["sub"]))
+    except ValueError:
+        return False
+
+    db = None
+    gen = None
+    try:
+        db, gen = _open_request_db(target_app)
+        user = db.query(User).filter(User.id == user_uuid).first()
+        if not user or not getattr(user, "is_active", True):
+            return False
+        email_match = bool(user.email) and user.email.lower().strip() in ADMIN_EMAILS
+        return is_admin_role(getattr(user, "role", None)) or email_match
+    except Exception:
+        return False
+    finally:
+        _close_request_db(db, gen)
+
+
+class MaintenanceMiddleware(BaseHTTPMiddleware):
+    """Block non-admin user endpoints with HTTP 503 while maintenance_mode is enabled."""
+
+    async def dispatch(self, request, call_next):
+        if (
+            not is_maintenance_exempt_path(request.url.path, request.method)
+            and read_maintenance_mode(request.app)
+            and not _request_is_active_admin(request, request.app)
+        ):
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={"detail": "System is currently under maintenance. Please try again later."},
+            )
+        return await call_next(request)
+
+
+# Register API v1 Routers
+API_V1_PREFIX = "/api/v1"
+app.add_middleware(AuditMiddleware)
+app.add_middleware(MaintenanceMiddleware)
+# Registered last so CORS headers still wrap early 503 maintenance responses.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -38,10 +149,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Register API v1 Routers
-API_V1_PREFIX = "/api/v1"
-app.add_middleware(AuditMiddleware)
 app.include_router(auth.router, prefix=API_V1_PREFIX)
 app.include_router(users.router, prefix=API_V1_PREFIX)
 app.include_router(wallets.router, prefix=API_V1_PREFIX)
@@ -70,24 +177,7 @@ def system_status():
     endpoint stays usable while the rest of the app is being put into
     maintenance.
     """
-    from server.db.session import SessionLocal
-    from server.models.system_setting import SystemSetting
-    from server.schemas.common import APIResponse
-    from server.services.system_settings import DEFAULT_SETTINGS, parse_bool
-
-    maintenance = False
-    try:
-        session = SessionLocal()
-        try:
-            row = session.query(SystemSetting).filter(
-                SystemSetting.key == "maintenance_mode"
-            ).first()
-            maintenance = parse_bool(row.value if row else DEFAULT_SETTINGS["maintenance_mode"])
-        finally:
-            session.close()
-    except Exception:
-        # A missing table must not make the status endpoint fail; the app is up.
-        maintenance = False
+    maintenance = read_maintenance_mode(app)
 
     return APIResponse(
         data={

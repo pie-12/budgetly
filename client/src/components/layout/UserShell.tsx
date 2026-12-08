@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import AddTransactionModal from "@/components/modals/AddTransactionModal";
 import OCRScanModal from "@/components/modals/OCRScanModal";
+import { useAuth } from "@/context/AuthContext";
 import { api, ApiCategory, ApiWallet } from "@/services/api";
 
 interface UserShellProps {
@@ -23,11 +26,44 @@ export default function UserShell({
   categories,
   onTransactionCreated,
 }: UserShellProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { isLoading: authLoading, isAdmin } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isOCRModalOpen, setIsOCRModalOpen] = useState(false);
   const [fetchedWallets, setFetchedWallets] = useState<ApiWallet[]>([]);
   const [fetchedCategories, setFetchedCategories] = useState<ApiCategory[]>([]);
+  const [isMaintenanceAllowed, setIsMaintenanceAllowed] = useState(false);
+
+  const isExemptRoute =
+    pathname.startsWith("/maintenance") ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/admin");
+
+  useEffect(() => {
+    if (authLoading || isExemptRoute) return;
+
+    let cancelled = false;
+    api
+      .getSystemStatus()
+      .then((res) => {
+        if (cancelled) return;
+        if (res.data.maintenance_mode && !isAdmin) {
+          setIsMaintenanceAllowed(false);
+          router.replace("/maintenance");
+        } else {
+          setIsMaintenanceAllowed(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setIsMaintenanceAllowed(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, isAdmin, isExemptRoute, router]);
 
   const ensureModalOptions = useCallback(async () => {
     const needWallets = !wallets || wallets.length === 0;
@@ -58,6 +94,14 @@ export default function UserShell({
 
   const activeWallets = wallets && wallets.length > 0 ? wallets : fetchedWallets;
   const activeCategories = categories && categories.length > 0 ? categories : fetchedCategories;
+
+  if (!isExemptRoute && !isMaintenanceAllowed) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
+        <Loader2 className="w-7 h-7 animate-spin text-emerald-600" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 transition-colors duration-200">

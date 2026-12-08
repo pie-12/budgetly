@@ -34,6 +34,7 @@ class UserResponse(BaseModel):
     id: str
     email: str
     full_name: Optional[str] = None
+    role: str = "user"
     created_at: datetime
 
     class Config:
