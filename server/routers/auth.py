@@ -85,6 +85,7 @@ def register(req: RegisterRequest, db: Session = Depends(get_db)):
         id=str(new_user.id),
         email=new_user.email,
         full_name=new_user.full_name,
+        role=getattr(new_user, "role", "user") or "user",
         created_at=new_user.created_at
     )
 
@@ -123,6 +124,7 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
         id=str(user.id),
         email=user.email,
         full_name=user.full_name,
+        role=getattr(user, "role", "user") or "user",
         created_at=user.created_at
     )
 
@@ -144,6 +146,7 @@ def get_me(current_user: User = Depends(get_current_user)):
             id=str(current_user.id),
             email=current_user.email,
             full_name=current_user.full_name,
+            role=getattr(current_user, "role", "user") or "user",
             created_at=current_user.created_at
         ),
         message="Current user profile retrieved successfully"
@@ -173,6 +176,7 @@ def update_profile(
             id=str(current_user.id),
             email=current_user.email,
             full_name=current_user.full_name,
+            role=getattr(current_user, "role", "user") or "user",
             created_at=current_user.created_at
         ),
         message="Profile updated successfully."

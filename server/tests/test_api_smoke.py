@@ -6,10 +6,20 @@ exercise routing, the auth guards and the public status contract.
 """
 
 import unittest
+from unittest.mock import patch
+import uuid
 
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from server.core.security import create_access_token, hash_password
+from server.db.base import Base
+from server.db.session import get_db
 from server.main import app
+from server.models.system_setting import SystemSetting
+from server.models.user import User
 
 
 class ApiSmokeTests(unittest.TestCase):
@@ -70,6 +80,107 @@ class ApiSmokeTests(unittest.TestCase):
 
     def test_unknown_route_is_404(self):
         self.assertEqual(self.client.get("/api/v1/does-not-exist").status_code, 404)
+
+
+class MaintenanceEnforcementTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(self.engine)
+        self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
+
+        def override_get_db():
+            db = self.SessionLocal()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+        self.audit_patch = patch("server.core.audit.SessionLocal", self.SessionLocal)
+        self.audit_patch.start()
+        self.client = TestClient(app)
+
+        db = self.SessionLocal()
+        try:
+            self.admin_email = "ops-admin@budgetly.test"
+            self.user_email = "member@budgetly.test"
+            admin_user = User(
+                id=uuid.uuid4(),
+                email=self.admin_email,
+                password_hash=hash_password("AdminPass123"),
+                full_name="Ops Admin",
+                role="admin",
+                is_active=True,
+            )
+            regular_user = User(
+                id=uuid.uuid4(),
+                email=self.user_email,
+                password_hash=hash_password("UserPass123"),
+                full_name="Regular Member",
+                role="user",
+                is_active=True,
+            )
+            db.add_all([
+                admin_user,
+                regular_user,
+                SystemSetting(key="maintenance_mode", value="true"),
+            ])
+            db.commit()
+            self.admin_headers = {"Authorization": f"Bearer {create_access_token({'sub': str(admin_user.id)})}"}
+            self.user_headers = {"Authorization": f"Bearer {create_access_token({'sub': str(regular_user.id)})}"}
+        finally:
+            db.close()
+
+    def tearDown(self):
+        self.audit_patch.stop()
+        app.dependency_overrides.clear()
+        self.engine.dispose()
+
+    def test_blocks_regular_user_and_unauthenticated_user_apis_with_503(self):
+        for path in ("/api/v1/transactions", "/api/v1/wallets", "/api/v1/budgets"):
+            with self.subTest(path=path):
+                res_anon = self.client.get(path)
+                self.assertEqual(res_anon.status_code, 503, path)
+                res_user = self.client.get(path, headers=self.user_headers)
+                self.assertEqual(res_user.status_code, 503, path)
+                self.assertIn("maintenance", res_user.json()["detail"].lower())
+
+    def test_exempt_endpoints_and_admin_remain_accessible_during_maintenance(self):
+        status_res = self.client.get("/api/v1/system/status")
+        self.assertEqual(status_res.status_code, 200)
+        self.assertTrue(status_res.json()["data"]["maintenance_mode"])
+
+        self.assertEqual(self.client.get("/api/v1/health").status_code, 200)
+
+        login_res = self.client.post(
+            "/api/v1/auth/login",
+            json={"email": self.admin_email, "password": "AdminPass123"},
+        )
+        self.assertEqual(login_res.status_code, 200)
+        self.assertEqual(login_res.json()["data"]["user"]["role"], "admin")
+
+        self.assertEqual(self.client.get("/api/v1/auth/me", headers=self.user_headers).status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/admin/overview", headers=self.user_headers).status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/admin/overview", headers=self.admin_headers).status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/transactions", headers=self.admin_headers).status_code, 200)
+
+    def test_disabling_maintenance_restores_user_access(self):
+        self.assertEqual(self.client.get("/api/v1/transactions", headers=self.user_headers).status_code, 503)
+
+        turn_off = self.client.put(
+            "/api/v1/admin/settings",
+            json={"settings": {"maintenance_mode": False}},
+            headers=self.admin_headers,
+        )
+        self.assertEqual(turn_off.status_code, 200)
+        self.assertEqual(turn_off.json()["data"]["settings"]["maintenance_mode"], "false")
+
+        self.assertFalse(self.client.get("/api/v1/system/status").json()["data"]["maintenance_mode"])
+        self.assertEqual(self.client.get("/api/v1/transactions", headers=self.user_headers).status_code, 200)
 
 
 if __name__ == "__main__":

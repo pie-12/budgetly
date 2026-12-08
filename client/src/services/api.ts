@@ -460,6 +460,22 @@ async function rawFetch(path: string, init?: RequestInit): Promise<Response> {
     throw new Error("Your session has expired. Please sign in again.");
   }
 
+  if (
+    response.status === 503 &&
+    typeof window !== "undefined" &&
+    !path.startsWith("/system/status") &&
+    !path.startsWith("/health")
+  ) {
+    const currentPath = window.location.pathname;
+    if (
+      !currentPath.startsWith("/maintenance") &&
+      !currentPath.startsWith("/admin") &&
+      !currentPath.startsWith("/login")
+    ) {
+      window.location.href = "/maintenance";
+    }
+  }
+
   if (!response.ok) {
     let message = `Request failed (HTTP ${response.status})`;
     try {

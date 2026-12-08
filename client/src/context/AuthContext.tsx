@@ -7,6 +7,7 @@ export interface User {
   id: string;
   email: string;
   full_name?: string;
+  role?: string;
   created_at?: string;
 }
 
@@ -225,7 +226,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const isAdmin = isAdminUser(user?.email);
+  const isAdmin =
+    user?.role?.toLowerCase() === "admin" || isAdminUser(user?.email);
 
   return (
     <AuthContext.Provider

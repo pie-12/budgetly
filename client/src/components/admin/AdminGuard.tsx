@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { ShieldAlert, ArrowLeft, Loader2, LogIn } from "lucide-react";
+import { ShieldAlert, ArrowLeft, Loader2, LogIn, LogOut } from "lucide-react";
 
 export default function AdminGuard({ children }: { children: React.ReactNode }) {
-  const { user, isAuthenticated, isAdmin, isLoading } = useAuth();
+  const { user, isAuthenticated, isAdmin, isLoading, logout } = useAuth();
   const { t, language } = useLanguage();
   const router = useRouter();
 
@@ -78,7 +78,7 @@ export default function AdminGuard({ children }: { children: React.ReactNode }) 
                 : `Account (${user.email}) does not have admin permissions. Restricted to demo@budgetly.app and admin@budgetly.app.`}
             </p>
           </div>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href="/"
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-bold transition-all shadow-xs"
@@ -86,6 +86,14 @@ export default function AdminGuard({ children }: { children: React.ReactNode }) 
               <ArrowLeft className="w-4 h-4" />
               <span>{t("back_to_user_app")}</span>
             </Link>
+            <button
+              type="button"
+              onClick={logout}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-all cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>{language === "vi" ? "Đổi tài khoản" : "Switch Account"}</span>
+            </button>
           </div>
         </div>
       </div>

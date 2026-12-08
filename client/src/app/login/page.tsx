@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { api } from "@/services/api";
 import {
   Mail,
   Lock,
@@ -25,7 +26,7 @@ import {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { login, isAuthenticated, isAdmin, isLoading: authLoading } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { language, toggleLanguage, t } = useLanguage();
 
@@ -37,12 +38,25 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Tự động chuyển hướng nếu đã đăng nhập
+  // Tự động chuyển hướng nếu đã đăng nhập (nhưng giữ /login mở nếu đang bảo trì với tài khoản thường để Admin vẫn đổi tài khoản đăng nhập được)
   useEffect(() => {
-    if (isAuthenticated && !authLoading) {
-      router.push("/");
-    }
-  }, [isAuthenticated, authLoading, router]);
+    if (!isAuthenticated || authLoading) return;
+    let cancelled = false;
+    api
+      .getSystemStatus()
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.data.maintenance_mode || isAdmin) {
+          router.push("/");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) router.push("/");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, isAdmin, authLoading, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
