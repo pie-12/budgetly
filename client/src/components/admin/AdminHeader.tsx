@@ -38,7 +38,7 @@ export default function AdminHeader({
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-slate-50/85 dark:bg-slate-950/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-5 lg:px-8 py-3 sm:py-3.5 flex items-center justify-between gap-2 transition-colors duration-200">
+    <header className="sticky top-0 z-30 shrink-0 bg-slate-50/85 dark:bg-slate-950/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-5 lg:px-8 py-3 sm:py-3.5 flex items-center justify-between gap-2 transition-colors duration-200">
       {/* Title & Subtitle */}
       <div className="flex items-center gap-2.5 min-w-0">
         <button
@@ -50,7 +50,7 @@ export default function AdminHeader({
           <Menu className="w-4 h-4" strokeWidth={2} />
         </button>
         <div className="min-w-0">
-          <h1 className="text-sm sm:text-lg lg:text-xl font-bold text-slate-900 dark:text-slate-100 truncate">
+          <h1 className="text-sm sm:text-lg lg:text-xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-slate-100 truncate">
             {displayTitle}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate hidden lg:block">
@@ -75,11 +75,11 @@ export default function AdminHeader({
         <button
           onClick={toggleLanguage}
           title={language === "vi" ? t("switch_lang_en") : t("switch_lang_vi")}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:hover:text-white border border-slate-200/80 dark:border-slate-700/80 transition-all duration-200 active:scale-95 cursor-pointer"
+          className="min-w-[38px] min-h-[38px] sm:min-w-[60px] flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:hover:text-white border border-slate-200/80 dark:border-slate-700/80 transition-all duration-200 active:scale-95 cursor-pointer"
           aria-label="Switch Language"
         >
-          <Globe className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" strokeWidth={1.8} />
-          <span className="uppercase text-[11px] font-extrabold tracking-wide">
+          <Globe className="hidden sm:block w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" strokeWidth={1.8} />
+          <span className="uppercase text-[11px] font-extrabold tracking-wide leading-none">
             {language === "vi" ? "EN" : "VI"}
           </span>
         </button>

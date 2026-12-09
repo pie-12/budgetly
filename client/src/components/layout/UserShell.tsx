@@ -8,6 +8,7 @@ import Header from "@/components/layout/Header";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import AddTransactionModal from "@/components/modals/AddTransactionModal";
 import OCRScanModal from "@/components/modals/OCRScanModal";
+import SmartAIModal from "@/components/modals/SmartAIModal";
 import { useAuth } from "@/context/AuthContext";
 import { api, ApiCategory, ApiWallet } from "@/services/api";
 
@@ -18,6 +19,10 @@ interface UserShellProps {
   categories?: ApiCategory[];
   onTransactionCreated?: () => void;
 }
+
+// Module-level status memory prevents a full-screen white flash on every
+// client-side route transition while still verifying maintenance status in the background.
+let lastKnownMaintenanceMode: boolean | null = null;
 
 export default function UserShell({
   children,
@@ -32,9 +37,10 @@ export default function UserShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isOCRModalOpen, setIsOCRModalOpen] = useState(false);
+  const [isAIModalOpen, setIsAIModalOpen] = useState(false);
   const [fetchedWallets, setFetchedWallets] = useState<ApiWallet[]>([]);
   const [fetchedCategories, setFetchedCategories] = useState<ApiCategory[]>([]);
-  const [isMaintenanceAllowed, setIsMaintenanceAllowed] = useState(false);
+  const [isMaintenanceBlocked, setIsMaintenanceBlocked] = useState<boolean>(false);
 
   const isExemptRoute =
     pathname.startsWith("/maintenance") ||
@@ -49,15 +55,17 @@ export default function UserShell({
       .getSystemStatus()
       .then((res) => {
         if (cancelled) return;
-        if (res.data.maintenance_mode && !isAdmin) {
-          setIsMaintenanceAllowed(false);
+        const maintenanceOn = Boolean(res.data.maintenance_mode);
+        lastKnownMaintenanceMode = maintenanceOn;
+        if (maintenanceOn && !isAdmin) {
+          setIsMaintenanceBlocked(true);
           router.replace("/maintenance");
         } else {
-          setIsMaintenanceAllowed(true);
+          setIsMaintenanceBlocked(false);
         }
       })
       .catch(() => {
-        if (!cancelled) setIsMaintenanceAllowed(true);
+        if (!cancelled) setIsMaintenanceBlocked(false);
       });
 
     return () => {
@@ -92,10 +100,16 @@ export default function UserShell({
     setIsOCRModalOpen(true);
   };
 
+  const handleOpenAIModal = () => {
+    void ensureModalOptions();
+    setIsAIModalOpen(true);
+  };
+
   const activeWallets = wallets && wallets.length > 0 ? wallets : fetchedWallets;
   const activeCategories = categories && categories.length > 0 ? categories : fetchedCategories;
 
-  if (!isExemptRoute && !isMaintenanceAllowed) {
+  // Only blank/redirect when maintenance is already confirmed active for a non-admin user.
+  if (!isExemptRoute && (isMaintenanceBlocked || (lastKnownMaintenanceMode === true && !isAdmin && !authLoading))) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
         <Loader2 className="w-7 h-7 animate-spin text-emerald-600" />
@@ -115,6 +129,7 @@ export default function UserShell({
           title={title}
           onOpenAddModal={handleOpenAddModal}
           onOpenOCRModal={handleOpenOCRModal}
+          onOpenAIModal={handleOpenAIModal}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
         {children}
@@ -135,6 +150,14 @@ export default function UserShell({
       <OCRScanModal
         isOpen={isOCRModalOpen}
         onClose={() => setIsOCRModalOpen(false)}
+        onCreated={onTransactionCreated}
+        wallets={activeWallets}
+        categories={activeCategories}
+      />
+
+      <SmartAIModal
+        isOpen={isAIModalOpen}
+        onClose={() => setIsAIModalOpen(false)}
         onCreated={onTransactionCreated}
         wallets={activeWallets}
         categories={activeCategories}

@@ -101,7 +101,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <div className="font-bold text-base tracking-tight text-white leading-none">
+                <div className="font-bold text-base uppercase tracking-wide text-white leading-none">
                   {t("app_name")}
                 </div>
                 <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-emerald-200 border border-white/10">
@@ -151,7 +151,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                   }`}
                   strokeWidth={isActive ? 2 : 1.75}
                 />
-                <span>{item.name}</span>
+                <span className="uppercase tracking-wide text-xs sm:text-[13px]">{item.name}</span>
                 {item.adminOnly && (
                   <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-slate-200 border border-white/10 uppercase">
                     Admin
@@ -239,7 +239,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
       {/* Desktop Sidebar (PC layout) */}
       <aside
         data-shell-sidebar
-        className="w-64 bg-slate-900 dark:bg-slate-950 text-slate-100 border-r border-slate-800 flex-col justify-between hidden md:flex shrink-0 min-h-screen transition-colors duration-200"
+        className="w-64 bg-slate-900 dark:bg-slate-950 text-slate-100 border-r border-slate-800 flex-col justify-between hidden md:flex shrink-0 sticky top-0 h-screen overflow-y-auto transition-colors duration-200"
       >
         {renderSidebarContent(false)}
       </aside>
@@ -267,7 +267,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-sm text-white leading-none">
+                    <span className="font-bold text-sm uppercase tracking-wide text-white leading-none">
                       {t("app_name")}
                     </span>
                     <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-emerald-200 border border-white/10">
@@ -320,7 +320,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                       >
                         <Icon className="w-5 h-5" strokeWidth={isActive ? 2.2 : 1.8} />
                       </div>
-                      <span className="text-xs font-semibold leading-tight line-clamp-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wide leading-tight line-clamp-2">
                         {item.name}
                       </span>
                     </Link>

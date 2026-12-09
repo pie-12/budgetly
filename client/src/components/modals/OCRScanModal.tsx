@@ -13,6 +13,8 @@ import {
 } from "@/services/api";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import DateInput from "@/components/ui/DateInput";
+import Select from "@/components/ui/Select";
 import {
   ScanLine,
   UploadCloud,
@@ -431,55 +433,42 @@ export default function OCRScanModal({
                     <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       {language === "vi" ? "Ngày giao dịch" : "Date"}
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
+                      size="sm"
                       value={editDate}
-                      onChange={(e) => setEditDate(e.target.value)}
-                      className="w-full min-h-[40px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                      onChange={setEditDate}
+                      aria-label={language === "vi" ? "Ngày giao dịch" : "Date"}
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       {language === "vi" ? "Ví thanh toán" : "Wallet"}
                     </label>
-                    <select
+                    <Select
+                      size="sm"
                       value={editWalletId}
-                      onChange={(e) => setEditWalletId(e.target.value)}
-                      className="w-full min-h-[40px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-                    >
-                      {wallets.length === 0 ? (
-                        <option value="">{language === "vi" ? "Không có ví" : "No wallet"}</option>
-                      ) : (
-                        wallets.map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.name}
-                          </option>
-                        ))
-                      )}
-                    </select>
+                      onChange={setEditWalletId}
+                      options={wallets.map((w) => ({ value: w.id, label: w.name }))}
+                      emptyLabel={language === "vi" ? "Không có ví" : "No wallet"}
+                      aria-label={language === "vi" ? "Ví thanh toán" : "Wallet"}
+                    />
                   </div>
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {language === "vi" ? "Danh mục" : "Category"}
                   </label>
-                  <select
+                  <Select
+                    size="sm"
                     value={editCategoryId}
-                    onChange={(e) => setEditCategoryId(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-                  >
-                    {selectableCategories.length === 0 ? (
-                      <option value="">
-                        {language === "vi" ? "Không có danh mục" : "No category"}
-                      </option>
-                    ) : (
-                      selectableCategories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {formatCategoryName(c.name, language)}
-                        </option>
-                      ))
-                    )}
-                  </select>
+                    onChange={setEditCategoryId}
+                    options={selectableCategories.map((c) => ({
+                      value: c.id,
+                      label: formatCategoryName(c.name, language),
+                    }))}
+                    emptyLabel={language === "vi" ? "Không có danh mục" : "No category"}
+                    aria-label={language === "vi" ? "Danh mục" : "Category"}
+                  />
                 </div>
               </div>
             ) : (
@@ -488,17 +477,13 @@ export default function OCRScanModal({
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {language === "vi" ? "Ví thanh toán" : "Wallet"}
                   </label>
-                  <select
+                  <Select
+                    size="sm"
                     value={editWalletId}
-                    onChange={(e) => setEditWalletId(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-                  >
-                    {wallets.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setEditWalletId}
+                    options={wallets.map((w) => ({ value: w.id, label: w.name }))}
+                    aria-label={language === "vi" ? "Ví thanh toán" : "Wallet"}
+                  />
                 </div>
               )
             )}

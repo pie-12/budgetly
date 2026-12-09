@@ -129,7 +129,7 @@ export default function AdminSidebar() {
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h1 className="font-bold text-base tracking-wide text-white">
+              <h1 className="font-bold text-base uppercase tracking-wider text-white">
                 Budgetly
               </h1>
               <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-emerald-200 border border-white/10">
@@ -189,7 +189,7 @@ export default function AdminSidebar() {
                   }`}
                   strokeWidth={isActive ? 2 : 1.75}
                 />
-                <span>{item.name}</span>
+                <span className="uppercase tracking-wide text-xs">{item.name}</span>
               </div>
               {item.badge && item.badgeColor && (
                 <span
@@ -241,7 +241,7 @@ export default function AdminSidebar() {
       {/* Desktop Sidebar (PC layout) */}
       <aside
         data-shell-sidebar
-        className="w-64 bg-slate-900 dark:bg-slate-950 text-slate-100 hidden md:flex flex-col shrink-0 border-r border-slate-800 min-h-screen sticky top-0 h-screen transition-colors duration-200"
+        className="w-64 bg-slate-900 dark:bg-slate-950 text-slate-100 hidden md:flex flex-col shrink-0 border-r border-slate-800 sticky top-0 h-screen overflow-y-auto transition-colors duration-200"
       >
         {renderSidebarContent(false)}
       </aside>
@@ -269,7 +269,7 @@ export default function AdminSidebar() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-sm text-white leading-none">Budgetly</span>
+                    <span className="font-bold text-sm uppercase tracking-wider text-white leading-none">Budgetly</span>
                     <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-emerald-200 border border-white/10">
                       Admin
                     </span>
@@ -320,7 +320,7 @@ export default function AdminSidebar() {
                       >
                         <Icon className="w-5 h-5" strokeWidth={isActive ? 2.2 : 1.8} />
                       </div>
-                      <span className="text-xs font-semibold leading-tight line-clamp-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wide leading-tight line-clamp-2">
                         {item.name}
                       </span>
                     </Link>

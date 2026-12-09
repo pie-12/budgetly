@@ -10,6 +10,8 @@ import {
   toNumber,
 } from "@/services/api";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
+import DateInput from "@/components/ui/DateInput";
+import Select from "@/components/ui/Select";
 import {
   Sparkles,
   ArrowRight,
@@ -67,11 +69,17 @@ interface SmartAIInputProps {
   wallets: ApiWallet[];
   categories: ApiCategory[];
   onCreated?: () => void;
+  inModal?: boolean;
 }
 
 const LOW_CONFIDENCE_THRESHOLD = 0.75;
 
-export default function SmartAIInput({ wallets, categories, onCreated }: SmartAIInputProps) {
+export default function SmartAIInput({
+  wallets,
+  categories,
+  onCreated,
+  inModal = false,
+}: SmartAIInputProps) {
   const { t, language } = useLanguage();
   const [inputText, setInputText] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -105,14 +113,19 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
       const data = response.data;
       setExtractedData(data);
 
+      const suggestedWalletLower = (data.suggested_wallet || "").toLowerCase();
       const matchedWallet =
         wallets.find(
           (item) =>
-            item.name.toLowerCase() === (data.suggested_wallet || "").toLowerCase()
+            item.name.toLowerCase() === suggestedWalletLower ||
+            (suggestedWalletLower === "cash wallet" && item.name.toLowerCase().includes("tiền mặt"))
         ) ?? wallets[0];
+      const targetCategoryEn = formatCategoryName(data.category, "en").toLowerCase();
       const matchedCategory =
         categories.find(
-          (item) => item.name.toLowerCase() === data.category.toLowerCase()
+          (item) =>
+            item.name.toLowerCase() === data.category.toLowerCase() ||
+            formatCategoryName(item.name, "en").toLowerCase() === targetCategoryEn
         ) ?? categories.find((item) => item.type === data.type);
 
       setEditDate(
@@ -275,7 +288,10 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
     const category = isLowConfidence
       ? categories.find((item) => item.id === editCategoryId)
       : categories.find(
-          (item) => item.name.toLowerCase() === extractedData.category.toLowerCase()
+          (item) =>
+            item.name.toLowerCase() === extractedData.category.toLowerCase() ||
+            formatCategoryName(item.name, "en").toLowerCase() ===
+              formatCategoryName(extractedData.category, "en").toLowerCase()
         );
 
     const txDate = isLowConfidence
@@ -324,56 +340,95 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
     matchingCategories.length > 0 ? matchingCategories : categories;
 
   return (
-    <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-50/70 via-white to-white dark:from-emerald-950/25 dark:via-slate-900 dark:to-slate-900 border border-emerald-200/80 dark:border-emerald-500/30 backdrop-blur-md relative overflow-hidden shadow-xs hover:border-emerald-300 dark:hover:border-emerald-500/50 transition-colors duration-200">
+    <div
+      className={
+        inModal
+          ? "space-y-4"
+          : "p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-50/70 via-white to-white dark:from-emerald-950/25 dark:via-slate-900 dark:to-slate-900 border border-emerald-200/80 dark:border-emerald-500/30 backdrop-blur-md relative overflow-hidden shadow-xs hover:border-emerald-300 dark:hover:border-emerald-500/50 transition-colors duration-200"
+      }
+    >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
-            <Sparkles className="w-4 h-4" strokeWidth={2} />
+      {!inModal ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+              <Sparkles className="w-4 h-4" strokeWidth={2} />
+            </div>
+            <div>
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
+                {language === "vi"
+                  ? "Nhập liệu bằng ngôn ngữ tự nhiên (AI NLP)"
+                  : "Smart natural language input (AI NLP)"}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {language === "vi" ? (
+                  <>
+                    Gõ tự nhiên như nói chuyện (ví dụ:{" "}
+                    <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
+                      &ldquo;Ăn trưa phở bò 45k&rdquo;
+                    </span>{" "}
+                    hoặc{" "}
+                    <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
+                      &ldquo;Đổ xăng 50k&rdquo;
+                    </span>
+                    )
+                  </>
+                ) : (
+                  <>
+                    Type naturally (e.g.{" "}
+                    <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
+                      &ldquo;Lunch pho 45k&rdquo;
+                    </span>{" "}
+                    or{" "}
+                    <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
+                      &ldquo;Gas station 50k&rdquo;
+                    </span>
+                    )
+                  </>
+                )}
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
-              {language === "vi"
-                ? "Nhập liệu bằng ngôn ngữ tự nhiên (AI NLP)"
-                : "Smart natural language input (AI NLP)"}
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {language === "vi" ? (
-                <>
-                  Gõ tự nhiên như nói chuyện (ví dụ:{" "}
-                  <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
-                    &ldquo;Ăn trưa phở bò 45k&rdquo;
-                  </span>{" "}
-                  hoặc{" "}
-                  <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
-                    &ldquo;Đổ xăng 50k&rdquo;
-                  </span>
-                  )
-                </>
-              ) : (
-                <>
-                  Type naturally (e.g.{" "}
-                  <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
-                    &ldquo;Lunch pho 45k&rdquo;
-                  </span>{" "}
-                  or{" "}
-                  <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
-                    &ldquo;Gas station 50k&rdquo;
-                  </span>
-                  )
-                </>
-              )}
-            </p>
-          </div>
+          <span className="self-start sm:self-auto text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-500/30">
+            {language === "vi" ? "Phân loại NLP sẵn sàng" : "NLP Classifier Active"}
+          </span>
         </div>
-        <span className="self-start sm:self-auto text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-500/30">
-          {language === "vi" ? "Phân loại NLP sẵn sàng" : "NLP Classifier Active"}
-        </span>
-      </div>
+      ) : (
+        <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-500/20 flex items-center justify-between gap-2">
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            {language === "vi" ? (
+              <>
+                Ví dụ:{" "}
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold italic">
+                  &ldquo;Ăn trưa phở bò 45k&rdquo;
+                </span>{" "}
+                hoặc{" "}
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold italic">
+                  &ldquo;Đổ xăng 50k&rdquo;
+                </span>
+              </>
+            ) : (
+              <>
+                Try:{" "}
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold italic">
+                  &ldquo;Lunch pho 45k&rdquo;
+                </span>{" "}
+                or{" "}
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold italic">
+                  &ldquo;Gas station 50k&rdquo;
+                </span>
+              </>
+            )}
+          </p>
+          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">
+            {language === "vi" ? "AI Sẵn sàng" : "AI Active"}
+          </span>
+        </div>
+      )}
 
       {/* Input Form */}
       <form onSubmit={handleAnalyze} className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-        <div className="relative flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
           <input
             type="text"
             value={inputText}
@@ -385,7 +440,7 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
                   : "Listening to your voice..."
                 : t("ai_input_placeholder")
             }
-            className={`w-full bg-white dark:bg-slate-950/80 border rounded-xl pl-4 pr-12 py-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-all shadow-inner ${
+            className={`flex-1 min-w-0 min-h-[48px] sm:min-h-[44px] bg-white dark:bg-slate-950/80 border rounded-xl px-4 py-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-all shadow-inner ${
               isListening
                 ? "border-rose-400 ring-2 ring-rose-500/20"
                 : "border-slate-200 dark:border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
@@ -413,19 +468,19 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
                 ? "Nói để nhập giao dịch"
                 : "Speak transaction"
             }
-            className={`absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 ${
+            className={`w-12 h-12 sm:w-11 sm:h-11 shrink-0 rounded-xl border flex items-center justify-center transition-all active:scale-95 cursor-pointer disabled:opacity-50 ${
               isListening
-                ? "bg-rose-600 text-white animate-pulse shadow-xs"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-emerald-100 hover:text-emerald-700 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-300"
+                ? "bg-rose-600 border-rose-600 text-white animate-pulse shadow-sm shadow-rose-500/30"
+                : "bg-emerald-50 dark:bg-emerald-500/15 border-emerald-300/90 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 shadow-xs"
             }`}
           >
-            {isListening ? <Square className="w-3.5 h-3.5" /> : <Mic className="w-4 h-4" />}
+            {isListening ? <Square className="w-4 h-4" /> : <Mic className="w-5 h-5" strokeWidth={2.2} />}
           </button>
         </div>
         <button
           type="submit"
           disabled={isAnalyzing || !inputText.trim()}
-          className="w-full sm:w-auto min-h-[42px] px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer shrink-0"
+          className="w-full sm:w-auto min-h-[42px] sm:min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer shrink-0"
         >
           {isAnalyzing ? (
             <>
@@ -548,11 +603,11 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                   {language === "vi" ? "Ngày giao dịch" : "Transaction Date"}
                 </label>
-                <input
-                  type="date"
+                <DateInput
+                  size="sm"
                   value={editDate}
-                  onChange={(e) => setEditDate(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                  onChange={setEditDate}
+                  aria-label={language === "vi" ? "Ngày giao dịch" : "Transaction Date"}
                 />
               </div>
 
@@ -560,44 +615,31 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                   {language === "vi" ? "Ví thanh toán" : "Wallet"}
                 </label>
-                <select
+                <Select
+                  size="sm"
                   value={editWalletId}
-                  onChange={(e) => setEditWalletId(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-                >
-                  {wallets.length === 0 ? (
-                    <option value="">{language === "vi" ? "Không có ví" : "No wallet"}</option>
-                  ) : (
-                    wallets.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name}
-                      </option>
-                    ))
-                  )}
-                </select>
+                  onChange={setEditWalletId}
+                  options={wallets.map((w) => ({ value: w.id, label: w.name }))}
+                  emptyLabel={language === "vi" ? "Không có ví" : "No wallet"}
+                  aria-label={language === "vi" ? "Ví thanh toán" : "Wallet"}
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                   {language === "vi" ? "Danh mục" : "Category"}
                 </label>
-                <select
+                <Select
+                  size="sm"
                   value={editCategoryId}
-                  onChange={(e) => setEditCategoryId(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-                >
-                  {selectableCategories.length === 0 ? (
-                    <option value="">
-                      {language === "vi" ? "Không có danh mục" : "No category"}
-                    </option>
-                  ) : (
-                    selectableCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {formatCategoryName(c.name, language)}
-                      </option>
-                    ))
-                  )}
-                </select>
+                  onChange={setEditCategoryId}
+                  options={selectableCategories.map((c) => ({
+                    value: c.id,
+                    label: formatCategoryName(c.name, language),
+                  }))}
+                  emptyLabel={language === "vi" ? "Không có danh mục" : "No category"}
+                  aria-label={language === "vi" ? "Danh mục" : "Category"}
+                />
               </div>
             </div>
           )}

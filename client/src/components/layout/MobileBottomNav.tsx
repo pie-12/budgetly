@@ -74,7 +74,7 @@ export default function MobileBottomNav({
               }`}
             >
               <Icon className="w-5 h-5" strokeWidth={item.active ? 2.2 : 1.8} />
-              <span className="text-[10px] leading-tight truncate max-w-full px-1">
+              <span className="text-[9.5px] uppercase tracking-wide leading-tight truncate max-w-full px-1">
                 {item.label}
               </span>
             </Link>
@@ -91,7 +91,7 @@ export default function MobileBottomNav({
           >
             <Plus className="w-6 h-6" strokeWidth={2.5} />
           </button>
-          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 leading-tight">
+          <span className="text-[9.5px] uppercase tracking-wide font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 leading-tight">
             {language === "vi" ? "Ghi chép" : "Record"}
           </span>
         </div>
@@ -109,7 +109,7 @@ export default function MobileBottomNav({
               }`}
             >
               <Icon className="w-5 h-5" strokeWidth={item.active ? 2.2 : 1.8} />
-              <span className="text-[10px] leading-tight truncate max-w-full px-1">
+              <span className="text-[9.5px] uppercase tracking-wide leading-tight truncate max-w-full px-1">
                 {item.label}
               </span>
             </Link>

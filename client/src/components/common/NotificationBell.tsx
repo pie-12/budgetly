@@ -118,10 +118,10 @@ export default function NotificationBell({ scope = "user" }: NotificationBellPro
         aria-label={t("notifications_label")}
         aria-expanded={isOpen}
         title={t("notifications_label")}
-        className={`relative min-w-[38px] min-h-[38px] p-2 rounded-xl border transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
+        className={`relative p-1.5 sm:p-2 rounded-xl border transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
           scope === "admin"
-            ? "bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white border-slate-200 dark:border-slate-700/50"
-            : "text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 border-slate-200/80 dark:border-slate-700/80"
+            ? "min-w-[38px] min-h-[38px] bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white border-slate-200 dark:border-slate-700/50"
+            : "min-w-[34px] min-h-[34px] sm:min-w-[36px] sm:min-h-[36px] text-slate-500 hover:text-slate-900 bg-transparent hover:bg-slate-200/70 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800 border-transparent"
         }`}
       >
         <Bell className="w-4 h-4" strokeWidth={1.8} />
