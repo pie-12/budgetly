@@ -17,6 +17,7 @@ class AnalyticsSummaryResponse(BaseModel):
     monthly_budget: Decimal
     remaining_budget: Decimal
     category_breakdown: List[CategoryBreakdownItem]
+    income_category_breakdown: List[CategoryBreakdownItem] = []
 
 class TimeseriesPoint(BaseModel):
     period: str

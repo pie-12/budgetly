@@ -23,6 +23,22 @@ from server.schemas.common import APIResponse
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
+def _build_category_breakdown(rows, total_amount: Decimal, default_color: str) -> list[CategoryBreakdownItem]:
+    denominator = float(total_amount) if float(total_amount) > 0 else 1.0
+    items = [
+        CategoryBreakdownItem(
+            name=item.name,
+            amount=Decimal(str(item.total)),
+            percentage=round((float(item.total) / denominator) * 100, 1),
+            color=item.color or default_color,
+            icon=item.icon or "📦",
+        )
+        for item in rows
+    ]
+    items.sort(key=lambda x: x.amount, reverse=True)
+    return items
+
+
 @router.get("/summary", response_model=APIResponse[AnalyticsSummaryResponse])
 def get_analytics_summary(
     db: Session = Depends(get_db),
@@ -63,8 +79,9 @@ def get_analytics_summary(
 
     remaining_budget = max(Decimal(str(monthly_budget)) - Decimal(str(monthly_expense)), Decimal("0"))
 
-    # Category breakdown (current month only)
+    # Category breakdown for both EXPENSE and INCOME in one grouped query (current month only)
     cat_breakdown_raw = db.query(
+        Transaction.transaction_type,
         Category.name,
         Category.icon,
         Category.color,
@@ -73,29 +90,17 @@ def get_analytics_summary(
      .join(Wallet, Transaction.wallet_id == Wallet.id)\
      .filter(
          Wallet.user_id == current_user.id,
-         Transaction.transaction_type == "EXPENSE",
+         Transaction.transaction_type.in_(("EXPENSE", "INCOME")),
          Transaction.transaction_date >= month_start,
          Transaction.transaction_date < month_end,
      )\
-     .group_by(Category.name, Category.icon, Category.color).all()
+     .group_by(Transaction.transaction_type, Category.name, Category.icon, Category.color).all()
 
-    breakdown_items = []
-    total_exp = float(monthly_expense) if float(monthly_expense) > 0 else 1.0
+    expense_rows = [row for row in cat_breakdown_raw if str(row.transaction_type).upper() == "EXPENSE"]
+    income_rows = [row for row in cat_breakdown_raw if str(row.transaction_type).upper() == "INCOME"]
 
-    for item in cat_breakdown_raw:
-        item_amount = float(item.total)
-        percentage = round((item_amount / total_exp) * 100, 1)
-        breakdown_items.append(
-            CategoryBreakdownItem(
-                name=item.name,
-                amount=Decimal(str(item.total)),
-                percentage=percentage,
-                color=item.color or "bg-blue-500",
-                icon=item.icon or "📦"
-            )
-        )
-
-    breakdown_items.sort(key=lambda x: x.amount, reverse=True)
+    breakdown_items = _build_category_breakdown(expense_rows, Decimal(str(monthly_expense)), "bg-blue-500")
+    income_breakdown_items = _build_category_breakdown(income_rows, Decimal(str(monthly_income)), "bg-emerald-500")
 
     summary_data = AnalyticsSummaryResponse(
         total_balance=Decimal(str(total_balance)),
@@ -103,7 +108,8 @@ def get_analytics_summary(
         monthly_expense=Decimal(str(monthly_expense)),
         monthly_budget=Decimal(str(monthly_budget)),
         remaining_budget=Decimal(str(remaining_budget)),
-        category_breakdown=breakdown_items
+        category_breakdown=breakdown_items,
+        income_category_breakdown=income_breakdown_items,
     )
 
     return APIResponse(
