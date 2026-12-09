@@ -26,7 +26,7 @@ import {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isAuthenticated, isAdmin, isLoading: authLoading } = useAuth();
+  const { login, completeTwoFactorLogin, isAuthenticated, isAdmin, isLoading: authLoading } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { language, toggleLanguage, t } = useLanguage();
 
@@ -37,6 +37,14 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // 2FA challenge state when user has TOTP enabled or Admin two_factor_required policy is on
+  const [twoFactorStep, setTwoFactorStep] = useState(false);
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [setupSecret, setSetupSecret] = useState<string | null>(null);
+  const [setupUri, setSetupUri] = useState<string | null>(null);
+  const [copiedSecret, setCopiedSecret] = useState(false);
 
   // Tự động chuyển hướng nếu đã đăng nhập (nhưng giữ /login mở nếu đang bảo trì với tài khoản thường để Admin vẫn đổi tài khoản đăng nhập được)
   useEffect(() => {
@@ -58,6 +66,45 @@ export default function LoginPage() {
     };
   }, [isAuthenticated, isAdmin, authLoading, router]);
 
+  const handleLoginResult = async (result: Awaited<ReturnType<typeof login>>, successLabel: string) => {
+    if (result.success) {
+      setSuccessMessage(successLabel);
+      setTimeout(() => {
+        router.push("/");
+      }, 600);
+      return;
+    }
+
+    if (result.requires2FA && result.challengeToken) {
+      setChallengeToken(result.challengeToken);
+      setTwoFactorStep(true);
+      setOtpCode("");
+      setErrorMessage(null);
+
+      if (result.twoFactorSetupRequired) {
+        try {
+          const setupRes = await api.setupTwoFactor(result.challengeToken);
+          setSetupSecret(setupRes.data.secret);
+          setSetupUri(setupRes.data.otpauth_uri);
+        } catch (err) {
+          setErrorMessage(
+            err instanceof Error
+              ? err.message
+              : language === "vi"
+              ? "Không thể khởi tạo cấu hình 2FA."
+              : "Could not initialize 2FA enrollment."
+          );
+        }
+      } else {
+        setSetupSecret(null);
+        setSetupUri(null);
+      }
+      return;
+    }
+
+    setErrorMessage(result.message || "Email hoặc mật khẩu không chính xác");
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -74,16 +121,8 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     const result = await login(email, password);
+    await handleLoginResult(result, "Đăng nhập thành công! Đang chuyển hướng...");
     setIsSubmitting(false);
-
-    if (result.success) {
-      setSuccessMessage("Đăng nhập thành công! Đang chuyển hướng...");
-      setTimeout(() => {
-        router.push("/");
-      }, 600);
-    } else {
-      setErrorMessage(result.message || "Email hoặc mật khẩu không chính xác");
-    }
   };
 
   // Nút đăng nhập 1-click cho tài khoản demo
@@ -91,17 +130,54 @@ export default function LoginPage() {
     setEmail("demo@budgetly.app");
     setPassword("123456");
     setErrorMessage(null);
+    setSuccessMessage(null);
     setIsSubmitting(true);
     const result = await login("demo@budgetly.app", "123456");
+    await handleLoginResult(result, "Đăng nhập tài khoản Demo thành công!");
     setIsSubmitting(false);
-    if (result.success) {
-      setSuccessMessage("Đăng nhập tài khoản Demo thành công!");
+  };
+
+  const handleVerifyTwoFactor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const cleanCode = otpCode.replace(/\s+/g, "");
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setErrorMessage(
+        language === "vi" ? "Vui lòng nhập đủ 6 chữ số mã OTP" : "Please enter a valid 6-digit OTP code"
+      );
+      return;
+    }
+    if (!challengeToken) {
+      setErrorMessage(
+        language === "vi" ? "Phiên xác thực 2FA đã hết hạn, vui lòng đăng nhập lại." : "2FA session expired, please sign in again."
+      );
+      setTwoFactorStep(false);
+      return;
+    }
+
+    setIsSubmitting(true);
+    const res = await completeTwoFactorLogin(cleanCode, challengeToken);
+    setIsSubmitting(false);
+
+    if (res.success) {
+      setSuccessMessage(
+        language === "vi" ? "Xác thực 2FA thành công! Đang chuyển hướng..." : "2FA verified! Redirecting..."
+      );
       setTimeout(() => {
         router.push("/");
-      }, 600);
+      }, 500);
     } else {
-      setErrorMessage(result.message || "Lỗi đăng nhập tài khoản demo");
+      setErrorMessage(res.message || (language === "vi" ? "Mã OTP không hợp lệ hoặc đã hết hạn" : "Invalid or expired OTP code"));
     }
+  };
+
+  const handleCopySecret = async () => {
+    if (!setupSecret || typeof navigator === "undefined" || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(setupSecret);
+    setCopiedSecret(true);
+    setTimeout(() => setCopiedSecret(false), 2000);
   };
 
   return (
@@ -205,6 +281,106 @@ export default function LoginPage() {
             </div>
           )}
 
+          {twoFactorStep ? (
+            <form onSubmit={handleVerifyTwoFactor} className="space-y-4 sm:space-y-5">
+              <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-300">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>
+                    {setupSecret
+                      ? language === "vi"
+                        ? "Thiết lập 2FA bắt buộc cho Quản trị viên"
+                        : "Mandatory Administrator 2FA Enrollment"
+                      : language === "vi"
+                      ? "Xác thực Hai Yếu Tố (2FA)"
+                      : "Two-Factor Authentication"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {setupSecret
+                    ? language === "vi"
+                      ? "Hệ thống đang yêu cầu 2FA. Thêm khóa bí mật bên dưới vào ứng dụng Authenticator rồi nhập mã 6 số để hoàn tất đăng nhập."
+                      : "System 2FA policy is active. Add the secret key below to your Authenticator app and enter the 6-digit OTP to finish signing in."
+                    : language === "vi"
+                    ? "Nhập mã xác thực 6 chữ số từ ứng dụng Authenticator để nhận phiên làm việc đầy đủ quyền."
+                    : "Enter the 6-digit OTP code from your Authenticator app to receive a full session token."}
+                </p>
+
+                {setupSecret && (
+                  <div className="pt-2 space-y-2">
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                      <code className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200 break-all">
+                        {setupSecret}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={handleCopySecret}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                      >
+                        {copiedSecret ? (language === "vi" ? "Đã chép" : "Copied") : (language === "vi" ? "Sao chép" : "Copy")}
+                      </button>
+                    </div>
+                    {setupUri && (
+                      <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all">
+                        {setupUri}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-2">
+                  {language === "vi" ? "Mã OTP (6 chữ số)" : "6-Digit OTP Code"}
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="123456"
+                  className="block w-full px-4 py-3 text-center tracking-[0.4em] text-lg font-mono font-bold bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all"
+                />
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTwoFactorStep(false);
+                    setChallengeToken(null);
+                    setSetupSecret(null);
+                    setSetupUri(null);
+                    setOtpCode("");
+                    setErrorMessage(null);
+                  }}
+                  className="w-full sm:w-auto px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  {language === "vi" ? "Quay lại" : "Back"}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex-1 py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-md shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{language === "vi" ? "Đang xác thực..." : "Verifying..."}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>{language === "vi" ? "Xác thực & Đăng nhập" : "Verify & Sign In"}</span>
+                      <ArrowRight className="w-4 h-4" strokeWidth={2} />
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
             {/* Email Field */}
             <div>
@@ -297,6 +473,7 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+          )}
 
           {/* Footer Navigation */}
           <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 text-center">

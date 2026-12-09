@@ -8,7 +8,16 @@ export interface User {
   email: string;
   full_name?: string;
   role?: string;
+  totp_enabled?: boolean;
   created_at?: string;
+}
+
+export interface LoginResult {
+  success: boolean;
+  message?: string;
+  requires2FA?: boolean;
+  twoFactorSetupRequired?: boolean;
+  challengeToken?: string;
 }
 
 export const ADMIN_EMAILS = ["demo@budgetly.app", "admin@budgetly.app"];
@@ -24,7 +33,8 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   isAdmin: boolean;
-  login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
+  login: (email: string, password: string) => Promise<LoginResult>;
+  completeTwoFactorLogin: (code: string, challengeToken: string) => Promise<{ success: boolean; message?: string }>;
   register: (email: string, password: string, fullName?: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -108,7 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [initializeAuth]);
 
   // Sign in
-  const login = async (email: string, password: string): Promise<{ success: boolean; message?: string }> => {
+  const login = async (email: string, password: string): Promise<LoginResult> => {
     try {
       setIsLoading(true);
       const res = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
@@ -122,6 +132,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!res.ok) {
         const errorMsg = data.detail || data.message || "Sign in failed";
         return { success: false, message: errorMsg };
+      }
+
+      if (data.data?.requires_2fa) {
+        return {
+          success: false,
+          requires2FA: true,
+          twoFactorSetupRequired: Boolean(data.data.two_factor_setup_required),
+          challengeToken: data.data.challenge_token || undefined,
+          message: data.message || "Two-factor authentication required",
+        };
       }
 
       if (data.data?.access_token) {
@@ -143,6 +163,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { success: false, message: "Could not reach the server. Please check your connection." };
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // Complete 2FA challenge step and persist full session token
+  const completeTwoFactorLogin = async (
+    code: string,
+    challengeToken: string
+  ): Promise<{ success: boolean; message?: string }> => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auth/2fa/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: code.trim(),
+          challenge_token: challengeToken,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, message: data.detail || data.message || "Invalid OTP code" };
+      }
+
+      if (data.data?.access_token && data.data?.user) {
+        const accessToken = data.data.access_token;
+        const userData = data.data.user;
+        localStorage.setItem(STORAGE_TOKEN_KEY, accessToken);
+        localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(userData));
+        setToken(accessToken);
+        setUser(userData);
+        return { success: true, message: data.message || "Two-factor verification passed" };
+      }
+
+      return { success: false, message: "Invalid 2FA verification response from server" };
+    } catch (err) {
+      console.error("Connection error during 2FA verification:", err);
+      return { success: false, message: "Could not reach the server. Please check your connection." };
     }
   };
 
@@ -238,6 +295,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: !!token && !!user,
         isAdmin,
         login,
+        completeTwoFactorLogin,
         register,
         logout,
         refreshUser,

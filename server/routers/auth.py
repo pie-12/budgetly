@@ -1,24 +1,33 @@
 import uuid
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from server.db.session import get_db
 from server.models.user import User
 from server.models.wallet import Wallet
 from server.models.category import Category
+from server.models.system_setting import SystemSetting
 from server.core.security import (
     PASSWORD_RESET_EXPIRE_MINUTES,
+    create_2fa_challenge_token,
     create_access_token,
     create_password_reset_token,
+    decode_2fa_challenge_token,
+    decode_access_token,
     decode_password_reset_token,
     hash_password,
     password_fingerprint,
     verify_password,
 )
-from server.core.deps import get_current_user
+from server.core.deps import ADMIN_EMAILS, get_current_user, security_bearer
 from server.services.email import send_password_reset_email
 from server.services.preferences import apply_preferences, read_preferences
+from server.services.rbac import is_admin_role
+from server.services.system_settings import DEFAULT_SETTINGS, parse_bool
+from server.services.totp import build_otpauth_uri, generate_totp_secret, verify_totp_code
 from server.schemas.auth import (
     RegisterRequest,
     LoginRequest,
@@ -31,6 +40,12 @@ from server.schemas.auth import (
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     ResetPasswordRequest,
+    TwoFactorSetupRequest,
+    TwoFactorSetupResponse,
+    TwoFactorVerifyRequest,
+    TwoFactorVerifyResponse,
+    TwoFactorDisableRequest,
+    TwoFactorStatusResponse,
 )
 from server.schemas.common import APIResponse
 
@@ -45,6 +60,73 @@ DEFAULT_CATEGORIES = [
     {"name": "Entertainment", "type": "EXPENSE", "icon": "🎬", "color": "bg-rose-500"},
     {"name": "Salary & Income", "type": "INCOME", "icon": "💵", "color": "bg-emerald-500"},
 ]
+
+
+def _build_user_response(user: User) -> UserResponse:
+    return UserResponse(
+        id=str(user.id),
+        email=user.email,
+        full_name=user.full_name,
+        role=getattr(user, "role", "user") or "user",
+        totp_enabled=bool(getattr(user, "totp_enabled", False)),
+        created_at=user.created_at,
+    )
+
+
+def _is_two_factor_required_globally(db: Session) -> bool:
+    row = db.query(SystemSetting).filter(SystemSetting.key == "two_factor_required").first()
+    return parse_bool(row.value if row else DEFAULT_SETTINGS["two_factor_required"])
+
+
+def _is_admin_account(user: User) -> bool:
+    return is_admin_role(getattr(user, "role", None)) or (
+        bool(user.email) and user.email.lower().strip() in ADMIN_EMAILS
+    )
+
+
+def _resolve_2fa_actor(
+    db: Session,
+    credentials: Optional[HTTPAuthorizationCredentials],
+    body_challenge_token: Optional[str],
+) -> tuple[User, bool]:
+    """Authenticate either an active user Bearer token or a short-lived 2FA challenge token."""
+    raw_challenge = (body_challenge_token or "").strip()
+    if raw_challenge:
+        payload = decode_2fa_challenge_token(raw_challenge)
+        is_challenge = True
+    elif credentials and credentials.credentials:
+        raw = credentials.credentials
+        payload = decode_2fa_challenge_token(raw)
+        if payload:
+            is_challenge = True
+        else:
+            decoded = decode_access_token(raw)
+            payload = decoded if decoded and decoded.get("purpose") in (None, "access") else None
+            is_challenge = False
+    else:
+        payload = None
+        is_challenge = False
+
+    if not payload or not payload.get("sub"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication or 2FA challenge token required",
+        )
+
+    try:
+        user_uuid = uuid.UUID(str(payload["sub"]))
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token subject")
+
+    user = db.query(User).filter(User.id == user_uuid).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User no longer exists")
+    if not getattr(user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been disabled by an administrator",
+        )
+    return user, is_challenge
 
 
 @router.post("/register", response_model=APIResponse[AuthTokenResponse])
@@ -93,13 +175,7 @@ def register(req: RegisterRequest, db: Session = Depends(get_db)):
 
     token = create_access_token(data={"sub": str(new_user.id), "email": new_user.email})
 
-    user_resp = UserResponse(
-        id=str(new_user.id),
-        email=new_user.email,
-        full_name=new_user.full_name,
-        role=getattr(new_user, "role", "user") or "user",
-        created_at=new_user.created_at
-    )
+    user_resp = _build_user_response(new_user)
 
     return APIResponse(
         data=AuthTokenResponse(
@@ -113,7 +189,7 @@ def register(req: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=APIResponse[AuthTokenResponse])
 def login(req: LoginRequest, db: Session = Depends(get_db)):
-    """Verify credentials and return a JWT session token."""
+    """Verify credentials and return a JWT session token, or a 2FA challenge when required."""
     email_clean = str(req.email).lower().strip()
 
     user = db.query(User).filter(User.email == email_clean).first()
@@ -130,21 +206,44 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
             detail="This account has been disabled by an administrator",
         )
 
-    token = create_access_token(data={"sub": str(user.id), "email": user.email})
+    user_resp = _build_user_response(user)
+    admin_policy_required = _is_two_factor_required_globally(db) and _is_admin_account(user)
+    requires_2fa = bool(getattr(user, "totp_enabled", False)) or admin_policy_required
 
-    user_resp = UserResponse(
-        id=str(user.id),
-        email=user.email,
-        full_name=user.full_name,
-        role=getattr(user, "role", "user") or "user",
-        created_at=user.created_at
-    )
+    if requires_2fa:
+        is_enrolled = bool(getattr(user, "totp_enabled", False) and getattr(user, "totp_secret", None))
+        if req.otp_code is not None:
+            if not is_enrolled or not verify_totp_code(user.totp_secret, req.otp_code):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid or expired two-factor authentication code",
+                )
+        else:
+            challenge = create_2fa_challenge_token(user_id=str(user.id), email=user.email)
+            return APIResponse(
+                data=AuthTokenResponse(
+                    access_token=None,
+                    token_type="bearer",
+                    user=user_resp,
+                    requires_2fa=True,
+                    two_factor_setup_required=not is_enrolled,
+                    challenge_token=challenge,
+                ),
+                message=(
+                    "Two-factor authentication enrollment required."
+                    if not is_enrolled
+                    else "Two-factor authentication code required."
+                ),
+            )
+
+    token = create_access_token(data={"sub": str(user.id), "email": user.email})
 
     return APIResponse(
         data=AuthTokenResponse(
             access_token=token,
             token_type="bearer",
-            user=user_resp
+            user=user_resp,
+            requires_2fa=False,
         ),
         message="Signed in successfully."
     )
@@ -154,13 +253,7 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 def get_me(current_user: User = Depends(get_current_user)):
     """Return the profile of the currently authenticated user."""
     return APIResponse(
-        data=UserResponse(
-            id=str(current_user.id),
-            email=current_user.email,
-            full_name=current_user.full_name,
-            role=getattr(current_user, "role", "user") or "user",
-            created_at=current_user.created_at
-        ),
+        data=_build_user_response(current_user),
         message="Current user profile retrieved successfully"
     )
 
@@ -184,13 +277,7 @@ def update_profile(
     db.refresh(current_user)
 
     return APIResponse(
-        data=UserResponse(
-            id=str(current_user.id),
-            email=current_user.email,
-            full_name=current_user.full_name,
-            role=getattr(current_user, "role", "user") or "user",
-            created_at=current_user.created_at
-        ),
+        data=_build_user_response(current_user),
         message="Profile updated successfully."
     )
 
@@ -348,4 +435,135 @@ def reset_password(
     return APIResponse(
         data={"user_id": str(user.id)},
         message="Password has been reset successfully. You can now sign in with your new password.",
+    )
+
+
+@router.get("/2fa/status", response_model=APIResponse[TwoFactorStatusResponse])
+def get_two_factor_status(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return whether 2FA is active for the user and enforced globally for Admins."""
+    return APIResponse(
+        data=TwoFactorStatusResponse(
+            totp_enabled=bool(getattr(current_user, "totp_enabled", False)),
+            two_factor_required=_is_two_factor_required_globally(db),
+        ),
+        message="Two-factor authentication status retrieved",
+    )
+
+
+@router.post("/2fa/setup", response_model=APIResponse[TwoFactorSetupResponse])
+def setup_two_factor(
+    req: Optional[TwoFactorSetupRequest] = Body(default=None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
+    db: Session = Depends(get_db),
+):
+    """Generate and persist a pending TOTP secret; activation happens on `/auth/2fa/verify`."""
+    user, _ = _resolve_2fa_actor(
+        db=db,
+        credentials=credentials,
+        body_challenge_token=req.challenge_token if req else None,
+    )
+
+    if getattr(user, "totp_enabled", False):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Two-factor authentication is already enabled on this account.",
+        )
+
+    secret = generate_totp_secret()
+    user.totp_secret = secret
+    user.totp_enabled = False
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    return APIResponse(
+        data=TwoFactorSetupResponse(
+            secret=secret,
+            otpauth_uri=build_otpauth_uri(secret, user.email),
+            totp_enabled=False,
+        ),
+        message="TOTP secret generated. Verify a 6-digit code to enable 2FA.",
+    )
+
+
+@router.post("/2fa/verify", response_model=APIResponse[TwoFactorVerifyResponse])
+def verify_two_factor(
+    req: TwoFactorVerifyRequest,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
+    db: Session = Depends(get_db),
+):
+    """Verify a 6-digit TOTP code to activate 2FA and/or issue a full-privilege JWT."""
+    user, _ = _resolve_2fa_actor(
+        db=db,
+        credentials=credentials,
+        body_challenge_token=req.challenge_token,
+    )
+
+    secret = getattr(user, "totp_secret", None)
+    if not secret:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Two-factor authentication has not been set up yet.",
+        )
+
+    if not verify_totp_code(secret, req.code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired two-factor authentication code.",
+        )
+
+    if not getattr(user, "totp_enabled", False):
+        user.totp_enabled = True
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    token = create_access_token(data={"sub": str(user.id), "email": user.email})
+    return APIResponse(
+        data=TwoFactorVerifyResponse(
+            totp_enabled=True,
+            access_token=token,
+            token_type="bearer",
+            user=_build_user_response(user),
+        ),
+        message="Two-factor authentication verified successfully.",
+    )
+
+
+@router.post("/2fa/disable", response_model=APIResponse[dict])
+def disable_two_factor(
+    req: TwoFactorDisableRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Disable 2FA after confirming the current OTP code, unless mandatory for Admins."""
+    if _is_two_factor_required_globally(db) and _is_admin_account(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Administrators cannot disable 2FA while global two_factor_required policy is active.",
+        )
+
+    if not getattr(current_user, "totp_enabled", False):
+        return APIResponse(
+            data={"totp_enabled": False},
+            message="Two-factor authentication is already disabled.",
+        )
+
+    if not verify_totp_code(current_user.totp_secret, req.code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired two-factor authentication code.",
+        )
+
+    current_user.totp_enabled = False
+    current_user.totp_secret = None
+    db.add(current_user)
+    db.commit()
+
+    return APIResponse(
+        data={"totp_enabled": False},
+        message="Two-factor authentication has been disabled.",
     )

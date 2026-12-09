@@ -21,6 +21,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str = Field(..., description="Email address")
     password: str = Field(..., description="Password")
+    otp_code: Optional[str] = Field(None, max_length=12, description="Optional 6-digit 2FA OTP code")
 
     @field_validator("email")
     @classmethod
@@ -35,15 +36,19 @@ class UserResponse(BaseModel):
     email: str
     full_name: Optional[str] = None
     role: str = "user"
+    totp_enabled: bool = False
     created_at: datetime
 
     class Config:
         from_attributes = True
 
 class AuthTokenResponse(BaseModel):
-    access_token: str
+    access_token: Optional[str] = None
     token_type: str = "bearer"
     user: UserResponse
+    requires_2fa: bool = False
+    two_factor_setup_required: bool = False
+    challenge_token: Optional[str] = None
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1, description="Current password")
@@ -96,3 +101,34 @@ class ResetPasswordRequest(BaseModel):
         if not clean:
             raise ValueError("Reset token cannot be empty")
         return clean
+
+
+class TwoFactorSetupRequest(BaseModel):
+    challenge_token: Optional[str] = None
+
+
+class TwoFactorSetupResponse(BaseModel):
+    secret: str
+    otpauth_uri: str
+    totp_enabled: bool = False
+
+
+class TwoFactorVerifyRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=12, description="6-digit TOTP code")
+    challenge_token: Optional[str] = None
+
+
+class TwoFactorVerifyResponse(BaseModel):
+    totp_enabled: bool
+    access_token: Optional[str] = None
+    token_type: str = "bearer"
+    user: Optional[UserResponse] = None
+
+
+class TwoFactorDisableRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=12, description="Current 6-digit TOTP code")
+
+
+class TwoFactorStatusResponse(BaseModel):
+    totp_enabled: bool
+    two_factor_required: bool

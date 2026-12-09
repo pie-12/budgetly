@@ -26,6 +26,8 @@ ADDED_USER_COLUMNS = {
     "nlp_enabled": "BOOLEAN NOT NULL DEFAULT true",
     "alerts_enabled": "BOOLEAN NOT NULL DEFAULT true",
     "ocr_auto_tag": "BOOLEAN NOT NULL DEFAULT true",
+    "totp_secret": "VARCHAR(64)",
+    "totp_enabled": "BOOLEAN NOT NULL DEFAULT false",
 }
 
 ADDED_TRANSACTION_COLUMNS = {
