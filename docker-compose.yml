@@ -46,6 +46,9 @@ services:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-budgetly_user}:${POSTGRES_PASSWORD:-budgetly_secure_password_2026}@postgres:5432/${POSTGRES_DB:-budgetly_db}
       AI_ENGINE_URL: http://ai_engine:8001
       SECRET_KEY: ${SECRET_KEY:-super_secret_jwt_key_budgetly_2026_change_in_prod}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
       interval: 15s

@@ -28,7 +28,7 @@ def get_current_user(
         )
 
     payload = decode_access_token(credentials.credentials)
-    if not payload:
+    if not payload or payload.get("purpose") not in (None, "access"):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session expired or invalid. Please sign in again.",

@@ -98,7 +98,7 @@ def _request_is_active_admin(request, target_app: FastAPI) -> bool:
         return False
 
     payload = decode_access_token(header.split(" ", 1)[1].strip())
-    if not payload or not payload.get("sub"):
+    if not payload or payload.get("purpose") not in (None, "access") or not payload.get("sub"):
         return False
 
     try:

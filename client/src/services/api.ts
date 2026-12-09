@@ -394,6 +394,21 @@ export interface ChangePasswordPayload {
   new_password: string;
 }
 
+export interface ForgotPasswordPayload {
+  email: string;
+}
+
+export interface ApiForgotPasswordResult {
+  email_sent: boolean;
+  delivery_mode: string;
+  expires_in_minutes: number;
+}
+
+export interface ResetPasswordPayload {
+  token: string;
+  new_password: string;
+}
+
 export interface UpdateProfilePayload {
   full_name: string;
 }
@@ -581,6 +596,10 @@ export const api = {
   // --- Auth & User Profile ---
   changePassword: (payload: ChangePasswordPayload) =>
     request<{ user_id: string }>("/auth/change-password", jsonInit("POST", payload)),
+  forgotPassword: (payload: ForgotPasswordPayload) =>
+    request<ApiForgotPasswordResult>("/auth/forgot-password", jsonInit("POST", payload)),
+  resetPassword: (payload: ResetPasswordPayload) =>
+    request<{ user_id: string }>("/auth/reset-password", jsonInit("POST", payload)),
   updateProfile: (payload: UpdateProfilePayload) =>
     request<{ id: string; email: string; full_name: string; created_at: string }>("/auth/profile", jsonInit("PUT", payload)),
   getPreferences: () => request<ApiUserPreferences>("/auth/preferences"),

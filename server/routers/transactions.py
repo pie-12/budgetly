@@ -2,14 +2,18 @@ import uuid
 from datetime import date, datetime, time
 from decimal import Decimal
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 from server.db.session import get_db
+from server.models.budget import Budget
 from server.models.transaction import Transaction
 from server.models.wallet import Wallet
 from server.models.category import Category
 from server.models.user import User
 from server.core.deps import get_current_user
+from server.services.email import is_smtp_configured, load_smtp_config, send_budget_exceeded_email
+from server.services.periods import parse_month
 from server.services.ledger import (
     apply_balance_change,
     normalize_pagination,
@@ -111,9 +115,73 @@ def get_transactions(
     )
 
 
+def _maybe_queue_budget_exceeded_alert(
+    background_tasks: BackgroundTasks,
+    db: Session,
+    current_user: User,
+    category_id: Optional[uuid.UUID],
+    tx_date: datetime,
+    added_expense: Decimal,
+) -> None:
+    """Send an optional email alert when a newly recorded expense crosses a monthly budget cap."""
+    if not category_id or added_expense <= 0 or not getattr(current_user, "alerts_enabled", True):
+        return
+
+    try:
+        month_label, month_start, month_end = parse_month(tx_date.strftime("%Y-%m"))
+        budget = (
+            db.query(Budget)
+            .options(joinedload(Budget.category))
+            .filter(
+                Budget.user_id == current_user.id,
+                Budget.category_id == category_id,
+                Budget.month_year == month_label,
+            )
+            .first()
+        )
+        if not budget:
+            return
+
+        spent_raw = (
+            db.query(func.coalesce(func.sum(Transaction.amount), 0))
+            .join(Wallet, Transaction.wallet_id == Wallet.id)
+            .filter(
+                Wallet.user_id == current_user.id,
+                Transaction.category_id == category_id,
+                Transaction.transaction_type == "EXPENSE",
+                Transaction.transaction_date >= month_start,
+                Transaction.transaction_date < month_end,
+            )
+            .scalar()
+        )
+        spent_amount = Decimal(str(spent_raw or 0))
+        limit_amount = Decimal(str(budget.amount_limit))
+        previous_spent = spent_amount - Decimal(str(added_expense))
+
+        # Trigger when this expense pushed monthly category spending past the budget cap.
+        if spent_amount > limit_amount and previous_spent <= limit_amount:
+            smtp_config = load_smtp_config(db)
+            if is_smtp_configured(smtp_config):
+                category_name = budget.category.name if budget.category else "Category"
+                background_tasks.add_task(
+                    send_budget_exceeded_email,
+                    to_email=current_user.email,
+                    full_name=current_user.full_name,
+                    category_name=category_name,
+                    month_year=month_label,
+                    spent_amount=spent_amount,
+                    limit_amount=limit_amount,
+                    config=smtp_config,
+                )
+    except Exception:
+        # Never fail or roll back transaction creation due to alert lookup errors.
+        return
+
+
 @router.post("", response_model=APIResponse[TransactionResponse], status_code=status.HTTP_201_CREATED)
 def create_transaction(
     payload: TransactionCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -129,13 +197,16 @@ def create_transaction(
 
     apply_balance_change(wallet, payload.transaction_type, payload.amount)
 
+    tx_date = payload.transaction_date or datetime.utcnow()
+    tx_type = payload.transaction_type.upper()
+
     new_tx = Transaction(
         id=uuid.uuid4(),
         wallet_id=payload.wallet_id,
         category_id=payload.category_id,
         amount=payload.amount,
-        transaction_type=payload.transaction_type.upper(),
-        transaction_date=payload.transaction_date or datetime.utcnow(),
+        transaction_type=tx_type,
+        transaction_date=tx_date,
         description=payload.description,
         input_method=payload.input_method or "MANUAL",
         ai_confidence_score=payload.ai_confidence_score
@@ -144,6 +215,16 @@ def create_transaction(
     db.add(new_tx)
     db.commit()
     db.refresh(new_tx)
+
+    if tx_type == "EXPENSE":
+        _maybe_queue_budget_exceeded_alert(
+            background_tasks=background_tasks,
+            db=db,
+            current_user=current_user,
+            category_id=new_tx.category_id,
+            tx_date=new_tx.transaction_date or tx_date,
+            added_expense=Decimal(str(new_tx.amount)),
+        )
 
     return APIResponse(
         data=map_tx_response(new_tx),

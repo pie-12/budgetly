@@ -101,10 +101,10 @@ Danh sách này tổng hợp **theo trình tự thời gian thực tế** toàn 
 - Done when: Toàn bộ trang Admin hiển thị nhất quán theo hệ thống design Tr-Save ở cả Light Mode (`#f5f3ec`) và Dark Mode (`#14140f`), 0 lỗi overflow trên `360px–1440px`, `tsc`/`eslint`/`next build` pass.
 - Files touched: `client/src/app/admin/page.tsx`, `client/src/app/admin/users/page.tsx`, `client/src/app/admin/roles/page.tsx`, `client/src/app/admin/transactions/page.tsx`, `client/src/app/admin/notifications/page.tsx`, `client/src/app/admin/audit-logs/page.tsx`, `client/src/app/admin/settings/page.tsx`, `client/src/app/admin/categories/page.tsx`, `client/src/app/admin/budgets/page.tsx`, `client/src/app/admin/reports/page.tsx`, `client/src/components/common/MaintenanceScreen.tsx`.
 
-## 20. [ ] Tích hợp gửi Email SMTP thực tế & Luồng Quên mật khẩu (`/forgot-password`)
+## 20. [x] Tích hợp gửi Email SMTP thực tế & Luồng Quên mật khẩu (`/forgot-password`)
 - What to do: Viết service gửi email SMTP đọc cấu hình động (`smtp_host`, `smtp_port`, `smtp_user`, kèm mật khẩu SMTP qua `.env`), bổ sung endpoints `POST /api/v1/auth/forgot-password` và `POST /api/v1/auth/reset-password` (token giới hạn thời gian) cùng UI `/forgot-password` liên kết từ `/login`, và tùy chọn gửi email cảnh báo khi ngân sách vượt ngưỡng cho user bật `alerts_enabled`.
 - Done when: Yêu cầu quên mật khẩu tạo token và gửi email (test mock SMTP + trường hợp thật), đặt lại được mật khẩu mới và đăng nhập thành công trên `/login`.
-- Files touched: `server/services/email.py`, `server/routers/auth.py`, `server/schemas/auth.py`, `client/src/app/login/page.tsx`, `client/src/app/forgot-password/page.tsx`, `client/src/services/api.ts`, `server/tests/test_auth_recovery.py`.
+- Files touched: `server/services/email.py`, `server/core/security.py`, `server/core/deps.py`, `server/main.py`, `server/routers/auth.py`, `server/schemas/auth.py`, `server/routers/transactions.py`, `client/src/app/login/page.tsx`, `client/src/app/forgot-password/page.tsx`, `client/src/services/api.ts`, `server/tests/test_auth_recovery.py`, `.env.example`, `docker-compose.yml`.
 
 ## 21. [ ] Thực thi Xác thực Hai Yếu Tố (2FA) khi bật `two_factor_required`
 - What to do: Thêm trường TOTP secret / trạng thái bật 2FA vào model `User` và migration Alembic mới (`0002_*`), tạo endpoints thiết lập & xác thực OTP (`/auth/2fa/setup`, `/auth/2fa/verify`), đồng thời cập nhật luồng `/login` để yêu cầu nhập mã OTP nếu user đã bật 2FA hoặc hệ thống đang bật `two_factor_required = true` cho tài khoản Admin.

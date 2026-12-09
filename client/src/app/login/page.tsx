@@ -231,8 +231,14 @@ export default function LoginPage() {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-                  Mật khẩu
+                  {language === "vi" ? "Mật khẩu" : "Password"}
                 </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 dark:hover:text-emerald-300 transition-colors"
+                >
+                  {language === "vi" ? "Quên mật khẩu?" : "Forgot password?"}
+                </Link>
               </div>
               <div className="relative rounded-2xl shadow-xs">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
