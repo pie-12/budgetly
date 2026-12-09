@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   api,
   ApiCategory,
@@ -17,7 +17,51 @@ import {
   AlertCircle,
   CheckCircle2,
   AlertTriangle,
+  Mic,
+  Square,
 } from "lucide-react";
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  length: number;
+  [index: number]: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionEventLike {
+  results: {
+    length: number;
+    [index: number]: SpeechRecognitionResultLike;
+  };
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionInstance {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+
+interface WindowWithSpeechRecognition extends Window {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+}
 
 interface SmartAIInputProps {
   wallets: ApiWallet[];
@@ -32,23 +76,32 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
   const [inputText, setInputText] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [extractedData, setExtractedData] = useState<ApiSmartInputResult | null>(null);
+
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   // Editable fields used when confidence_score < 0.75
   const [editDate, setEditDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [editWalletId, setEditWalletId] = useState("");
   const [editCategoryId, setEditCategoryId] = useState("");
 
-  const handleAnalyze = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputText.trim()) return;
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.abort();
+    };
+  }, []);
+
+  const analyzeText = async (rawText: string) => {
+    const cleaned = rawText.trim();
+    if (!cleaned) return;
 
     setIsAnalyzing(true);
     setError(null);
     setExtractedData(null);
     try {
-      const response = await api.smartInput(inputText.trim());
+      const response = await api.smartInput(cleaned);
       const data = response.data;
       setExtractedData(data);
 
@@ -78,6 +131,116 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
       );
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  const handleAnalyze = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await analyzeText(inputText);
+  };
+
+  const handleToggleVoice = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const speechWindow =
+      typeof window !== "undefined" ? (window as WindowWithSpeechRecognition) : null;
+    const SpeechRecognitionCtor =
+      speechWindow?.SpeechRecognition || speechWindow?.webkitSpeechRecognition;
+
+    if (!SpeechRecognitionCtor) {
+      setError(
+        language === "vi"
+          ? "Trình duyệt hiện tại không hỗ trợ nhập liệu giọng nói (Web Speech API). Vui lòng dùng Chrome/Edge hoặc nhập trực tiếp."
+          : "Voice input (Web Speech API) is not supported in this browser. Please use Chrome/Edge or type directly."
+      );
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognitionCtor();
+      recognition.lang = language === "vi" ? "vi-VN" : "en-US";
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        setError(null);
+        setExtractedData(null);
+      };
+
+      recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        let fullTranscript = "";
+        let hasFinal = false;
+        for (let i = 0; i < event.results.length; i += 1) {
+          const result = event.results[i];
+          if (result?.[0]?.transcript) {
+            fullTranscript += result[0].transcript;
+          }
+          if (result?.isFinal) {
+            hasFinal = true;
+          }
+        }
+
+        const cleaned = fullTranscript.trim();
+        if (cleaned) {
+          setInputText(cleaned);
+        }
+
+        if (hasFinal && cleaned) {
+          recognition.stop();
+          setIsListening(false);
+          void analyzeText(cleaned);
+        }
+      };
+
+      recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+        setIsListening(false);
+        const code = event?.error || "";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          setError(
+            language === "vi"
+              ? "Quyền truy cập Micro bị từ chối. Vui lòng cấp quyền Micro trong cài đặt trình duyệt."
+              : "Microphone permission was denied. Please allow microphone access in browser settings."
+          );
+        } else if (code === "no-speech") {
+          setError(
+            language === "vi"
+              ? "Không nghe thấy giọng nói. Vui lòng thử lại gần Micro hơn."
+              : "No speech detected. Please try speaking clearly into your microphone."
+          );
+        } else if (code === "audio-capture") {
+          setError(
+            language === "vi"
+              ? "Không tìm thấy thiết bị Micro khả dụng trên thiết bị này."
+              : "No usable microphone device was found."
+          );
+        } else {
+          setError(
+            language === "vi"
+              ? "Không thể nhận diện giọng nói. Vui lòng thử lại hoặc nhập văn bản."
+              : "Voice recognition failed. Please try again or type your expense."
+          );
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      setError(
+        language === "vi"
+          ? "Không thể khởi động Micro. Vui lòng kiểm tra quyền trình duyệt."
+          : "Could not start microphone input. Please check browser permissions."
+      );
     }
   };
 
@@ -209,18 +372,60 @@ export default function SmartAIInput({ wallets, categories, onCreated }: SmartAI
       </div>
 
       {/* Input Form */}
-      <form onSubmit={handleAnalyze} className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:relative">
-        <input
-          type="text"
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          placeholder={t("ai_input_placeholder")}
-          className="w-full bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 sm:pr-32 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner"
-        />
+      <form onSubmit={handleAnalyze} className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="relative flex-1 min-w-0">
+          <input
+            type="text"
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            placeholder={
+              isListening
+                ? language === "vi"
+                  ? "Đang lắng nghe giọng nói..."
+                  : "Listening to your voice..."
+                : t("ai_input_placeholder")
+            }
+            className={`w-full bg-white dark:bg-slate-950/80 border rounded-xl pl-4 pr-12 py-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-all shadow-inner ${
+              isListening
+                ? "border-rose-400 ring-2 ring-rose-500/20"
+                : "border-slate-200 dark:border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+            }`}
+          />
+          <button
+            type="button"
+            onClick={handleToggleVoice}
+            disabled={isAnalyzing}
+            aria-label={
+              isListening
+                ? language === "vi"
+                  ? "Dừng ghi âm giọng nói"
+                  : "Stop voice input"
+                : language === "vi"
+                ? "Nhập liệu bằng giọng nói"
+                : "Voice input"
+            }
+            title={
+              isListening
+                ? language === "vi"
+                  ? "Dừng ghi âm"
+                  : "Stop listening"
+                : language === "vi"
+                ? "Nói để nhập giao dịch"
+                : "Speak transaction"
+            }
+            className={`absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 ${
+              isListening
+                ? "bg-rose-600 text-white animate-pulse shadow-xs"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-emerald-100 hover:text-emerald-700 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-300"
+            }`}
+          >
+            {isListening ? <Square className="w-3.5 h-3.5" /> : <Mic className="w-4 h-4" />}
+          </button>
+        </div>
         <button
           type="submit"
           disabled={isAnalyzing || !inputText.trim()}
-          className="sm:absolute sm:right-1.5 w-full sm:w-auto min-h-[42px] sm:min-h-0 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer shrink-0"
+          className="w-full sm:w-auto min-h-[42px] px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer shrink-0"
         >
           {isAnalyzing ? (
             <>

@@ -111,7 +111,36 @@ Danh sách này tổng hợp **theo trình tự thời gian thực tế** toàn 
 - Done when: Khi `two_factor_required = true`, Admin đăng nhập bắt buộc qua bước xác thực mã 2FA hợp lệ mới nhận được JWT đầy đủ quyền; có unit test kiểm tra mã OTP hợp lệ/hết hạn/sai.
 - Files touched: `server/models/user.py`, `server/db/init_db.py`, `server/alembic/versions/0002_add_user_2fa.py`, `server/services/totp.py`, `server/core/security.py`, `server/main.py`, `server/routers/auth.py`, `server/schemas/auth.py`, `client/src/context/AuthContext.tsx`, `client/src/app/login/page.tsx`, `client/src/app/settings/page.tsx`, `client/src/services/api.ts`, `server/tests/test_auth_2fa.py`.
 
-## 22. [ ] Nhập liệu bằng Giọng nói (Voice Input) trong SmartAIInput & Thiết lập CI Pipeline
+## 22. [x] Nhập liệu bằng Giọng nói (Voice Input) trong SmartAIInput & Thiết lập CI Pipeline
 - What to do: Tích hợp nút Micro sử dụng Web Speech API (`SpeechRecognition`, fallback thông báo rõ trên trình duyệt không hỗ trợ) trong `SmartAIInput.tsx` để chuyển giọng nói tiếng Việt thành văn bản đưa thẳng vào `api.smartInput`; đồng thời bổ sung GitHub Actions workflow (`.github/workflows/ci.yml`) chạy tự động `unittest` cho `server/tests`, `tsc --noEmit`, `eslint` và `next build` mỗi khi push/PR, kèm hướng dẫn `alembic stamp head` cho DB sản xuất.
 - Done when: Bấm nút Micro trên trình duyệt hỗ trợ điền giọng nói vào ô Smart Input để phân tích tự động; workflow CI chạy xanh trên GitHub Actions không lỗi cấu hình.
 - Files touched: `client/src/components/dashboard/SmartAIInput.tsx`, `.github/workflows/ci.yml`, `docs/deployment/DEPLOYMENT_GUIDE.md`.
+
+---
+
+## Đề xuất Cải thiện & Tối ưu Hệ thống (Giai đoạn tiếp theo — Audit 2026-12)
+
+## 23. [ ] Khắc phục `ai_engine` (`python-multipart`) & Tối ưu Hiệu năng Truy vấn / DB Index
+- What to do: Bổ sung `python-multipart` vào `ai_engine/requirements.txt` để chấm dứt lỗi crash-loop khi khởi chạy container `budgetly_ai_engine`; gộp truy vấn `N+1` trong vòng lặp ở `GET /api/v1/budgets` thành một truy vấn `GROUP BY category_id`; đẩy logic tổng hợp khối lượng giao dịch/người dùng trong `GET /api/v1/admin/reports` sang aggregation SQL trực tiếp thay vì tải toàn bộ row về Python; tạo migration Alembic `0003_*` bổ sung index cho `transactions(transaction_date, transaction_type)` và `notifications(created_at, audience)`; bổ sung cache TTL ngắn cho cờ `maintenance_mode` kèm invalidation khi Admin cập nhật `/admin/settings`.
+- Done when: `docker compose up -d` giữ cả 5 container khỏe mạnh (`budgetly_ai_engine` trả `200` ở `/api/v1/ai/health`), số lượng SQL query của `GET /budgets` giảm từ `N+1` xuống tối đa 2 query, và migration `0003` nâng cấp/hạ cấp sạch.
+- Files touched: `ai_engine/requirements.txt`, `server/routers/budgets.py`, `server/routers/admin.py`, `server/models/transaction.py`, `server/models/notification.py`, `server/main.py`, `server/alembic/versions/`.
+
+## 24. [ ] Nút Kiểm tra SMTP Thực tế, Rate Limiting Auth & Siết CORS theo `.env`
+- What to do: Thêm endpoint `POST /api/v1/admin/settings/test-smtp` và nút **Gửi email kiểm tra** ngay tại tab SMTP trong `/admin/settings` để Admin xác thực cấu hình relay trực tiếp; áp dụng rate limiting (chống brute-force/spam) cho `/api/v1/auth/login`, `/api/v1/auth/forgot-password` và `/api/v1/auth/2fa/verify`; đọc `CORS_ORIGINS` từ biến môi trường thay cho cấu hình mở `allow_origins=["*"]`.
+- Done when: Admin gửi được email kiểm tra trực tiếp từ `/admin/settings` có phản hồi lỗi/thành công cụ thể; vượt ngưỡng request auth liên tiếp trả `429 Too Many Requests`; unit test CORS & rate limit pass.
+- Files touched: `server/routers/admin.py`, `server/routers/auth.py`, `server/main.py`, `client/src/app/admin/settings/page.tsx`, `client/src/services/api.ts`, `.env.example`, `server/tests/`.
+
+## 25. [ ] Giao dịch Định kỳ (Recurring Transactions) & Xuất CSV/Excel Sổ giao dịch User
+- What to do: Bổ sung tính năng thiết lập giao dịch định kỳ hàng tuần/hàng tháng (lương, tiền nhà, hóa đơn cố định) kèm nút ghi nhận nhanh hoặc job định kỳ an toàn; đồng thời thêm endpoint `GET /api/v1/transactions/export` (CSV/Excel UTF-8 BOM theo bộ lọc hiện tại) và nút Xuất báo cáo ngay trên `/transactions` phía User Portal.
+- Done when: User tạo/quản lý được mẫu giao dịch định kỳ và tải được tệp CSV/Excel sổ giao dịch cá nhân lọc đúng khoảng ngày/ví/danh mục với đầy đủ tiếng Việt không lỗi font.
+- Files touched: `server/models/`, `server/routers/transactions.py`, `server/services/csv_export.py`, `server/alembic/versions/`, `client/src/app/transactions/page.tsx`, `client/src/services/api.ts`, `server/tests/`.
+
+## 26. [ ] Đồng bộ Tr-Save UI Primitives cho User Settings, Auth & Modals + QR Code 2FA Nội bộ
+- What to do: Nâng cấp `client/src/app/settings/page.tsx`, `client/src/app/login/page.tsx`, `client/src/app/register/page.tsx`, `client/src/components/admin/AdminGuard.tsx`, `AddTransactionModal.tsx` và `OCRScanModal.tsx` sang sử dụng thống nhất các UI primitives (`Card`, `Button`, `StatusBadge`, `EmptyState`) để đồng nhất 100% giữa User Portal và Admin Portal; đồng thời bổ sung bộ sinh mã QR SVG nội bộ (không gửi secret ra dịch vụ ngoài) từ `otpauth_uri` trong giao diện thiết lập 2FA ở `/settings` và `/login`.
+- Done when: Toàn bộ trang User, Auth, Guard và Modal hiển thị đồng nhất theo chuẩn Tr-Save ở cả Light/Dark Mode, quét trực tiếp được mã QR 2FA bằng Google Authenticator/Authy, 0 tràn ngang từ `360px–1440px`.
+- Files touched: `client/src/app/settings/page.tsx`, `client/src/app/login/page.tsx`, `client/src/app/register/page.tsx`, `client/src/components/admin/AdminGuard.tsx`, `client/src/components/modals/AddTransactionModal.tsx`, `client/src/components/modals/OCRScanModal.tsx`, `client/src/components/ui/`.
+
+## 27. [ ] Xử lý Sạch ESLint Warnings & Bổ sung Kiểm thử E2E Tự động vào CI
+- What to do: Dọn sạch toàn bộ 6 cảnh báo ESLint hiện tại (import/biến chưa dùng ở `AdminGuard.tsx`, `CategoryIcon.tsx` và quy tắc `@next/next/no-location-assign-relative-destination` ở `client/src/services/api.ts`) để `npm run lint` đạt `0 errors, 0 warnings`; bổ sung job smoke E2E (Playwright headless) vào `.github/workflows/ci.yml` kiểm tra đăng nhập, chế độ bảo trì và không tràn ngang trên viewport `360px`.
+- Done when: `npm run lint --prefix client` thoát mã `0` với `0 warnings` và workflow CI chạy thêm bước E2E smoke test tự động xanh.
+- Files touched: `client/src/components/admin/AdminGuard.tsx`, `client/src/components/common/CategoryIcon.tsx`, `client/src/services/api.ts`, `.github/workflows/ci.yml`.
