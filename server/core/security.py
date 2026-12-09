@@ -100,3 +100,30 @@ def decode_password_reset_token(token: str) -> Optional[dict[str, Any]]:
     if not isinstance(payload, dict) or payload.get("purpose") != "password_reset":
         return None
     return payload
+
+
+def create_2fa_challenge_token(
+    *,
+    user_id: str,
+    email: str,
+    expires_delta: Optional[timedelta] = None,
+) -> str:
+    """Issue a short-lived token authorizing only the 2FA verification/setup step."""
+    delta = expires_delta or timedelta(minutes=10)
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "email": email,
+        "purpose": "2fa_challenge",
+        "exp": now + delta,
+        "iat": now,
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def decode_2fa_challenge_token(token: str) -> Optional[dict[str, Any]]:
+    """Decode a 2FA challenge JWT and verify its explicit `2fa_challenge` purpose."""
+    payload = decode_access_token(token)
+    if not isinstance(payload, dict) or payload.get("purpose") != "2fa_challenge":
+        return None
+    return payload

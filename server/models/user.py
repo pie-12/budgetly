@@ -23,6 +23,11 @@ class User(Base):
     alerts_enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     ocr_auto_tag = Column(Boolean, nullable=False, default=True, server_default=text("true"))
 
+    # Two-factor authentication (RFC 6238 TOTP). When `two_factor_required` is
+    # enabled globally in system settings, Admin accounts must verify TOTP on login.
+    totp_secret = Column(String(64), nullable=True)
+    totp_enabled = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

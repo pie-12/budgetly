@@ -106,10 +106,10 @@ Danh sách này tổng hợp **theo trình tự thời gian thực tế** toàn 
 - Done when: Yêu cầu quên mật khẩu tạo token và gửi email (test mock SMTP + trường hợp thật), đặt lại được mật khẩu mới và đăng nhập thành công trên `/login`.
 - Files touched: `server/services/email.py`, `server/core/security.py`, `server/core/deps.py`, `server/main.py`, `server/routers/auth.py`, `server/schemas/auth.py`, `server/routers/transactions.py`, `client/src/app/login/page.tsx`, `client/src/app/forgot-password/page.tsx`, `client/src/services/api.ts`, `server/tests/test_auth_recovery.py`, `.env.example`, `docker-compose.yml`.
 
-## 21. [ ] Thực thi Xác thực Hai Yếu Tố (2FA) khi bật `two_factor_required`
+## 21. [x] Thực thi Xác thực Hai Yếu Tố (2FA) khi bật `two_factor_required`
 - What to do: Thêm trường TOTP secret / trạng thái bật 2FA vào model `User` và migration Alembic mới (`0002_*`), tạo endpoints thiết lập & xác thực OTP (`/auth/2fa/setup`, `/auth/2fa/verify`), đồng thời cập nhật luồng `/login` để yêu cầu nhập mã OTP nếu user đã bật 2FA hoặc hệ thống đang bật `two_factor_required = true` cho tài khoản Admin.
 - Done when: Khi `two_factor_required = true`, Admin đăng nhập bắt buộc qua bước xác thực mã 2FA hợp lệ mới nhận được JWT đầy đủ quyền; có unit test kiểm tra mã OTP hợp lệ/hết hạn/sai.
-- Files touched: `server/models/user.py`, `server/alembic/versions/`, `server/routers/auth.py`, `server/schemas/auth.py`, `client/src/app/login/page.tsx`, `client/src/app/settings/page.tsx`, `client/src/services/api.ts`.
+- Files touched: `server/models/user.py`, `server/db/init_db.py`, `server/alembic/versions/0002_add_user_2fa.py`, `server/services/totp.py`, `server/core/security.py`, `server/main.py`, `server/routers/auth.py`, `server/schemas/auth.py`, `client/src/context/AuthContext.tsx`, `client/src/app/login/page.tsx`, `client/src/app/settings/page.tsx`, `client/src/services/api.ts`, `server/tests/test_auth_2fa.py`.
 
 ## 22. [ ] Nhập liệu bằng Giọng nói (Voice Input) trong SmartAIInput & Thiết lập CI Pipeline
 - What to do: Tích hợp nút Micro sử dụng Web Speech API (`SpeechRecognition`, fallback thông báo rõ trên trình duyệt không hỗ trợ) trong `SmartAIInput.tsx` để chuyển giọng nói tiếng Việt thành văn bản đưa thẳng vào `api.smartInput`; đồng thời bổ sung GitHub Actions workflow (`.github/workflows/ci.yml`) chạy tự động `unittest` cho `server/tests`, `tsc --noEmit`, `eslint` và `next build` mỗi khi push/PR, kèm hướng dẫn `alembic stamp head` cho DB sản xuất.

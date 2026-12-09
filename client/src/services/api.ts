@@ -409,6 +409,31 @@ export interface ResetPasswordPayload {
   new_password: string;
 }
 
+export interface ApiTwoFactorStatus {
+  totp_enabled: boolean;
+  two_factor_required: boolean;
+}
+
+export interface ApiTwoFactorSetup {
+  secret: string;
+  otpauth_uri: string;
+  totp_enabled: boolean;
+}
+
+export interface ApiTwoFactorVerify {
+  totp_enabled: boolean;
+  access_token?: string | null;
+  token_type: string;
+  user?: {
+    id: string;
+    email: string;
+    full_name?: string | null;
+    role?: string;
+    totp_enabled?: boolean;
+    created_at: string;
+  } | null;
+}
+
 export interface UpdateProfilePayload {
   full_name: string;
 }
@@ -600,6 +625,16 @@ export const api = {
     request<ApiForgotPasswordResult>("/auth/forgot-password", jsonInit("POST", payload)),
   resetPassword: (payload: ResetPasswordPayload) =>
     request<{ user_id: string }>("/auth/reset-password", jsonInit("POST", payload)),
+  getTwoFactorStatus: () => request<ApiTwoFactorStatus>("/auth/2fa/status"),
+  setupTwoFactor: (challengeToken?: string) =>
+    request<ApiTwoFactorSetup>(
+      "/auth/2fa/setup",
+      jsonInit("POST", challengeToken ? { challenge_token: challengeToken } : {})
+    ),
+  verifyTwoFactor: (payload: { code: string; challenge_token?: string }) =>
+    request<ApiTwoFactorVerify>("/auth/2fa/verify", jsonInit("POST", payload)),
+  disableTwoFactor: (code: string) =>
+    request<{ totp_enabled: boolean }>("/auth/2fa/disable", jsonInit("POST", { code })),
   updateProfile: (payload: UpdateProfilePayload) =>
     request<{ id: string; email: string; full_name: string; created_at: string }>("/auth/profile", jsonInit("PUT", payload)),
   getPreferences: () => request<ApiUserPreferences>("/auth/preferences"),

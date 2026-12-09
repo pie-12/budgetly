@@ -26,6 +26,8 @@ import {
   EyeOff,
   AlertCircle,
   Loader2,
+  ShieldCheck,
+  Copy,
 } from "lucide-react";
 
 export default function SettingsPage() {
@@ -64,6 +66,18 @@ export default function SettingsPage() {
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
+  // Two-Factor Authentication (TOTP 2FA) state
+  const [totpEnabled, setTotpEnabled] = useState(false);
+  const [twoFactorRequiredPolicy, setTwoFactorRequiredPolicy] = useState(false);
+  const [isLoading2FA, setIsLoading2FA] = useState(true);
+  const [isProcessing2FA, setIsProcessing2FA] = useState(false);
+  const [twoFactorSecret, setTwoFactorSecret] = useState<string | null>(null);
+  const [twoFactorUri, setTwoFactorUri] = useState<string | null>(null);
+  const [twoFactorOtp, setTwoFactorOtp] = useState("");
+  const [twoFactorError, setTwoFactorError] = useState<string | null>(null);
+  const [twoFactorSuccess, setTwoFactorSuccess] = useState<string | null>(null);
+  const [copiedTwoFactorSecret, setCopiedTwoFactorSecret] = useState(false);
+
   useEffect(() => {
     let cancelled = false;
     api
@@ -96,6 +110,29 @@ export default function SettingsPage() {
       cancelled = true;
     };
   }, [prefsReloadKey, language]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getTwoFactorStatus()
+      .then((res) => {
+        if (cancelled) return;
+        setTotpEnabled(Boolean(res.data.totp_enabled));
+        setTwoFactorRequiredPolicy(Boolean(res.data.two_factor_required));
+      })
+      .catch(() => {
+        // Fallback to user profile claim if status lookup fails
+        if (!cancelled) {
+          setTotpEnabled(Boolean(user?.totp_enabled));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading2FA(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.totp_enabled]);
 
   const handleTogglePreference = async (
     key: "nlp_enabled" | "alerts_enabled" | "ocr_auto_tag",
@@ -202,6 +239,106 @@ export default function SettingsPage() {
     } finally {
       setIsSavingPassword(false);
     }
+  };
+
+  const handleSetupTwoFactor = async () => {
+    setTwoFactorError(null);
+    setTwoFactorSuccess(null);
+    setIsProcessing2FA(true);
+    try {
+      const res = await api.setupTwoFactor();
+      setTwoFactorSecret(res.data.secret);
+      setTwoFactorUri(res.data.otpauth_uri);
+      setTwoFactorOtp("");
+    } catch (err) {
+      setTwoFactorError(
+        getErrorMessage(
+          err,
+          language === "vi" ? "Không thể khởi tạo mã bí mật 2FA." : "Could not generate 2FA secret."
+        )
+      );
+    } finally {
+      setIsProcessing2FA(false);
+    }
+  };
+
+  const handleVerifyTwoFactorSetup = async () => {
+    setTwoFactorError(null);
+    setTwoFactorSuccess(null);
+    const clean = twoFactorOtp.replace(/\s+/g, "");
+    if (!/^\d{6}$/.test(clean)) {
+      setTwoFactorError(
+        language === "vi" ? "Vui lòng nhập đủ 6 chữ số mã OTP." : "Please enter a valid 6-digit OTP code."
+      );
+      return;
+    }
+
+    setIsProcessing2FA(true);
+    try {
+      await api.verifyTwoFactor({ code: clean });
+      setTotpEnabled(true);
+      setTwoFactorSecret(null);
+      setTwoFactorUri(null);
+      setTwoFactorOtp("");
+      await refreshUser();
+      setTwoFactorSuccess(
+        language === "vi"
+          ? "Đã kích hoạt xác thực hai yếu tố (2FA) thành công!"
+          : "Two-factor authentication (2FA) enabled successfully!"
+      );
+    } catch (err) {
+      setTwoFactorError(
+        getErrorMessage(
+          err,
+          language === "vi" ? "Mã OTP không hợp lệ hoặc đã hết hạn." : "Invalid or expired OTP code."
+        )
+      );
+    } finally {
+      setIsProcessing2FA(false);
+    }
+  };
+
+  const handleDisableTwoFactor = async () => {
+    setTwoFactorError(null);
+    setTwoFactorSuccess(null);
+    const clean = twoFactorOtp.replace(/\s+/g, "");
+    if (!/^\d{6}$/.test(clean)) {
+      setTwoFactorError(
+        language === "vi"
+          ? "Nhập mã OTP 6 số hiện tại để tắt 2FA."
+          : "Enter your current 6-digit OTP code to disable 2FA."
+      );
+      return;
+    }
+
+    setIsProcessing2FA(true);
+    try {
+      await api.disableTwoFactor(clean);
+      setTotpEnabled(false);
+      setTwoFactorOtp("");
+      await refreshUser();
+      setTwoFactorSuccess(
+        language === "vi"
+          ? "Đã tắt xác thực hai yếu tố (2FA)."
+          : "Two-factor authentication disabled."
+      );
+    } catch (err) {
+      setTwoFactorError(
+        getErrorMessage(
+          err,
+          language === "vi" ? "Không thể tắt 2FA." : "Could not disable 2FA."
+        )
+      );
+    } finally {
+      setIsProcessing2FA(false);
+    }
+  };
+
+  const handleCopyTwoFactorSecret = async () => {
+    if (!twoFactorSecret || typeof navigator === "undefined" || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(twoFactorSecret);
+    setCopiedTwoFactorSecret(true);
+    setTimeout(() => setCopiedTwoFactorSecret(false), 2000);
   };
 
   return (
@@ -402,6 +539,164 @@ export default function SettingsPage() {
                     </button>
                   </div>
                 </div>
+              </div>
+
+              {/* Two-Factor Authentication (2FA) Card */}
+              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xs transition-colors duration-200">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <ShieldCheck className="w-4 h-4" strokeWidth={2} />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                        {language === "vi" ? "Xác thực Hai Yếu Tố (2FA / TOTP)" : "Two-Factor Authentication (2FA / TOTP)"}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {language === "vi"
+                          ? "Bảo vệ tài khoản bằng mã OTP 6 chữ số thay đổi mỗi 30 giây"
+                          : "Protect your account with a time-based 6-digit authenticator code"}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                      totpEnabled
+                        ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    {isLoading2FA
+                      ? "..."
+                      : totpEnabled
+                      ? language === "vi"
+                        ? "Đã bật 2FA"
+                        : "2FA Enabled"
+                      : language === "vi"
+                      ? "Chưa bật"
+                      : "Not Enabled"}
+                  </span>
+                </div>
+
+                {twoFactorRequiredPolicy && (
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 text-[11px] leading-relaxed">
+                    {language === "vi"
+                      ? "Chính sách hệ thống đang bật bắt buộc 2FA (`two_factor_required = true`) cho tài khoản Quản trị viên khi đăng nhập."
+                      : "System policy currently enforces 2FA (`two_factor_required = true`) on Administrator sign-ins."}
+                  </div>
+                )}
+
+                {twoFactorError && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{twoFactorError}</span>
+                  </div>
+                )}
+
+                {twoFactorSuccess && (
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{twoFactorSuccess}</span>
+                  </div>
+                )}
+
+                {!totpEnabled && !twoFactorSecret && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleSetupTwoFactor}
+                      disabled={isLoading2FA || isProcessing2FA}
+                      className="w-full sm:w-auto min-h-[42px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+                    >
+                      {isProcessing2FA ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                      <span>{language === "vi" ? "Thiết lập 2FA ngay" : "Set up 2FA"}</span>
+                    </button>
+                  </div>
+                )}
+
+                {!totpEnabled && twoFactorSecret && (
+                  <div className="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/80">
+                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      {language === "vi"
+                        ? "Bước 1: Thêm khóa bí mật sau vào Google Authenticator / Authy:"
+                        : "Step 1: Add this secret key to Google Authenticator / Authy:"}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                      <code className="text-xs font-mono font-bold text-slate-900 dark:text-slate-100 break-all">
+                        {twoFactorSecret}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={handleCopyTwoFactorSecret}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>{copiedTwoFactorSecret ? (language === "vi" ? "Đã chép" : "Copied") : (language === "vi" ? "Sao chép" : "Copy")}</span>
+                      </button>
+                    </div>
+                    {twoFactorUri && (
+                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all">
+                        {twoFactorUri}
+                      </p>
+                    )}
+
+                    <div className="pt-1 space-y-2">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        {language === "vi"
+                          ? "Bước 2: Nhập mã OTP 6 chữ số để kích hoạt:"
+                          : "Step 2: Enter the 6-digit OTP code to activate:"}
+                      </label>
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={twoFactorOtp}
+                          onChange={(e) => setTwoFactorOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          placeholder="123456"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono tracking-widest text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleVerifyTwoFactorSetup}
+                          disabled={isProcessing2FA}
+                          className="min-h-[42px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                        >
+                          {language === "vi" ? "Xác nhận & Bật 2FA" : "Verify & Enable 2FA"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {totpEnabled && (
+                  <div className="space-y-2.5 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/80">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {language === "vi"
+                        ? "Nhập mã OTP hiện tại nếu bạn muốn tắt 2FA:"
+                        : "Enter a current OTP code if you wish to disable 2FA:"}
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={twoFactorOtp}
+                        onChange={(e) => setTwoFactorOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        placeholder="123456"
+                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono tracking-widest text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleDisableTwoFactor}
+                        disabled={isProcessing2FA}
+                        className="min-h-[42px] px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                      >
+                        {language === "vi" ? "Tắt 2FA" : "Disable 2FA"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Theme & Appearance Card */}

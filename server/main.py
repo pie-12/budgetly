@@ -48,6 +48,8 @@ MAINTENANCE_EXEMPT_PATHS = {
     "/api/v1/system/status",
     "/api/v1/health",
     "/api/v1/auth/login",
+    "/api/v1/auth/2fa/setup",
+    "/api/v1/auth/2fa/verify",
     "/api/v1/auth/me",
 }
 
