@@ -1,3 +1,4 @@
+import hashlib
 import os
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Any
@@ -6,6 +7,17 @@ import jwt
 
 SECRET_KEY = os.getenv("SECRET_KEY", "super_secret_jwt_key_budgetly_2026_change_in_prod")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
+
+
+def _resolve_reset_expire_minutes() -> int:
+    raw = os.getenv("PASSWORD_RESET_EXPIRE_MINUTES", "15")
+    try:
+        return max(1, int(raw))
+    except (TypeError, ValueError):
+        return 15
+
+
+PASSWORD_RESET_EXPIRE_MINUTES = _resolve_reset_expire_minutes()
 
 def _resolve_expire_days() -> int:
     """Login sessions default to 30 days so users don't re-authenticate on every visit.
@@ -54,3 +66,37 @@ def decode_access_token(token: str) -> Optional[dict[str, Any]]:
         return payload
     except (jwt.PyJWTError, Exception):
         return None
+
+
+def password_fingerprint(password_hash: str) -> str:
+    """Short fingerprint of the active password hash so reset tokens become single-use."""
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
+
+
+def create_password_reset_token(
+    *,
+    user_id: str,
+    email: str,
+    password_hash: str,
+    expires_delta: Optional[timedelta] = None,
+) -> str:
+    """Issue a short-lived, single-use JWT scoped strictly to password recovery."""
+    delta = expires_delta or timedelta(minutes=PASSWORD_RESET_EXPIRE_MINUTES)
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "email": email,
+        "purpose": "password_reset",
+        "pwd_fp": password_fingerprint(password_hash),
+        "exp": now + delta,
+        "iat": now,
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def decode_password_reset_token(token: str) -> Optional[dict[str, Any]]:
+    """Decode a password reset JWT and verify its explicit `password_reset` purpose."""
+    payload = decode_access_token(token)
+    if not isinstance(payload, dict) or payload.get("purpose") != "password_reset":
+        return None
+    return payload

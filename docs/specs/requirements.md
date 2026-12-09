@@ -21,7 +21,8 @@ Budgetly là nền tảng web giúp cá nhân quản lý dòng tiền đa ví, p
 - **Phân tích & Dự báo AI `[Đã hoàn thành]`:** Tổng hợp Thu/Chi tháng, phân bổ chi tiêu theo danh mục (Donut chart), xu hướng dòng tiền theo ngày/tháng (`/analytics/timeseries`), dự báo tổng chi cuối tháng theo số ngày thực của tháng (`/ai/forecast`) và phát hiện chi tiêu bất thường theo Z-score 6 tháng (`/ai/insights`).
 - **Hộp thư Thông báo `[Đã hoàn thành]`:** Xem số lượng thông báo chưa đọc và chi tiết thông báo broadcast từ quản trị viên qua chuông thông báo, hỗ trợ đánh dấu đã đọc từng tin hoặc tất cả.
 - **Tự động điều hướng Bảo trì `[Đã hoàn thành]`:** Tự động chuyển hướng người dùng thường sang màn hình `/maintenance` qua `UserShell` + `GET /api/v1/system/status` và chặn API người dùng bằng `HTTP 503` từ `MaintenanceMiddleware` khi bật `maintenance_mode`, trong khi tài khoản Admin vẫn truy cập và tắt chế độ bảo trì bình thường tại `/admin/settings`.
-- **Quên mật khẩu, Nhập liệu Giọng nói & 2FA `[Chưa hoàn thành]`:** Khôi phục mật khẩu qua email SMTP, nhập chi tiêu bằng micro/giọng nói và xác thực 2FA cho tài khoản.
+- **Quên mật khẩu & Email SMTP `[Đã hoàn thành]`:** Service gửi email SMTP đọc cấu hình động (`smtp_host`, `smtp_port`, `smtp_user`, kèm `SMTP_PASSWORD` từ `.env`), endpoints `POST /api/v1/auth/forgot-password` & `POST /api/v1/auth/reset-password` với JWT giới hạn thời gian dùng một lần, giao diện `/forgot-password` liên kết từ `/login`, và tùy chọn gửi email cảnh báo vượt ngân sách cho người dùng bật `alerts_enabled`.
+- **Nhập liệu Giọng nói & 2FA `[Chưa hoàn thành]`:** Nhập chi tiêu bằng micro/giọng nói và xác thực 2FA cho tài khoản.
 
 ### 1.2. Phân hệ Quản trị (Admin Portal)
 - **Tổng quan Quản trị `[Đã hoàn thành]`:** Hiển thị số liệu thực từ PostgreSQL (tổng người dùng, đang hoạt động, tổng giao dịch, giao dịch bị gắn cờ, lượt quét OCR, AI insights, dialect DB) và luồng Audit Log mới nhất.
@@ -37,8 +38,9 @@ Budgetly là nền tảng web giúp cá nhân quản lý dòng tiền đa ví, p
 ## 2. Screen
 
 ### 2.1. Màn hình Xác thực & Hệ thống (Public)
-- `/login`: Trang đăng nhập (email, mật khẩu, ẩn/hiện mật khẩu, nhớ đăng nhập, nút đăng nhập nhanh Demo Account, nút đổi theme Sáng/Tối và ngôn ngữ VI/EN).
+- `/login`: Trang đăng nhập (email, mật khẩu, ẩn/hiện mật khẩu, liên kết **Quên mật khẩu?**, nhớ đăng nhập, nút đăng nhập nhanh Demo Account, nút đổi theme Sáng/Tối và ngôn ngữ VI/EN).
 - `/register`: Trang đăng ký tài khoản mới (họ tên, email, mật khẩu, xác nhận mật khẩu, đồng ý điều khoản).
+- `/forgot-password`: Trang khôi phục mật khẩu 2 bước (nhập email yêu cầu gửi liên kết/token đặt lại qua SMTP, hoặc nhập/nhận sẵn `?token=` cùng mật khẩu mới để kích hoạt lại tài khoản).
 - `/maintenance`: Màn hình thông báo bảo trì hệ thống (`MaintenanceScreen`), hiển thị trạng thái kết nối kiểm tra qua `GET /api/v1/system/status` và liên kết quay lại ứng dụng.
 
 ### 2.2. Màn hình User Portal (`UserShell`: Sidebar Charcoal Desktop + Header Cream + Mobile Bottom Nav)
@@ -76,7 +78,8 @@ Budgetly là nền tảng web giúp cá nhân quản lý dòng tiền đa ví, p
 - **Luồng Admin RBAC & Khóa tài khoản `[Đã hoàn thành]`:** Admin thay đổi ma trận quyền tại `/admin/roles` -> `PUT /admin/roles` lưu DB và làm mới cache phân quyền. Khi admin khóa một user qua `PATCH /admin/users/{id}/status`, backend từ chối cấp token mới và chặn ngay mọi request cũ của user đó; hệ thống chặn tự khóa hoặc hạ quyền admin cuối cùng đang hoạt động (`HTTP 400`).
 - **Luồng thông báo Admin → User `[Đã hoàn thành]`:** Admin gửi thông báo qua `POST /admin/notifications` -> người dùng thuộc nhóm `ALL` (hoặc `ADMIN`) thấy số đếm đỏ trên `NotificationBell` qua `GET /notifications/unread-count`, mở popover xem và bấm để gọi `POST /notifications/{id}/read`.
 - **Luồng thực thi Chế độ Bảo trì (`Maintenance Enforcement`) `[Đã hoàn thành]`:** Khi Admin bật `maintenance_mode` ở `/admin/settings`, `MaintenanceMiddleware` trên backend trả `503 Service Unavailable` cho mọi API người dùng thường (giữ `/system/status`, `/health`, `/auth/login`, `/auth/me`, `/admin/*` và phiên Admin), đồng thời `UserShell` tự động điều hướng người dùng không phải Admin sang `/maintenance` và khôi phục truy cập ngay khi Admin tắt chế độ bảo trì.
-- **Luồng Email SMTP & 2FA chưa kích hoạt thực tế `[Chưa hoàn thành]`:** `two_factor_required` và cấu hình `smtp_*` đã lưu được vào DB nhưng chưa kích hoạt luồng gửi Email quên mật khẩu và xác thực mã OTP 2FA thực tế.
+- **Luồng Email SMTP & Quên mật khẩu `[Đã hoàn thành]`:** Người dùng gửi yêu cầu tại `/forgot-password` -> `POST /api/v1/auth/forgot-password` tạo JWT `purpose="password_reset"` giới hạn 15 phút gắn dấu vân tay `pwd_fp` (chỉ dùng một lần) và gửi email qua `server/services/email.py` đọc cấu hình `smtp_*` từ `system_settings` kết hợp `SMTP_PASSWORD` từ `.env` -> `POST /api/v1/auth/reset-password` xác thực token và cập nhật mật khẩu mới; ngoài ra `POST /api/v1/transactions` tự động gửi email cảnh báo nếu chi tiêu vượt hạn mức ngân sách tháng của user bật `alerts_enabled`.
+- **Luồng 2FA chưa kích hoạt thực tế `[Chưa hoàn thành]`:** `two_factor_required` đã lưu được vào DB nhưng chưa kích hoạt luồng xác thực mã OTP 2FA thực tế.
 
 ---
 

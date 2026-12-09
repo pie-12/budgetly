@@ -7,8 +7,17 @@ from server.db.session import get_db
 from server.models.user import User
 from server.models.wallet import Wallet
 from server.models.category import Category
-from server.core.security import hash_password, verify_password, create_access_token
+from server.core.security import (
+    PASSWORD_RESET_EXPIRE_MINUTES,
+    create_access_token,
+    create_password_reset_token,
+    decode_password_reset_token,
+    hash_password,
+    password_fingerprint,
+    verify_password,
+)
 from server.core.deps import get_current_user
+from server.services.email import send_password_reset_email
 from server.services.preferences import apply_preferences, read_preferences
 from server.schemas.auth import (
     RegisterRequest,
@@ -19,6 +28,9 @@ from server.schemas.auth import (
     UpdateProfileRequest,
     UserPreferences,
     UpdateUserPreferencesRequest,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
+    ResetPasswordRequest,
 )
 from server.schemas.common import APIResponse
 
@@ -244,4 +256,96 @@ def update_preferences(
             if changed
             else "Preferences unchanged"
         )
+    )
+
+
+@router.post("/forgot-password", response_model=APIResponse[ForgotPasswordResponse])
+def forgot_password(
+    req: ForgotPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    """Issue a time-limited password reset token and deliver it via dynamic SMTP.
+
+    Always responds with a generic message so callers cannot enumerate valid accounts.
+    """
+    email_clean = str(req.email).lower().strip()
+    user = db.query(User).filter(User.email == email_clean).first()
+
+    email_sent = False
+    delivery_mode = "skipped"
+
+    if user and getattr(user, "is_active", True):
+        reset_token = create_password_reset_token(
+            user_id=str(user.id),
+            email=user.email,
+            password_hash=user.password_hash,
+        )
+        result = send_password_reset_email(
+            to_email=user.email,
+            full_name=user.full_name,
+            reset_token=reset_token,
+            expires_minutes=PASSWORD_RESET_EXPIRE_MINUTES,
+            db=db,
+        )
+        email_sent = result.sent
+        delivery_mode = result.mode
+
+    return APIResponse(
+        data=ForgotPasswordResponse(
+            email_sent=email_sent,
+            delivery_mode=delivery_mode,
+            expires_in_minutes=PASSWORD_RESET_EXPIRE_MINUTES,
+        ),
+        message="If an account with that email exists, password reset instructions have been sent.",
+    )
+
+
+@router.post("/reset-password", response_model=APIResponse[dict])
+def reset_password(
+    req: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    """Validate a time-limited single-use reset token and update the user's password."""
+    payload = decode_password_reset_token(req.token)
+    if not payload or not payload.get("sub"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token",
+        )
+
+    try:
+        user_uuid = uuid.UUID(str(payload["sub"]))
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token",
+        )
+
+    user = db.query(User).filter(User.id == user_uuid).first()
+    if not user or not getattr(user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token",
+        )
+
+    token_email = str(payload.get("email") or "").lower().strip()
+    if token_email != user.email.lower().strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token",
+        )
+
+    # Single-use guard: once password_hash changes, any previously issued token is void.
+    if payload.get("pwd_fp") != password_fingerprint(user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This password reset link has already been used or is no longer valid",
+        )
+
+    user.password_hash = hash_password(req.new_password)
+    db.commit()
+
+    return APIResponse(
+        data={"user_id": str(user.id)},
+        message="Password has been reset successfully. You can now sign in with your new password.",
     )
