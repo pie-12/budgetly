@@ -34,19 +34,34 @@ def get_budgets(
         Budget.month_year == month_label
     ).all()
 
+    spent_by_category: dict[uuid.UUID, Decimal] = {}
+    category_ids = [b.category_id for b in budgets if b.category_id is not None]
+    if category_ids:
+        # Aggregate all budgeted categories in one GROUP BY query instead of N+1 per-budget queries.
+        grouped_spent = (
+            db.query(
+                Transaction.category_id,
+                func.coalesce(func.sum(Transaction.amount), 0),
+            )
+            .join(Wallet, Transaction.wallet_id == Wallet.id)
+            .filter(
+                Wallet.user_id == current_user.id,
+                Transaction.category_id.in_(category_ids),
+                Transaction.transaction_type == "EXPENSE",
+                Transaction.transaction_date >= month_start,
+                Transaction.transaction_date < month_end,
+            )
+            .group_by(Transaction.category_id)
+            .all()
+        )
+        spent_by_category = {
+            cat_id: Decimal(str(total or 0))
+            for cat_id, total in grouped_spent
+        }
+
     result = []
     for b in budgets:
-        # Only the user's own wallets, only this month: the previous query summed
-        # the category across all time and every wallet in the database.
-        spent = db.query(func.coalesce(func.sum(Transaction.amount), 0)).join(
-            Wallet, Transaction.wallet_id == Wallet.id
-        ).filter(
-            Wallet.user_id == current_user.id,
-            Transaction.category_id == b.category_id,
-            Transaction.transaction_type == "EXPENSE",
-            Transaction.transaction_date >= month_start,
-            Transaction.transaction_date < month_end,
-        ).scalar()
+        spent = spent_by_category.get(b.category_id, Decimal("0"))
 
         result.append(
             BudgetResponse(
@@ -58,7 +73,7 @@ def get_budgets(
                 category_name=b.category.name if b.category else "Category",
                 category_icon=b.category.icon if b.category else "💰",
                 category_color=b.category.color if b.category else "bg-blue-500",
-                spent_amount=Decimal(str(spent)),
+                spent_amount=spent,
                 created_at=b.created_at
             )
         )

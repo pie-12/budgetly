@@ -13,7 +13,13 @@ from server.models.system_setting import SystemSetting
 from server.models.user import User
 from server.schemas.common import APIResponse
 from server.services.rbac import is_admin_role
-from server.services.system_settings import DEFAULT_SETTINGS, parse_bool
+from server.services.system_settings import (
+    DEFAULT_SETTINGS,
+    get_cached_maintenance_mode,
+    invalidate_maintenance_cache,
+    parse_bool,
+    set_cached_maintenance_mode,
+)
 from server.routers import (
     auth,
     users,
@@ -81,13 +87,21 @@ def is_maintenance_exempt_path(path: str, method: str) -> bool:
 
 
 def read_maintenance_mode(target_app: FastAPI) -> bool:
-    """Safely resolve the global ``maintenance_mode`` flag from system settings."""
+    """Safely resolve global ``maintenance_mode`` with short TTL cache keyed per DB binding."""
+    override = target_app.dependency_overrides.get(get_db)
+    cache_key = (id(target_app), id(override))
+    cached = get_cached_maintenance_mode(cache_key)
+    if cached is not None:
+        return cached
+
     db = None
     gen = None
     try:
         db, gen = _open_request_db(target_app)
         row = db.query(SystemSetting).filter(SystemSetting.key == "maintenance_mode").first()
-        return parse_bool(row.value if row else DEFAULT_SETTINGS["maintenance_mode"])
+        value = parse_bool(row.value if row else DEFAULT_SETTINGS["maintenance_mode"])
+        set_cached_maintenance_mode(cache_key, value)
+        return value
     except Exception:
         return False
     finally:

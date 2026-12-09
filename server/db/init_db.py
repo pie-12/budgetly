@@ -66,6 +66,23 @@ def ensure_added_columns() -> None:
             for name, ddl in missing.items():
                 connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
 
+    # Ensure performance indexes also exist on databases initialized before migration 0003.
+    with engine.begin() as connection:
+        if "transactions" in tables:
+            connection.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_transactions_date_type "
+                    "ON transactions (transaction_date, transaction_type)"
+                )
+            )
+        if "notifications" in tables:
+            connection.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_notifications_created_audience "
+                    "ON notifications (created_at, audience)"
+                )
+            )
+
 DEFAULT_CATEGORIES = [
     {"name": "Food & Dining", "type": "EXPENSE", "icon": "🍲", "color": "bg-amber-500"},
     {"name": "Transportation", "type": "EXPENSE", "icon": "🚗", "color": "bg-blue-500"},

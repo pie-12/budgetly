@@ -86,16 +86,16 @@ Budgetly là nền tảng web giúp cá nhân quản lý dòng tiền đa ví, p
 
 ## 4. Non-Functional Requirements
 
-- **Hiệu năng:** API CRUD mục tiêu `< 200ms`; timeout gọi AI NLP `< 2.5s` (kèm local fallback tức thời); timeout Gemini Vision OCR riêng biệt (`AI_ENGINE_OCR_TIMEOUT_SECONDS = 60s`) để không bị hủy sớm khi xử lý ảnh hóa đơn.
+- **Hiệu năng:** API CRUD mục tiêu `< 200ms`; loại bỏ truy vấn `N+1` trên `GET /budgets` bằng `GROUP BY`, tổng hợp trực tiếp trong SQL trên `GET /admin/reports`, cache TTL 5s kèm invalidation cho `maintenance_mode`; timeout gọi AI NLP `< 2.5s` (kèm local fallback tức thời); timeout Gemini Vision OCR riêng biệt (`AI_ENGINE_OCR_TIMEOUT_SECONDS = 60s`) để không bị hủy sớm khi xử lý ảnh hóa đơn.
 - **Bảo mật:** Mã hóa mật khẩu bằng `bcrypt`; JWT HS256 có cấu hình `SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_DAYS`; User-level Isolation; `require_admin` và RBAC permission guard trên toàn bộ route `/admin/*` và `/users/*`; tự động ghi `audit_logs` cho mọi request thay đổi trạng thái (`POST`, `PUT`, `PATCH`, `DELETE`).
-- **Cơ sở dữ liệu & Di trú:** PostgreSQL 16 làm CSDL chính (có SQLite fallback cho test/local), hỗ trợ Decimal chính xác cho tiền tệ VNĐ, baseline Alembic `0001_initial_schema.py` bao phủ đủ 12 bảng (`users`, `wallets`, `categories`, `transactions`, `budgets`, `ai_insights_log`, `role_permissions`, `notifications`, `notification_reads`, `audit_logs`, `system_settings`, và bảng liên quan) cùng `ensure_added_columns()` cho DB dev cũ.
+- **Cơ sở dữ liệu & Di trú:** PostgreSQL 16 làm CSDL chính (có SQLite fallback cho test/local), hỗ trợ Decimal chính xác cho tiền tệ VNĐ, chuỗi migration Alembic `0001_initial_schema.py` → `0002_add_user_2fa.py` → `0003_add_performance_indexes.py` (kèm index tổng hợp `ix_transactions_date_type` và `ix_notifications_created_audience`) cùng `ensure_added_columns()` cho DB dev cũ.
 - **Giao diện, Trải nghiệm & Responsive:**
   - Bộ màu Tr-Save Olive & Cream (`#f5f3ec` Light / `#14140f` Dark), chữ Inter/sans-serif + monospace `tabular-nums` cho mọi con số tài chính.
   - Đáp ứng không tràn ngang trên mobile (`320px`, `360px`, `375px`, `390px`, `414px`), tablet (`768px`) và desktop (`1024px–1440px`), có bottom navigation và bottom sheet modal trên mobile.
 - **Đa ngôn ngữ:** Hỗ trợ song ngữ Tiếng Việt & Tiếng Anh đồng bộ trên giao diện thông qua `LanguageContext`, chuẩn hóa chính tả tiếng Việt và thông điệp lỗi API tiếng Anh nhất quán.
 - **Kiểm thử & Triển khai:**
-  - Docker Compose 4 dịch vụ (`postgres`, `pgadmin`, `server`, `ai_engine`, `client`) với healthcheck DB-aware tại `/api/v1/health`.
-  - Hệ thống unit test & smoke test backend (`213` test cases bằng `unittest` + Starlette `TestClient`), TypeScript strict check (`tsc --noEmit`), ESLint và Next.js production build.
+  - Docker Compose 5 dịch vụ (`postgres`, `pgadmin`, `server`, `ai_engine`, `client`) với healthcheck DB-aware tại `/api/v1/health` và `ai_engine` OCR/NLP service ổn định (`python-multipart` đầy đủ).
+  - Hệ thống unit test & smoke test backend (`221` test cases bằng `unittest` + Starlette `TestClient` trong `server`, cùng pipeline CI `.github/workflows/ci.yml`), TypeScript strict check (`tsc --noEmit`), ESLint và Next.js production build.
 
 ---
 

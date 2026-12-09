@@ -120,10 +120,10 @@ Danh sách này tổng hợp **theo trình tự thời gian thực tế** toàn 
 
 ## Đề xuất Cải thiện & Tối ưu Hệ thống (Giai đoạn tiếp theo — Audit 2026-12)
 
-## 23. [ ] Khắc phục `ai_engine` (`python-multipart`) & Tối ưu Hiệu năng Truy vấn / DB Index
+## 23. [x] Khắc phục `ai_engine` (`python-multipart`) & Tối ưu Hiệu năng Truy vấn / DB Index
 - What to do: Bổ sung `python-multipart` vào `ai_engine/requirements.txt` để chấm dứt lỗi crash-loop khi khởi chạy container `budgetly_ai_engine`; gộp truy vấn `N+1` trong vòng lặp ở `GET /api/v1/budgets` thành một truy vấn `GROUP BY category_id`; đẩy logic tổng hợp khối lượng giao dịch/người dùng trong `GET /api/v1/admin/reports` sang aggregation SQL trực tiếp thay vì tải toàn bộ row về Python; tạo migration Alembic `0003_*` bổ sung index cho `transactions(transaction_date, transaction_type)` và `notifications(created_at, audience)`; bổ sung cache TTL ngắn cho cờ `maintenance_mode` kèm invalidation khi Admin cập nhật `/admin/settings`.
 - Done when: `docker compose up -d` giữ cả 5 container khỏe mạnh (`budgetly_ai_engine` trả `200` ở `/api/v1/ai/health`), số lượng SQL query của `GET /budgets` giảm từ `N+1` xuống tối đa 2 query, và migration `0003` nâng cấp/hạ cấp sạch.
-- Files touched: `ai_engine/requirements.txt`, `server/routers/budgets.py`, `server/routers/admin.py`, `server/models/transaction.py`, `server/models/notification.py`, `server/main.py`, `server/alembic/versions/`.
+- Files touched: `ai_engine/requirements.txt`, `server/routers/budgets.py`, `server/routers/admin.py`, `server/models/transaction.py`, `server/models/notification.py`, `server/services/system_settings.py`, `server/db/init_db.py`, `server/main.py`, `server/alembic/versions/0003_add_performance_indexes.py`, `server/tests/test_performance_optimizations.py`.
 
 ## 24. [ ] Nút Kiểm tra SMTP Thực tế, Rate Limiting Auth & Siết CORS theo `.env`
 - What to do: Thêm endpoint `POST /api/v1/admin/settings/test-smtp` và nút **Gửi email kiểm tra** ngay tại tab SMTP trong `/admin/settings` để Admin xác thực cấu hình relay trực tiếp; áp dụng rate limiting (chống brute-force/spam) cho `/api/v1/auth/login`, `/api/v1/auth/forgot-password` và `/api/v1/auth/2fa/verify`; đọc `CORS_ORIGINS` từ biến môi trường thay cho cấu hình mở `allow_origins=["*"]`.

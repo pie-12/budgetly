@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from server.db.session import DB_DIALECT, get_db
@@ -40,6 +40,7 @@ from server.services.rbac import (
 )
 from server.services.system_settings import (
     DEFAULT_SETTINGS,
+    invalidate_maintenance_cache,
     merge_defaults,
     validate_settings_payload,
     validate_tier_limit_amount,
@@ -530,6 +531,7 @@ def update_system_settings(
             db.add(SystemSetting(key=key, value=value))
 
     db.commit()
+    invalidate_maintenance_cache()
     return get_system_settings(db=db, admin=admin)
 
 
@@ -1090,12 +1092,20 @@ def _build_admin_report_summary(db: Session, days: int) -> AdminReportSummary:
     window_start = now - timedelta(days=days)
     prev_start = window_start - timedelta(days=days)
 
-    users = db.query(User.role, User.is_active, User.created_at).all()
-    users_total = len(users)
-    users_active = sum(1 for _, is_active, _ in users if is_active)
-    users_free = sum(1 for role, _, _ in users if (role or "user").lower() == "user")
-    users_premium = sum(1 for role, _, _ in users if (role or "").lower() == "premium")
-    users_admin = sum(1 for role, _, _ in users if (role or "").lower() == "admin")
+    role_lower = func.lower(func.coalesce(User.role, "user"))
+    user_agg = db.query(
+        func.count(User.id),
+        func.coalesce(func.sum(case((User.is_active.is_(True), 1), else_=0)), 0),
+        func.coalesce(func.sum(case((role_lower == "user", 1), else_=0)), 0),
+        func.coalesce(func.sum(case((role_lower == "premium", 1), else_=0)), 0),
+        func.coalesce(func.sum(case((role_lower == "admin", 1), else_=0)), 0),
+    ).one()
+
+    users_total = int(user_agg[0] or 0)
+    users_active = int(user_agg[1] or 0)
+    users_free = int(user_agg[2] or 0)
+    users_premium = int(user_agg[3] or 0)
+    users_admin = int(user_agg[4] or 0)
     premium_rate_pct = round((users_premium / users_total) * 100, 1) if users_total > 0 else 0.0
 
     total_balance = Decimal(str(db.query(func.coalesce(func.sum(Wallet.balance), 0)).scalar() or 0))
@@ -1105,65 +1115,86 @@ def _build_admin_report_summary(db: Session, days: int) -> AdminReportSummary:
         else Decimal("0.00")
     )
 
-    tx_rows = (
+    is_ocr_expr = func.upper(func.coalesce(Transaction.input_method, "")) == "OCR"
+    in_curr_window = Transaction.transaction_date >= window_start
+    in_prev_window = Transaction.transaction_date < window_start
+
+    tx_agg = (
         db.query(
-            Transaction.amount,
-            Transaction.input_method,
-            Transaction.transaction_date,
+            func.coalesce(func.sum(case((in_curr_window, Transaction.amount), else_=0)), 0),
+            func.coalesce(func.sum(case((in_prev_window, Transaction.amount), else_=0)), 0),
+            func.coalesce(func.sum(case((in_curr_window, 1), else_=0)), 0),
+            func.coalesce(func.sum(case((in_prev_window, 1), else_=0)), 0),
+            func.coalesce(func.sum(case((in_curr_window & is_ocr_expr, 1), else_=0)), 0),
+            func.coalesce(func.sum(case((in_prev_window & is_ocr_expr, 1), else_=0)), 0),
         )
         .filter(
             Transaction.transaction_date >= prev_start,
             Transaction.transaction_date <= now,
         )
-        .all()
+        .one()
     )
 
-    curr_volume = Decimal("0")
-    prev_volume = Decimal("0")
-    curr_tx_count = 0
-    prev_tx_count = 0
-    curr_ocr_count = 0
-    prev_ocr_count = 0
+    curr_volume = Decimal(str(tx_agg[0] or 0))
+    prev_volume = Decimal(str(tx_agg[1] or 0))
+    curr_tx_count = int(tx_agg[2] or 0)
+    prev_tx_count = int(tx_agg[3] or 0)
+    curr_ocr_count = int(tx_agg[4] or 0)
+    prev_ocr_count = int(tx_agg[5] or 0)
 
     month_labels = _enumerate_month_labels(window_start, now)
-    month_buckets: dict[str, dict] = {
-        label: {"volume": Decimal("0"), "transactions": 0, "ocr_scans": 0}
-        for label in month_labels
-    }
+    month_bounds = [parse_month(label) for label in month_labels]
 
-    for amount, input_method, tx_date in tx_rows:
-        amt = Decimal(str(amount or 0))
-        is_ocr = str(input_method or "").upper() == "OCR"
-        if tx_date >= window_start:
-            curr_volume += amt
-            curr_tx_count += 1
-            if is_ocr:
-                curr_ocr_count += 1
-            label = tx_date.strftime("%Y-%m")
-            bucket = month_buckets.get(label)
-            if bucket is not None:
-                bucket["volume"] += amt
-                bucket["transactions"] += 1
-                if is_ocr:
-                    bucket["ocr_scans"] += 1
-        else:
-            prev_volume += amt
-            prev_tx_count += 1
-            if is_ocr:
-                prev_ocr_count += 1
+    cum_users_row = (
+        db.query(
+            *[
+                func.coalesce(func.sum(case((User.created_at < month_end, 1), else_=0)), 0)
+                for _, _, month_end in month_bounds
+            ]
+        ).one()
+        if month_bounds
+        else ()
+    )
+
+    tx_month_cols = []
+    for _, month_start, month_end in month_bounds:
+        bucket_start = max(window_start, month_start)
+        in_bucket = (Transaction.transaction_date >= bucket_start) & (
+            Transaction.transaction_date < month_end
+        )
+        tx_month_cols.extend(
+            [
+                func.coalesce(func.sum(case((in_bucket, Transaction.amount), else_=0)), 0),
+                func.coalesce(func.sum(case((in_bucket, 1), else_=0)), 0),
+                func.coalesce(func.sum(case((in_bucket & is_ocr_expr, 1), else_=0)), 0),
+            ]
+        )
+
+    tx_month_row = (
+        db.query(*tx_month_cols)
+        .filter(
+            Transaction.transaction_date >= window_start,
+            Transaction.transaction_date <= now,
+        )
+        .one()
+        if tx_month_cols
+        else ()
+    )
 
     monthly_breakdown: list[AdminReportMonthlyItem] = []
-    for label in month_labels:
-        _, _, month_end = parse_month(label)
-        cum_users = sum(1 for _, _, created_at in users if created_at and created_at < month_end)
-        bucket = month_buckets[label]
+    for idx, label in enumerate(month_labels):
+        cum_users = int(cum_users_row[idx] or 0)
+        offset = idx * 3
+        vol = Decimal(str(tx_month_row[offset] or 0)).quantize(Decimal("0.01"))
+        tx_cnt = int(tx_month_row[offset + 1] or 0)
+        ocr_cnt = int(tx_month_row[offset + 2] or 0)
         monthly_breakdown.append(
             AdminReportMonthlyItem(
                 month=label,
                 users=cum_users,
-                volume=str(bucket["volume"].quantize(Decimal("0.01"))),
-                transactions=bucket["transactions"],
-                ocr_scans=bucket["ocr_scans"],
+                volume=str(vol),
+                transactions=tx_cnt,
+                ocr_scans=ocr_cnt,
             )
         )
 
