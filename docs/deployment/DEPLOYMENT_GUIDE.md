@@ -36,6 +36,11 @@ AI_ENGINE_PORT=8001
 
 # Khóa ký JWT của Core Backend (nên thay chuỗi ngẫu nhiên dài khi deploy)
 SECRET_KEY=super_secret_jwt_key_budgetly_2026_change_in_prod
+
+# Mật khẩu SMTP (không lưu trong CSDL) & URL Frontend cho email đặt lại mật khẩu
+SMTP_PASSWORD=
+SMTP_FROM=noreply@budgetly.app
+FRONTEND_URL=https://budgetly.example.com
 ```
 
 ### 2.2. Tệp `.env` trong Core Backend (`/server/.env`):
@@ -122,8 +127,16 @@ source venv/bin/activate
 # Cài đặt thư viện phụ thuộc
 pip install -r requirements.txt
 
-# Chạy Database Migration (Alembic) từ thư mục gốc hoặc cấu hình alembic.ini
+# Chạy Database Migration (Alembic) từ thư mục gốc dự án
+# - Với CSDL mới hoàn toàn:
 alembic -c server/alembic.ini upgrade head
+
+# - Với CSDL đã có sẵn dữ liệu được tạo trước đó bởi `init_db()` / `create_all()`:
+#   Đánh dấu baseline đã tồn tại trước khi chạy các migration mới (ví dụ `0002_add_user_2fa`):
+alembic -c server/alembic.ini stamp 0001
+alembic -c server/alembic.ini upgrade head
+#   (Hoặc nếu schema đã được `ensure_added_columns()` đồng bộ đầy đủ với `head`, dùng:)
+# alembic -c server/alembic.ini stamp head
 
 # Khởi chạy Uvicorn Server (từ thư mục gốc dự án)
 uvicorn server.main:app --reload --port 8000
@@ -164,3 +177,11 @@ npm run dev
 ### 3. Lỗi CORS khi gọi từ Trình duyệt
 - **Nguyên nhân:** Client gọi từ origin khác chưa được cấu hình trong `CORSMiddleware`.
 - **Cách khắc phục:** Kiểm tra danh sách `allow_origins` trong `server/main.py` và biến `NEXT_PUBLIC_API_URL` của `client/`.
+
+---
+
+## 6. Quy trình CI Tự động (`.github/workflows/ci.yml`)
+
+Mỗi lần `push` hoặc mở `Pull Request` lên `main` / `dev` (và các nhánh `feat-*`), GitHub Actions tự động chạy song song 2 job kiểm tra:
+- **Backend Unit Tests (`backend`):** Cài đặt `server/requirements.txt` trên Python 3.11, kiểm tra import `server.main` và chạy `python -m unittest discover -s server/tests -t .`.
+- **Frontend Checks (`frontend`):** Cài đặt `client/package-lock.json` trên Node.js 20 và chạy lần lượt `npx tsc --noEmit`, `npm run lint`, `npm run build`.
