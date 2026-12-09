@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import UserShell from "@/components/layout/UserShell";
 import SummaryCards from "@/components/dashboard/SummaryCards";
-import SmartAIInput from "@/components/dashboard/SmartAIInput";
 import AIForecastAlert from "@/components/dashboard/AIForecastAlert";
 import ExpenseBreakdownChart from "@/components/dashboard/ExpenseBreakdownChart";
 import RecentTransactions from "@/components/dashboard/RecentTransactions";
@@ -109,6 +108,17 @@ export default function Home() {
     [summary]
   );
 
+  const incomeCategoryBreakdown = useMemo(
+    () =>
+      (summary?.income_category_breakdown ?? []).map((item) => ({
+        name: item.name,
+        amount: toNumber(item.amount),
+        color: item.color,
+        icon: item.icon,
+      })),
+    [summary]
+  );
+
   const firstName = (user?.full_name || user?.email || "").split(" ")[0] || "";
   const today = new Date().toLocaleDateString(language === "vi" ? "vi-VN" : "en-GB", {
     weekday: "long",
@@ -119,7 +129,7 @@ export default function Home() {
   return (
     <UserShell wallets={wallets} categories={categories} onTransactionCreated={loadData}>
       <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[1400px] p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
+        <div className="mx-auto w-full max-w-[1400px] flex flex-col gap-5 p-3.5 sm:gap-6 sm:p-6 lg:p-8">
           {error && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
               <div className="flex items-center gap-2">
@@ -176,8 +186,6 @@ export default function Home() {
                 monthlyBudget={monthlyBudget}
               />
 
-              <SmartAIInput wallets={wallets} categories={categories} onCreated={loadData} />
-
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                 <div className="lg:col-span-2 min-w-0">
                   <FinancialTrendCard refreshKey={forecastRefreshKey} />
@@ -187,20 +195,30 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              {/* 2 Pie/Donut Chart Cards directly below Financial Trend: Expense & Income by Category */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="min-w-0">
                   <ExpenseBreakdownChart
+                    mode="expense"
                     categories={categoryBreakdown}
-                    totalExpense={monthlyExpense}
+                    totalAmount={monthlyExpense}
                   />
                 </div>
-                <div className="lg:col-span-2 min-w-0">
-                  <RecentTransactions
-                    transactions={transactions}
-                    onDeleteTransaction={handleDeleteTransaction}
-                    pageSize={7}
+                <div className="min-w-0">
+                  <ExpenseBreakdownChart
+                    mode="income"
+                    categories={incomeCategoryBreakdown}
+                    totalAmount={monthlyIncome}
                   />
                 </div>
+              </div>
+
+              <div className="min-w-0">
+                <RecentTransactions
+                  transactions={transactions}
+                  onDeleteTransaction={handleDeleteTransaction}
+                  pageSize={7}
+                />
               </div>
 
               <AIForecastAlert refreshKey={forecastRefreshKey} />

@@ -9,6 +9,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
+import Select from "@/components/ui/Select";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, ApiAdminNotification, getErrorMessage } from "@/services/api";
 import {
@@ -391,22 +392,25 @@ export default function AdminNotificationsPage() {
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               {language === "vi" ? "Đối tượng nhận tin" : "Target Audience"}
             </label>
-            <select
+            <Select
               value={audience}
-              onChange={(e) => setAudience(e.target.value as "ALL" | "ADMIN")}
-              className="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-            >
-              <option value="ALL">
-                {language === "vi"
-                  ? "Tất cả người dùng (ALL)"
-                  : "All Users (ALL)"}
-              </option>
-              <option value="ADMIN">
-                {language === "vi"
-                  ? "Chỉ quản trị viên (ADMIN)"
-                  : "Administrators Only (ADMIN)"}
-              </option>
-            </select>
+              onChange={(val) => setAudience(val as "ALL" | "ADMIN")}
+              options={[
+                {
+                  value: "ALL",
+                  label:
+                    language === "vi" ? "Tất cả người dùng (ALL)" : "All Users (ALL)",
+                },
+                {
+                  value: "ADMIN",
+                  label:
+                    language === "vi"
+                      ? "Chỉ quản trị viên (ADMIN)"
+                      : "Administrators Only (ADMIN)",
+                },
+              ]}
+              aria-label={language === "vi" ? "Đối tượng nhận tin" : "Target Audience"}
+            />
           </div>
 
           <div>

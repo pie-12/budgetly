@@ -9,6 +9,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
+import Select from "@/components/ui/Select";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   api,
@@ -268,20 +269,25 @@ export default function AdminReportsPage() {
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0 whitespace-nowrap">
                 {language === "vi" ? "Khoảng thời gian:" : "Time period:"}
               </span>
-              <select
+              <Select
+                size="sm"
                 value={String(timeRange)}
-                onChange={(e) => {
+                onChange={(val) => {
                   setIsLoading(true);
-                  setTimeRange(Number(e.target.value) as AdminReportDays);
+                  setTimeRange(Number(val) as AdminReportDays);
                 }}
                 aria-label={language === "vi" ? "Khoảng thời gian báo cáo" : "Report time period"}
-                className="min-w-[165px] flex-1 sm:flex-initial min-h-[40px] px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
-              >
-                <option value="7">{language === "vi" ? "7 ngày gần nhất" : "Last 7 days"}</option>
-                <option value="30">{language === "vi" ? "30 ngày gần nhất" : "Last 30 days"}</option>
-                <option value="90">{language === "vi" ? "Quý gần nhất (90 ngày)" : "Last Quarter (90 days)"}</option>
-                <option value="365">{language === "vi" ? "365 ngày gần nhất" : "Last 365 days"}</option>
-              </select>
+                className="min-w-[175px] flex-1 sm:flex-initial"
+                options={[
+                  { value: "7", label: language === "vi" ? "7 ngày gần nhất" : "Last 7 days" },
+                  { value: "30", label: language === "vi" ? "30 ngày gần nhất" : "Last 30 days" },
+                  {
+                    value: "90",
+                    label: language === "vi" ? "Quý gần nhất (90 ngày)" : "Last Quarter (90 days)",
+                  },
+                  { value: "365", label: language === "vi" ? "365 ngày gần nhất" : "Last 365 days" },
+                ]}
+              />
               <Button
                 type="button"
                 variant="secondary"

@@ -85,22 +85,22 @@ export default function SummaryCards({
           return (
             <div
               key={idx}
-              className={`p-3.5 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all duration-200 sm:hover:-translate-y-0.5 min-w-0 ${
+              className={`flex flex-col justify-between p-3.5 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all duration-200 sm:hover:-translate-y-0.5 min-w-0 ${
                 featured
                   ? "bg-emerald-900 dark:bg-emerald-950 border-emerald-800 text-white"
                   : "bg-white dark:bg-slate-900/90 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
               }`}
             >
-              <div className="flex items-start justify-between gap-2 mb-2.5 sm:mb-3.5">
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <span
-                  className={`text-[10px] sm:text-xs font-bold uppercase tracking-wider leading-snug line-clamp-2 ${
+                  className={`text-[10px] sm:text-xs font-bold uppercase tracking-wider leading-tight line-clamp-2 ${
                     featured ? "text-emerald-100" : "text-slate-500 dark:text-slate-400"
                   }`}
                 >
                   {card.title}
                 </span>
                 <div
-                  className={`p-1.5 sm:p-2.5 rounded-xl border shrink-0 ${
+                  className={`p-1.5 sm:p-2 rounded-xl border shrink-0 ${
                     featured ? "bg-white/10 border-white/10" : card.iconBg
                   }`}
                 >
@@ -110,20 +110,22 @@ export default function SummaryCards({
                   />
                 </div>
               </div>
-              <div
-                className={`text-base sm:text-2xl xl:text-[26px] font-extrabold tracking-tight tabular-nums truncate mb-1 sm:mb-1.5 ${
-                  featured ? "text-white" : card.amountColor
-                }`}
-                title={`${card.amount.toLocaleString("vi-VN")} ₫`}
-              >
-                {card.amount.toLocaleString("vi-VN")} ₫
-              </div>
-              <div
-                className={`text-[11px] sm:text-xs font-medium truncate ${
-                  featured ? "text-emerald-200/80" : "text-slate-500 dark:text-slate-400"
-                }`}
-              >
-                {card.subtext}
+              <div>
+                <div
+                  className={`text-base sm:text-2xl xl:text-[26px] font-extrabold tracking-tight tabular-nums truncate mb-0.5 ${
+                    featured ? "text-white" : card.amountColor
+                  }`}
+                  title={`${card.amount.toLocaleString("vi-VN")} ₫`}
+                >
+                  {card.amount.toLocaleString("vi-VN")} ₫
+                </div>
+                <div
+                  className={`text-[11px] sm:text-xs font-medium truncate ${
+                    featured ? "text-emerald-200/80" : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  {card.subtext}
+                </div>
               </div>
             </div>
           );

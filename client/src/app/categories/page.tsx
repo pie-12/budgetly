@@ -6,6 +6,7 @@ import CategoryIcon from "@/components/common/CategoryIcon";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
 import SectionHeader from "@/components/ui/SectionHeader";
 import Button from "@/components/ui/Button";
+import Select from "@/components/ui/Select";
 import Pill from "@/components/ui/Pill";
 import StatusBadge from "@/components/ui/StatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
@@ -326,7 +327,8 @@ export default function CategoriesPage() {
 
   return (
     <UserShell categories={categories} onTransactionCreated={loadData}>
-      <main className="flex-1 w-full max-w-[1400px] mx-auto p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8">
+      <main className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[1400px] flex flex-col gap-5 p-3.5 sm:gap-6 sm:p-6 lg:p-8">
         {toastMessage && (
           <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 px-4 py-3 bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 rounded-xl shadow-lg text-xs font-medium max-w-[calc(100vw-2rem)]">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -335,6 +337,7 @@ export default function CategoriesPage() {
         )}
 
         <SectionHeader
+          size="page"
           title={language === "vi" ? "Danh mục thu chi" : "Income & Expense Categories"}
           subtitle={
             isLoading
@@ -344,12 +347,11 @@ export default function CategoriesPage() {
               : `${categories.length} categories · ${personalCount} personal · ${systemCount} system`
           }
           action={
-            <Button type="button" onClick={openAddModal}>
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">
+            <Button type="button" size="sm" onClick={openAddModal} className="sm:min-h-[38px]">
+              <Plus className="w-3.5 h-3.5" />
+              <span>
                 {language === "vi" ? "Thêm danh mục cá nhân" : "Add Personal Category"}
               </span>
-              <span className="sm:hidden">{language === "vi" ? "Thêm" : "Add"}</span>
             </Button>
           }
         />
@@ -564,31 +566,30 @@ export default function CategoriesPage() {
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                   {language === "vi" ? "Phân loại" : "Type"}
                 </label>
-                <select
+                <Select
                   value={type}
-                  onChange={(e) => setType(e.target.value as "EXPENSE" | "INCOME")}
-                  className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-                >
-                  <option value="EXPENSE">{t("expense")}</option>
-                  <option value="INCOME">{t("income")}</option>
-                </select>
+                  onChange={(val) => setType(val as "EXPENSE" | "INCOME")}
+                  options={[
+                    { value: "EXPENSE", label: t("expense") },
+                    { value: "INCOME", label: t("income") },
+                  ]}
+                  aria-label={language === "vi" ? "Phân loại" : "Type"}
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                   {language === "vi" ? "Màu sắc" : "Color"}
                 </label>
-                <select
+                <Select
                   value={color}
-                  onChange={(e) => setColor(e.target.value)}
-                  className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-                >
-                  {COLOR_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {language === "vi" ? opt.labelVi : opt.labelEn}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setColor}
+                  options={COLOR_OPTIONS.map((opt) => ({
+                    value: opt.value,
+                    label: language === "vi" ? opt.labelVi : opt.labelEn,
+                  }))}
+                  aria-label={language === "vi" ? "Màu sắc" : "Color"}
+                />
               </div>
             </div>
 
@@ -648,6 +649,7 @@ export default function CategoriesPage() {
             </div>
           )}
         </ResponsiveModal>
+        </div>
       </main>
     </UserShell>
   );

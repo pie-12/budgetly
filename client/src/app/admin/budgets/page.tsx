@@ -13,6 +13,8 @@ import ProgressBar from "@/components/ui/ProgressBar";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
+import AmountInput from "@/components/ui/AmountInput";
+import Select from "@/components/ui/Select";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import { api, ApiAdminBudget, getErrorMessage, toNumber } from "@/services/api";
 import {
@@ -349,13 +351,12 @@ export default function AdminBudgetsPage() {
                 {language === "vi" ? "Gói miễn phí (Free tier)" : "Free Tier - Monthly Cap"}
               </label>
               <div className="relative">
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={freeTierLimit}
-                  onChange={(e) => setFreeTierLimit(Number(e.target.value))}
-                  className="w-full min-h-[42px] px-3.5 pr-12 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 font-mono focus:outline-none focus:border-emerald-500"
+                <AmountInput
+                  value={freeTierLimit > 0 ? String(Math.round(freeTierLimit)) : ""}
+                  onValueChange={(raw) => setFreeTierLimit(raw ? Number(raw) : 0)}
+                  placeholder="15.000.000"
+                  aria-label={language === "vi" ? "Gói miễn phí (Free tier)" : "Free Tier - Monthly Cap"}
+                  className="w-full min-h-[42px] px-3.5 pr-12 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 dark:text-slate-500 font-bold">
                   VND
@@ -371,13 +372,12 @@ export default function AdminBudgetsPage() {
                 {language === "vi" ? "Gói nâng cao (Premium tier)" : "Premium Tier - Monthly Cap"}
               </label>
               <div className="relative">
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={premiumTierLimit}
-                  onChange={(e) => setPremiumTierLimit(Number(e.target.value))}
-                  className="w-full min-h-[42px] px-3.5 pr-12 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 font-mono focus:outline-none focus:border-emerald-500"
+                <AmountInput
+                  value={premiumTierLimit > 0 ? String(Math.round(premiumTierLimit)) : ""}
+                  onValueChange={(raw) => setPremiumTierLimit(raw ? Number(raw) : 0)}
+                  placeholder="100.000.000"
+                  aria-label={language === "vi" ? "Gói nâng cao (Premium tier)" : "Premium Tier - Monthly Cap"}
+                  className="w-full min-h-[42px] px-3.5 pr-12 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 dark:text-slate-500 font-bold">
                   VND
@@ -422,21 +422,17 @@ export default function AdminBudgetsPage() {
                 />
               </div>
 
-              <select
+              <Select
+                size="sm"
                 value={monthFilter}
-                onChange={(e) => setMonthFilter(e.target.value)}
+                onChange={setMonthFilter}
+                className="sm:w-44"
+                options={[
+                  { value: "ALL", label: language === "vi" ? "Tất cả các tháng" : "All months" },
+                  ...monthOptions.map((m) => ({ value: m, label: m })),
+                ]}
                 aria-label={language === "vi" ? "Lọc theo tháng" : "Filter by month"}
-                className="min-h-[40px] px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
-              >
-                <option value="ALL">
-                  {language === "vi" ? "Tất cả các tháng" : "All months"}
-                </option>
-                {monthOptions.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

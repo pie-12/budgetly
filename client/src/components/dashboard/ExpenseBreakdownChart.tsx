@@ -13,7 +13,9 @@ interface CategoryExpense {
 
 interface ExpenseBreakdownChartProps {
   categories: CategoryExpense[];
-  totalExpense: number;
+  totalExpense?: number;
+  totalAmount?: number;
+  mode?: "expense" | "income";
 }
 
 const TAILWIND_BG_TO_HEX: Record<string, string> = {
@@ -53,8 +55,12 @@ const resolveColorHex = (twColor: string, index: number): string => {
 export default function ExpenseBreakdownChart({
   categories,
   totalExpense,
+  totalAmount,
+  mode = "expense",
 }: ExpenseBreakdownChartProps) {
   const { language, t } = useLanguage();
+  const isIncome = mode === "income";
+  const resolvedTotal = totalAmount ?? totalExpense ?? 0;
 
   const now = new Date();
   const currentPeriodLabel = `${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
@@ -70,9 +76,10 @@ export default function ExpenseBreakdownChart({
       stroke: string;
       dashLength: number;
       dashOffset: number;
+      startAngle: number;
     }>
   >((acc, cat, idx) => {
-    const pct = totalExpense > 0 ? Math.max((cat.amount / totalExpense) * 100, 0) : 0;
+    const pct = resolvedTotal > 0 ? Math.max((cat.amount / resolvedTotal) * 100, 0) : 0;
     const dashLength = (pct / 100) * circumference;
     const consumed = acc.reduce((sum, s) => sum + s.dashLength, 0);
     acc.push({
@@ -82,17 +89,38 @@ export default function ExpenseBreakdownChart({
       stroke: resolveColorHex(cat.color, idx),
       dashLength,
       dashOffset: -consumed,
+      startAngle: (consumed / circumference) * 2 * Math.PI,
     });
     return acc;
   }, []);
+
+  const dividerAngles =
+    segments.filter((s) => s.dashLength > 0.5).length > 1
+      ? segments.filter((s) => s.dashLength > 0.5).map((s) => s.startAngle)
+      : [];
+
+  const chartTitle = isIncome
+    ? language === "vi"
+      ? "Thu nhập theo danh mục"
+      : "Income by Category"
+    : language === "vi"
+    ? "Chi tiêu theo danh mục"
+    : "Expense by Category";
 
   return (
     <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col justify-between h-full transition-colors duration-200">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-5">
           <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base flex items-center gap-2 min-w-0">
-            <PieChart className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={1.8} />
-            <span>{language === "vi" ? "Phân bổ chi tiêu" : "Expense Breakdown"}</span>
+            <PieChart
+              className={`w-4 h-4 shrink-0 ${
+                isIncome
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-rose-500 dark:text-rose-400"
+              }`}
+              strokeWidth={1.8}
+            />
+            <span className="truncate">{chartTitle}</span>
           </h3>
           <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-500/20 shrink-0">
             {language === "vi" ? `Tháng ${currentPeriodLabel}` : currentPeriodLabel}
@@ -100,14 +128,14 @@ export default function ExpenseBreakdownChart({
         </div>
 
         {/* Responsive Donut Chart */}
-        {categories.length > 0 && totalExpense > 0 && (
+        {categories.length > 0 && resolvedTotal > 0 && (
           <div className="flex flex-col items-center justify-center mb-5">
-            <div className="relative w-40 h-40 sm:w-44 sm:h-44 flex items-center justify-center">
+            <div className="relative w-36 h-36 sm:w-44 sm:h-44 flex items-center justify-center">
               <svg
                 viewBox="0 0 160 160"
                 className="w-full h-full -rotate-90"
                 role="img"
-                aria-label={t("category_breakdown")}
+                aria-label={chartTitle}
               >
                 <circle
                   cx="80"
@@ -132,13 +160,24 @@ export default function ExpenseBreakdownChart({
                     className="transition-all duration-500"
                   />
                 ))}
+                {dividerAngles.map((angle, idx) => (
+                  <line
+                    key={`divider-${idx}`}
+                    x1={80 + 42 * Math.cos(angle)}
+                    y1={80 + 42 * Math.sin(angle)}
+                    x2={80 + 70 * Math.cos(angle)}
+                    y2={80 + 70 * Math.sin(angle)}
+                    strokeWidth="2.5"
+                    className="stroke-white dark:stroke-slate-900 pointer-events-none"
+                  />
+                ))}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  {t("expense")}
+                  {isIncome ? t("income") : t("expense")}
                 </span>
                 <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 font-mono tabular-nums truncate max-w-full">
-                  {totalExpense.toLocaleString("vi-VN")} ₫
+                  {resolvedTotal.toLocaleString("vi-VN")} ₫
                 </span>
               </div>
             </div>
@@ -148,7 +187,7 @@ export default function ExpenseBreakdownChart({
         {/* Visual Multi-color Progress Stack Bar */}
         <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 flex overflow-hidden mb-5">
           {categories.map((cat, idx) => {
-            const percentage = totalExpense > 0 ? (cat.amount / totalExpense) * 100 : 0;
+            const percentage = resolvedTotal > 0 ? (cat.amount / resolvedTotal) * 100 : 0;
             return (
               <div
                 key={idx}
@@ -167,13 +206,17 @@ export default function ExpenseBreakdownChart({
         <div className="space-y-3">
           {categories.length === 0 ? (
             <p className="text-xs text-slate-400 py-8 text-center">
-              {language === "vi"
+              {isIncome
+                ? language === "vi"
+                  ? "Chưa có dữ liệu thu nhập trong kỳ"
+                  : "No income breakdown for this period"
+                : language === "vi"
                 ? "Chưa có dữ liệu chi tiêu trong kỳ"
                 : "No expense breakdown for this period"}
             </p>
           ) : (
             categories.map((cat, idx) => {
-              const percentage = totalExpense > 0 ? (cat.amount / totalExpense) * 100 : 0;
+              const percentage = resolvedTotal > 0 ? (cat.amount / resolvedTotal) * 100 : 0;
               const dotColor = resolveColorHex(cat.color, idx);
               return (
                 <div key={idx} className="flex items-center justify-between gap-2 text-xs">
@@ -204,10 +247,18 @@ export default function ExpenseBreakdownChart({
         </div>
       </div>
 
-      <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <span>{language === "vi" ? "Tổng chi tiêu đã theo dõi" : "Total tracked expenses"}</span>
-        <span className="font-extrabold text-slate-900 dark:text-slate-100 text-sm font-mono tabular-nums">
-          {totalExpense.toLocaleString("vi-VN")} ₫
+      <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <span className="truncate">
+          {isIncome
+            ? language === "vi"
+              ? "Tổng thu nhập đã theo dõi"
+              : "Total tracked income"
+            : language === "vi"
+            ? "Tổng chi tiêu đã theo dõi"
+            : "Total tracked expenses"}
+        </span>
+        <span className="font-extrabold text-slate-900 dark:text-slate-100 text-sm font-mono tabular-nums shrink-0">
+          {resolvedTotal.toLocaleString("vi-VN")} ₫
         </span>
       </div>
     </div>

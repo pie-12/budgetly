@@ -13,6 +13,8 @@ import ProgressBar from "@/components/ui/ProgressBar";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
+import AmountInput from "@/components/ui/AmountInput";
+import Select from "@/components/ui/Select";
 import { api, ApiBudget, ApiCategory, getErrorMessage, toNumber } from "@/services/api";
 import {
   Target,
@@ -112,7 +114,7 @@ export default function BudgetsPage() {
   const handleOpenBudgetModal = (prefillCategoryId?: string, prefillLimit?: number) => {
     setFormError(null);
     if (prefillCategoryId) setCategoryId(prefillCategoryId);
-    setLimit(prefillLimit && prefillLimit > 0 ? String(prefillLimit) : "");
+    setLimit(prefillLimit && prefillLimit > 0 ? String(Math.round(prefillLimit)) : "");
     setShowModal(true);
   };
 
@@ -159,24 +161,25 @@ export default function BudgetsPage() {
   return (
     <UserShell onTransactionCreated={loadData}>
       <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[1400px] space-y-5 p-3.5 sm:space-y-6 sm:p-6 lg:p-8">
+        <div className="mx-auto w-full max-w-[1400px] flex flex-col gap-5 p-3.5 sm:gap-6 sm:p-6 lg:p-8">
           <SectionHeader
+            size="page"
             title={t("budgets_title")}
             subtitle={t("budgets_subtitle")}
-            className="flex-col sm:flex-row sm:items-start"
             action={
-              <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
                 <Pill className="shrink-0 font-mono tabular-nums">
                   <Calendar className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.9} />
                   {currentMonthLabel}
                 </Pill>
                 <Button
                   type="button"
+                  size="sm"
                   onClick={() => handleOpenBudgetModal()}
-                  className="shrink-0 text-xs font-bold"
+                  className="shrink-0 font-bold sm:min-h-[38px]"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  {t("set_budget")}
+                  <span>{t("set_budget")}</span>
                 </Button>
               </div>
             }
@@ -434,38 +437,33 @@ export default function BudgetsPage() {
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
               {language === "vi" ? "Danh mục chi tiêu *" : "Category *"}
             </label>
-            <select
+            <Select
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-            >
-              {categories.length === 0 ? (
-                <option value="">
-                  {language === "vi" ? "Không có danh mục chi tiêu" : "No categories"}
-                </option>
-              ) : (
-                categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {formatCategoryName(category.name, language)}
-                  </option>
-                ))
-              )}
-            </select>
+              onChange={setCategoryId}
+              options={categories.map((category) => ({
+                value: category.id,
+                label: formatCategoryName(category.name, language),
+              }))}
+              emptyLabel={language === "vi" ? "Không có danh mục chi tiêu" : "No categories"}
+              aria-label={language === "vi" ? "Danh mục chi tiêu" : "Category"}
+            />
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
               {language === "vi" ? "Hạn mức hàng tháng (VNĐ) *" : "Monthly Limit (VND) *"}
             </label>
-            <input
-              type="number"
-              required
-              min="1"
-              inputMode="decimal"
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-              placeholder={language === "vi" ? "Ví dụ: 3000000" : "e.g. 3000000"}
-              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 font-mono"
-            />
+            <div className="relative flex items-center">
+              <AmountInput
+                required
+                value={limit}
+                onValueChange={setLimit}
+                placeholder={language === "vi" ? "Ví dụ: 3.000.000" : "e.g. 3.000.000"}
+                className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+              />
+              <span className="absolute right-3.5 text-xs font-bold text-slate-400 font-mono pointer-events-none">
+                ₫
+              </span>
+            </div>
           </div>
 
           {formError && (

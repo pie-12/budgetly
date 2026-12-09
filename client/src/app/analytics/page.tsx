@@ -38,17 +38,78 @@ import {
 const DONUT_RADIUS = 56;
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 
-// Sage ramp shared by the donut arcs and the legend dots (palette classes only).
-const DONUT_TONES = [
-  "text-emerald-700 dark:text-emerald-300",
-  "text-emerald-500 dark:text-emerald-400",
-  "text-teal-500 dark:text-teal-400",
-  "text-emerald-400 dark:text-emerald-300",
-  "text-teal-400 dark:text-emerald-500",
-  "text-emerald-300 dark:text-emerald-400",
-  "text-slate-400 dark:text-slate-500",
-  "text-emerald-600 dark:text-emerald-300",
+// Synced Tr-Save multi-hue slice palette shared across Dashboard, Transactions, and Analytics.
+const SLICE_PALETTE = [
+  "#7c8e64",
+  "#c98b78",
+  "#8aa39c",
+  "#c9a85c",
+  "#8e93a8",
+  "#a9b98f",
+  "#c08a5e",
+  "#66784f",
 ];
+
+function buildDonutData(
+  items: Array<{ name: string; amount: number | string; percentage?: number }>
+) {
+  const total = items.reduce((sum, item) => sum + toNumber(item.amount), 0);
+  const segments = items.reduce<
+    Array<{
+      name: string;
+      amount: number;
+      percentage: number;
+      dashLength: number;
+      dashOffset: number;
+      startAngle: number;
+      color: string;
+    }>
+  >((acc, item, index) => {
+    const amount = toNumber(item.amount);
+    const percentage = Number.isFinite(item.percentage)
+      ? Math.max(0, Math.min(100, item.percentage as number))
+      : total > 0
+      ? Math.max(0, (amount / total) * 100)
+      : 0;
+    const dashLength = (percentage / 100) * DONUT_CIRCUMFERENCE;
+    const consumed = acc.reduce((sum, segment) => sum + segment.dashLength, 0);
+    acc.push({
+      name: item.name,
+      amount,
+      percentage,
+      dashLength,
+      dashOffset: -consumed,
+      startAngle: (consumed / DONUT_CIRCUMFERENCE) * 2 * Math.PI,
+      color: SLICE_PALETTE[index % SLICE_PALETTE.length],
+    });
+    return acc;
+  }, []);
+
+  const visible = segments.filter((s) => s.dashLength > 0.5);
+  const dividerAngles = visible.length > 1 ? visible.map((s) => s.startAngle) : [];
+  return { segments, dividerAngles, total };
+}
+
+function compactAxisValue(value: number): string {
+  if (value <= 0) return "0";
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}tỷ`;
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}tr`;
+  if (value >= 1_000) return `${Math.round(value / 1_000)}k`;
+  return String(Math.round(value));
+}
+
+function formatPeriodLabel(period: string, granularity: "day" | "month", language: string): string {
+  if (granularity === "month") {
+    const [year, month] = period.split("-");
+    if (!year || !month) return period;
+    return language === "vi" ? `T${Number(month)}/${year.slice(2)}` : `${month}/${year.slice(2)}`;
+  }
+  const parts = period.split("-");
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}`;
+  }
+  return period.slice(5);
+}
 
 export default function AnalyticsPage() {
   const { t, language } = useLanguage();
@@ -153,6 +214,7 @@ export default function AnalyticsPage() {
   const monthlyExpense = toNumber(summary?.monthly_expense);
   const netCashflow = monthlyIncome - monthlyExpense;
   const breakdown = summary?.category_breakdown ?? [];
+  const incomeBreakdown = summary?.income_category_breakdown ?? [];
   const cashflowTotal = monthlyIncome + monthlyExpense || 1;
   const hasCashflow = monthlyIncome + monthlyExpense > 0;
   const incomeShare = hasCashflow ? Math.round((monthlyIncome / cashflowTotal) * 100) : 0;
@@ -165,37 +227,24 @@ export default function AnalyticsPage() {
     year: "numeric",
   }).format(new Date());
 
-  // Donut arcs are laid out from the breakdown the summary already returns.
-  const donutSegments = breakdown.reduce<
-    Array<{
-      name: string;
-      amount: number;
-      percentage: number;
-      dashLength: number;
-      dashOffset: number;
-      tone: string;
-    }>
-  >((acc, item, index) => {
-    const percentage = Number.isFinite(item.percentage)
-      ? Math.max(0, Math.min(100, item.percentage))
-      : 0;
-    const dashLength = (percentage / 100) * DONUT_CIRCUMFERENCE;
-    const consumed = acc.reduce((sum, segment) => sum + segment.dashLength, 0);
-    acc.push({
-      name: item.name,
-      amount: toNumber(item.amount),
-      percentage,
-      dashLength,
-      dashOffset: -consumed,
-      tone: DONUT_TONES[index % DONUT_TONES.length],
-    });
-    return acc;
-  }, []);
+  const { segments: donutSegments, dividerAngles: expenseDividers } =
+    buildDonutData(breakdown);
+  const { segments: incomeSegments, dividerAngles: incomeDividers } =
+    buildDonutData(incomeBreakdown);
+
+  const positiveWallets = wallets.filter((w) => toNumber(w.balance) > 0);
+  const totalWalletBalance =
+    positiveWallets.reduce((sum, w) => sum + toNumber(w.balance), 0) || 1;
 
   const points = timeseries?.points ?? [];
   const maxPointVal =
     points.reduce(
       (max, point) => Math.max(max, toNumber(point.income), toNumber(point.expense)),
+      0
+    ) || 1;
+  const maxAbsNetVal =
+    points.reduce(
+      (max, point) => Math.max(max, Math.abs(toNumber(point.income) - toNumber(point.expense))),
       0
     ) || 1;
   const hasPoints =
@@ -205,13 +254,13 @@ export default function AnalyticsPage() {
   return (
     <UserShell wallets={wallets} categories={categories} onTransactionCreated={loadData}>
       <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[1400px] space-y-5 p-3.5 sm:space-y-6 sm:p-6 lg:p-8">
+        <div className="mx-auto w-full max-w-[1400px] flex flex-col gap-5 p-3.5 sm:gap-6 sm:p-6 lg:p-8">
           <SectionHeader
+            size="page"
             title={t("analytics_title")}
             subtitle={t("analytics_subtitle")}
-            className="flex-col sm:flex-row sm:items-start"
             action={
-              <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
                 <Pill className="shrink-0">
                   <Sparkles className="h-3 w-3" strokeWidth={2} />
                   AI Insights
@@ -398,11 +447,22 @@ export default function AnalyticsPage() {
                               cy="80"
                               r={DONUT_RADIUS}
                               fill="none"
-                              stroke="currentColor"
+                              stroke={segment.color}
                               strokeWidth="22"
                               strokeDasharray={`${segment.dashLength} ${DONUT_CIRCUMFERENCE}`}
                               strokeDashoffset={segment.dashOffset}
-                              className={`${segment.tone} transition-[stroke-dasharray] duration-500`}
+                              className="transition-[stroke-dasharray] duration-500"
+                            />
+                          ))}
+                          {expenseDividers.map((angle, idx) => (
+                            <line
+                              key={`exp-div-${idx}`}
+                              x1={80 + 42 * Math.cos(angle)}
+                              y1={80 + 42 * Math.sin(angle)}
+                              x2={80 + 70 * Math.cos(angle)}
+                              y2={80 + 70 * Math.sin(angle)}
+                              strokeWidth="2.5"
+                              className="stroke-white dark:stroke-slate-900 pointer-events-none"
                             />
                           ))}
                         </svg>
@@ -424,7 +484,8 @@ export default function AnalyticsPage() {
                           >
                             <div className="flex min-w-0 items-center gap-2">
                               <span
-                                className={`h-2.5 w-2.5 shrink-0 rounded-full bg-current ${segment.tone}`}
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: segment.color }}
                               />
                               <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
                                 {formatCategoryName(segment.name, language)}
@@ -516,47 +577,284 @@ export default function AnalyticsPage() {
                       }
                     />
                   ) : (
-                    <div className="overflow-x-auto pb-1">
-                      <div
-                        className="flex h-56 items-end gap-1.5 border-b border-slate-200 pt-6 pr-1 dark:border-slate-800 sm:gap-2"
-                        style={{ minWidth: `${Math.max(points.length * 26, 320)}px` }}
-                      >
-                        {points.map((point, index) => {
-                          const income = toNumber(point.income);
-                          const expense = toNumber(point.expense);
-                          const incomePct =
-                            income > 0 ? Math.max((income / maxPointVal) * 100, 4) : 0;
-                          const expensePct =
-                            expense > 0 ? Math.max((expense / maxPointVal) * 100, 4) : 0;
-                          const shortLabel =
-                            granularity === "day" ? point.period.slice(5) : point.period;
-                          const showLabel =
-                            granularity === "month" ||
-                            points.length <= 15 ||
-                            index % 5 === 0 ||
-                            index === points.length - 1;
+                    <div className="flex gap-2.5 sm:gap-3 pt-1">
+                      {/* Fixed Y-Axis scale */}
+                      <div className="flex h-52 w-9 sm:w-11 shrink-0 flex-col justify-between pb-6 text-right font-mono text-[10px] tabular-nums text-slate-400 dark:text-slate-500 select-none">
+                        <span>{compactAxisValue(maxPointVal)}</span>
+                        <span>{compactAxisValue(maxPointVal * 0.5)}</span>
+                        <span>0</span>
+                      </div>
 
+                      {/* Scrollable Plot Area */}
+                      <div className="relative flex-1 min-w-0 overflow-x-auto pb-1">
+                        <div
+                          className="relative flex h-52 items-end gap-1 sm:gap-1.5"
+                          style={{
+                            minWidth: `${
+                              granularity === "month"
+                                ? Math.max(points.length * 56, 460)
+                                : Math.max(points.length * 28, 360)
+                            }px`,
+                          }}
+                        >
+                          {/* Horizontal dashed guide lines spanning plot width */}
+                          <div className="pointer-events-none absolute inset-x-0 top-1 bottom-6 flex flex-col justify-between">
+                            <div className="border-t border-dashed border-slate-200/80 dark:border-slate-800/90" />
+                            <div className="border-t border-dashed border-slate-200/80 dark:border-slate-800/90" />
+                            <div className="border-t border-slate-200 dark:border-slate-800" />
+                          </div>
+
+                          {points.map((point, index) => {
+                            const income = toNumber(point.income);
+                            const expense = toNumber(point.expense);
+                            const incomePct =
+                              income > 0 ? Math.max((income / maxPointVal) * 100, 4) : 0;
+                            const expensePct =
+                              expense > 0 ? Math.max((expense / maxPointVal) * 100, 4) : 0;
+                            const shortLabel = formatPeriodLabel(
+                              point.period,
+                              granularity,
+                              language
+                            );
+                            const showLabel =
+                              granularity === "month" ||
+                              points.length <= 15 ||
+                              index % 5 === 0 ||
+                              index === points.length - 1;
+
+                            return (
+                              <div
+                                key={point.period}
+                                className={`group relative z-10 flex h-full flex-1 flex-col items-center justify-end rounded-lg px-0.5 transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/40 ${
+                                  granularity === "month" ? "min-w-[52px]" : "min-w-[22px]"
+                                }`}
+                                title={`${point.period}\n${t("income")}: ${income.toLocaleString(
+                                  "vi-VN"
+                                )} ₫\n${t("expense")}: ${expense.toLocaleString("vi-VN")} ₫`}
+                              >
+                                <div className="flex w-full flex-1 items-end justify-center gap-0.5 sm:gap-1 pt-1">
+                                  <div
+                                    className={`rounded-t-md bg-emerald-500 transition-all duration-300 group-hover:bg-emerald-400 ${
+                                      granularity === "month"
+                                        ? "w-3 sm:w-4"
+                                        : "w-2 sm:w-2.5"
+                                    }`}
+                                    style={{ height: `${incomePct}%` }}
+                                  />
+                                  <div
+                                    className={`rounded-t-md bg-rose-500 transition-all duration-300 group-hover:bg-rose-400 ${
+                                      granularity === "month"
+                                        ? "w-3 sm:w-4"
+                                        : "w-2 sm:w-2.5"
+                                    }`}
+                                    style={{ height: `${expensePct}%` }}
+                                  />
+                                </div>
+                                <span className="mt-1.5 h-5 whitespace-nowrap font-mono text-[10px] sm:text-[11px] font-medium leading-5 tabular-nums text-slate-500 dark:text-slate-400">
+                                  {showLabel ? shortLabel : ""}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              </div>
+
+              {/* Income Breakdown Donut + Wallet Distribution */}
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+                <Card className="flex min-w-0 flex-col">
+                  <SectionHeader
+                    title={
+                      language === "vi"
+                        ? "Cơ cấu thu nhập"
+                        : "Income breakdown"
+                    }
+                    subtitle={
+                      language === "vi"
+                        ? "Theo danh mục trong tháng"
+                        : "By category this month"
+                    }
+                    action={
+                      <StatusBadge tone="success">
+                        {incomeBreakdown.length} {language === "vi" ? "nguồn thu" : "sources"}
+                      </StatusBadge>
+                    }
+                  />
+
+                  {incomeBreakdown.length === 0 ? (
+                    <EmptyState
+                      icon={PieChart}
+                      title={language === "vi" ? "Chưa có thu nhập" : "No income yet"}
+                      description={
+                        language === "vi"
+                          ? "Chưa có dữ liệu thu nhập ghi nhận trong kỳ."
+                          : "No income data recorded for this period."
+                      }
+                    />
+                  ) : (
+                    <div className="flex flex-col sm:flex-row items-center gap-5">
+                      <div className="relative h-40 w-40 shrink-0">
+                        <svg
+                          viewBox="0 0 160 160"
+                          className="h-full w-full -rotate-90"
+                          role="img"
+                          aria-label={language === "vi" ? "Cơ cấu thu nhập" : "Income breakdown"}
+                        >
+                          <circle
+                            cx="80"
+                            cy="80"
+                            r={DONUT_RADIUS}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="22"
+                            className="text-slate-100 dark:text-slate-800"
+                          />
+                          {incomeSegments.map((segment) => (
+                            <circle
+                              key={segment.name}
+                              cx="80"
+                              cy="80"
+                              r={DONUT_RADIUS}
+                              fill="none"
+                              stroke={segment.color}
+                              strokeWidth="22"
+                              strokeDasharray={`${segment.dashLength} ${DONUT_CIRCUMFERENCE}`}
+                              strokeDashoffset={segment.dashOffset}
+                              className="transition-[stroke-dasharray] duration-500"
+                            />
+                          ))}
+                          {incomeDividers.map((angle, idx) => (
+                            <line
+                              key={`inc-div-${idx}`}
+                              x1={80 + 42 * Math.cos(angle)}
+                              y1={80 + 42 * Math.sin(angle)}
+                              x2={80 + 70 * Math.cos(angle)}
+                              y2={80 + 70 * Math.sin(angle)}
+                              strokeWidth="2.5"
+                              className="stroke-white dark:stroke-slate-900 pointer-events-none"
+                            />
+                          ))}
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                            {t("income")}
+                          </span>
+                          <span className="max-w-full truncate text-xs font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">
+                            {monthlyIncome.toLocaleString("vi-VN")} ₫
+                          </span>
+                        </div>
+                      </div>
+
+                      <ul className="w-full flex-1 space-y-2.5 min-w-0">
+                        {incomeSegments.map((segment) => (
+                          <li
+                            key={segment.name}
+                            className="flex items-center justify-between gap-2"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: segment.color }}
+                              />
+                              <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                {formatCategoryName(segment.name, language)}
+                              </span>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span className="text-[11px] font-semibold tabular-nums text-slate-400 dark:text-slate-500">
+                                {Math.round(segment.percentage)}%
+                              </span>
+                              <span className="text-[11px] font-bold tabular-nums text-slate-900 dark:text-white">
+                                {segment.amount.toLocaleString("vi-VN")} ₫
+                              </span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </Card>
+
+                {/* Wallet Balance Distribution */}
+                <Card className="flex min-w-0 flex-col">
+                  <SectionHeader
+                    title={
+                      language === "vi"
+                        ? "Phân bổ số dư ví"
+                        : "Wallet distribution"
+                    }
+                    subtitle={
+                      language === "vi"
+                        ? "Tỷ trọng tài sản trên từng nguồn tiền"
+                        : "Asset share across active wallets"
+                    }
+                    action={
+                      <StatusBadge tone="neutral">
+                        {wallets.length} {language === "vi" ? "ví" : "wallets"}
+                      </StatusBadge>
+                    }
+                  />
+
+                  {wallets.length === 0 ? (
+                    <EmptyState
+                      icon={Wallet}
+                      title={language === "vi" ? "Chưa có ví nào" : "No wallets yet"}
+                      description={
+                        language === "vi"
+                          ? "Tạo ví tài chính để theo dõi cơ cấu tài sản."
+                          : "Create a wallet to inspect asset allocation."
+                      }
+                    />
+                  ) : (
+                    <div className="space-y-4">
+                      {/* Multi-segment stacked bar */}
+                      <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        {positiveWallets.map((w, idx) => {
+                          const share = (toNumber(w.balance) / totalWalletBalance) * 100;
                           return (
                             <div
-                              key={point.period}
-                              className="group relative flex h-full min-w-[18px] flex-1 flex-col items-center justify-end"
-                              title={`${point.period}\n${t("income")}: ${income.toLocaleString(
-                                "vi-VN"
-                              )} ₫\n${t("expense")}: ${expense.toLocaleString("vi-VN")} ₫`}
-                            >
-                              <div className="flex w-full flex-1 items-end justify-center gap-0.5 sm:gap-1">
+                              key={w.id}
+                              style={{
+                                width: `${share}%`,
+                                backgroundColor: SLICE_PALETTE[idx % SLICE_PALETTE.length],
+                              }}
+                              className="h-full border-r border-white dark:border-slate-900 last:border-r-0 transition-[width] duration-500"
+                              title={`${w.name}: ${toNumber(w.balance).toLocaleString("vi-VN")} ₫`}
+                            />
+                          );
+                        })}
+                      </div>
+
+                      <div className="space-y-3">
+                        {wallets.map((w, idx) => {
+                          const bal = toNumber(w.balance);
+                          const pct =
+                            bal > 0 && totalWalletBalance > 0
+                              ? Math.round((bal / totalWalletBalance) * 100)
+                              : 0;
+                          const color = SLICE_PALETTE[idx % SLICE_PALETTE.length];
+                          return (
+                            <div key={w.id} className="space-y-1">
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
+                                  {w.name}
+                                </span>
+                                <span className="font-bold font-mono tabular-nums text-slate-900 dark:text-white shrink-0">
+                                  {bal.toLocaleString("vi-VN")} ₫{" "}
+                                  <span className="text-[11px] font-medium text-slate-400">
+                                    ({pct}%)
+                                  </span>
+                                </span>
+                              </div>
+                              <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                                 <div
-                                  className="w-2 rounded-t bg-emerald-500/90 transition-all duration-300 group-hover:bg-emerald-400 sm:w-2.5"
-                                  style={{ height: `${incomePct}%` }}
-                                />
-                                <div
-                                  className="w-2 rounded-t bg-rose-500/90 transition-all duration-300 group-hover:bg-rose-400 sm:w-2.5"
-                                  style={{ height: `${expensePct}%` }}
+                                  className="h-full rounded-full transition-[width] duration-500"
+                                  style={{ width: `${Math.max(0, Math.min(100, pct))}%`, backgroundColor: color }}
                                 />
                               </div>
-                              <span className="mt-2 h-4 whitespace-nowrap font-mono text-[10px] leading-4 text-slate-400 dark:text-slate-500">
-                                {showLabel ? shortLabel : ""}
-                              </span>
                             </div>
                           );
                         })}
@@ -565,6 +863,127 @@ export default function AnalyticsPage() {
                   )}
                 </Card>
               </div>
+
+              {/* Net Cashflow Diverging Bar Chart */}
+              <Card>
+                <SectionHeader
+                  title={
+                    language === "vi"
+                      ? "Biến động dòng tiền ròng"
+                      : "Net cashflow trend"
+                  }
+                  subtitle={
+                    language === "vi"
+                      ? "Chênh lệch Thu trừ Chi theo từng kỳ (Thặng dư / Thâm hụt)"
+                      : "Net surplus or deficit (Income minus Expense) per period"
+                  }
+                  action={
+                    <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                        {language === "vi" ? "Thặng dư (+)" : "Surplus (+)"}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-rose-500" />
+                        {language === "vi" ? "Thâm hụt (-)" : "Deficit (-)"}
+                      </span>
+                    </div>
+                  }
+                />
+
+                {!hasPoints ? (
+                  <EmptyState
+                    icon={BarChart3}
+                    title={language === "vi" ? "Chưa có dữ liệu dòng tiền" : "No cashflow activity"}
+                    description={
+                      language === "vi"
+                        ? "Chưa có phát sinh thu - chi trong kỳ để tính dòng tiền ròng."
+                        : "No income or expense records to calculate net cashflow."
+                    }
+                  />
+                ) : (
+                  <div className="flex gap-2.5 sm:gap-3 pt-1">
+                    <div className="flex h-48 w-9 sm:w-11 shrink-0 flex-col justify-between pb-6 text-right font-mono text-[10px] tabular-nums text-slate-400 dark:text-slate-500 select-none">
+                      <span>+{compactAxisValue(maxAbsNetVal)}</span>
+                      <span>0</span>
+                      <span>-{compactAxisValue(maxAbsNetVal)}</span>
+                    </div>
+
+                    <div className="relative flex-1 min-w-0 overflow-x-auto pb-1">
+                      <div
+                        className="relative flex h-48 items-stretch gap-1 sm:gap-1.5"
+                        style={{
+                          minWidth: `${
+                            granularity === "month"
+                              ? Math.max(points.length * 56, 460)
+                              : Math.max(points.length * 28, 360)
+                          }px`,
+                        }}
+                      >
+                        {/* Baseline & outer dashed limits */}
+                        <div className="pointer-events-none absolute inset-x-0 top-1 bottom-6 flex flex-col justify-between">
+                          <div className="border-t border-dashed border-slate-200/80 dark:border-slate-800/90" />
+                          <div className="border-t border-slate-300 dark:border-slate-700" />
+                          <div className="border-t border-dashed border-slate-200/80 dark:border-slate-800/90" />
+                        </div>
+
+                        {points.map((point, index) => {
+                          const net = toNumber(point.income) - toNumber(point.expense);
+                          const isPositive = net >= 0;
+                          const heightPct =
+                            net !== 0 ? Math.max((Math.abs(net) / maxAbsNetVal) * 100, 6) : 0;
+                          const shortLabel = formatPeriodLabel(point.period, granularity, language);
+                          const showLabel =
+                            granularity === "month" ||
+                            points.length <= 15 ||
+                            index % 5 === 0 ||
+                            index === points.length - 1;
+
+                          return (
+                            <div
+                              key={`net-${point.period}`}
+                              className={`group relative z-10 flex flex-1 flex-col items-center rounded-lg px-0.5 transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/40 ${
+                                granularity === "month" ? "min-w-[52px]" : "min-w-[22px]"
+                              }`}
+                              title={`${point.period}\n${language === "vi" ? "Dòng tiền ròng" : "Net"}: ${
+                                net >= 0 ? "+" : "-"
+                              }${Math.abs(net).toLocaleString("vi-VN")} ₫`}
+                            >
+                              <div className="flex w-full flex-1 flex-col pt-1">
+                                {/* Positive half */}
+                                <div className="flex flex-1 items-end justify-center">
+                                  {isPositive && heightPct > 0 && (
+                                    <div
+                                      className={`rounded-t-md bg-emerald-500 transition-all duration-300 group-hover:bg-emerald-400 ${
+                                        granularity === "month" ? "w-4 sm:w-5" : "w-2.5 sm:w-3"
+                                      }`}
+                                      style={{ height: `${heightPct}%` }}
+                                    />
+                                  )}
+                                </div>
+                                {/* Negative half */}
+                                <div className="flex flex-1 items-start justify-center">
+                                  {!isPositive && heightPct > 0 && (
+                                    <div
+                                      className={`rounded-b-md bg-rose-500 transition-all duration-300 group-hover:bg-rose-400 ${
+                                        granularity === "month" ? "w-4 sm:w-5" : "w-2.5 sm:w-3"
+                                      }`}
+                                      style={{ height: `${heightPct}%` }}
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                              <span className="mt-1.5 h-5 whitespace-nowrap font-mono text-[10px] sm:text-[11px] font-medium leading-5 tabular-nums text-slate-500 dark:text-slate-400">
+                                {showLabel ? shortLabel : ""}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </Card>
 
               {/* Spending anomaly insights */}
               <Card>

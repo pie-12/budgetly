@@ -6,6 +6,8 @@ import UserShell from "@/components/layout/UserShell";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
 import SectionHeader from "@/components/ui/SectionHeader";
 import Button from "@/components/ui/Button";
+import AmountInput from "@/components/ui/AmountInput";
+import Select from "@/components/ui/Select";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import {
@@ -235,7 +237,7 @@ export default function WalletsPage() {
   const openEditWalletModal = (wallet: ApiWallet) => {
     setEditingWallet(wallet);
     setEditWalletName(wallet.name);
-    setEditWalletBalance(String(toNumber(wallet.balance)));
+    setEditWalletBalance(String(Math.round(toNumber(wallet.balance))));
     setEditWalletCurrency(wallet.currency || "VND");
     setEditError(null);
   };
@@ -379,7 +381,8 @@ export default function WalletsPage() {
 
   return (
     <UserShell wallets={wallets} onTransactionCreated={loadData}>
-      <main className="flex-1 w-full max-w-[1400px] mx-auto p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8">
+      <main className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[1400px] flex flex-col gap-5 p-3.5 sm:gap-6 sm:p-6 lg:p-8">
         {toastMessage && (
           <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 px-4 py-3 bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 rounded-xl shadow-lg text-xs font-medium max-w-[calc(100vw-2rem)]">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -387,8 +390,9 @@ export default function WalletsPage() {
           </div>
         )}
 
-        <header>
+        <header className="flex flex-col gap-4">
           <SectionHeader
+            size="page"
             title={language === "vi" ? "Ví tài chính & tài khoản" : "Wallets & Accounts"}
             subtitle={
               language === "vi"
@@ -396,12 +400,14 @@ export default function WalletsPage() {
                 : "Manage money sources, bank accounts, and track real-time balances"
             }
             action={
-              <Button type="button" onClick={() => setShowAddModal(true)}>
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">
-                  {language === "vi" ? "Thêm ví mới" : "Add New Wallet"}
-                </span>
-                <span className="sm:hidden">{language === "vi" ? "Thêm ví" : "Add"}</span>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setShowAddModal(true)}
+                className="sm:min-h-[38px]"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{language === "vi" ? "Thêm ví mới" : "Add New Wallet"}</span>
               </Button>
             }
           />
@@ -632,6 +638,7 @@ export default function WalletsPage() {
             })}
           </div>
         )}
+        </div>
       </main>
 
       {/* Add Wallet Modal */}
@@ -687,15 +694,18 @@ export default function WalletsPage() {
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
               {language === "vi" ? "Số dư ban đầu (VNĐ) *" : "Initial Balance (VND) *"}
             </label>
-            <input
-              type="number"
-              required
-              inputMode="decimal"
-              value={newWalletBalance}
-              onChange={(e) => setNewWalletBalance(e.target.value)}
-              placeholder={language === "vi" ? "Ví dụ: 5000000" : "e.g. 5000000"}
-              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 font-mono"
-            />
+            <div className="relative flex items-center">
+              <AmountInput
+                required
+                value={newWalletBalance}
+                onValueChange={setNewWalletBalance}
+                placeholder={language === "vi" ? "Ví dụ: 5.000.000" : "e.g. 5.000.000"}
+                className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+              />
+              <span className="absolute right-3.5 text-xs font-bold text-slate-400 font-mono pointer-events-none">
+                ₫
+              </span>
+            </div>
           </div>
 
           {formError && (
@@ -760,29 +770,33 @@ export default function WalletsPage() {
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
               {language === "vi" ? "Số dư hiện tại (VNĐ)" : "Current Balance (VND)"}
             </label>
-            <input
-              type="number"
-              required
-              step="any"
-              inputMode="decimal"
-              value={editWalletBalance}
-              onChange={(e) => setEditWalletBalance(e.target.value)}
-              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 font-mono"
-            />
+            <div className="relative flex items-center">
+              <AmountInput
+                required
+                allowNegative
+                value={editWalletBalance}
+                onValueChange={setEditWalletBalance}
+                className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+              />
+              <span className="absolute right-3.5 text-xs font-bold text-slate-400 font-mono pointer-events-none">
+                ₫
+              </span>
+            </div>
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
               {language === "vi" ? "Đơn vị tiền tệ" : "Currency"}
             </label>
-            <select
+            <Select
               value={editWalletCurrency}
-              onChange={(e) => setEditWalletCurrency(e.target.value)}
-              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-            >
-              <option value="VND">VND (₫)</option>
-              <option value="USD">USD ($)</option>
-            </select>
+              onChange={setEditWalletCurrency}
+              options={[
+                { value: "VND", label: "VND (₫)" },
+                { value: "USD", label: "USD ($)" },
+              ]}
+              aria-label={language === "vi" ? "Đơn vị tiền tệ" : "Currency"}
+            />
           </div>
 
           {editError && (
@@ -835,50 +849,48 @@ export default function WalletsPage() {
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
               {language === "vi" ? "Ví nguồn *" : "From Wallet *"}
             </label>
-            <select
+            <Select
               value={fromWalletId}
-              onChange={(e) => setFromWalletId(e.target.value)}
-              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-            >
-              {wallets.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({toNumber(w.balance).toLocaleString("vi-VN")} ₫)
-                </option>
-              ))}
-            </select>
+              onChange={setFromWalletId}
+              options={wallets.map((w) => ({
+                value: w.id,
+                label: `${w.name} (${toNumber(w.balance).toLocaleString("vi-VN")} ₫)`,
+              }))}
+              aria-label={language === "vi" ? "Ví nguồn" : "From Wallet"}
+            />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
               {language === "vi" ? "Ví đích *" : "To Wallet *"}
             </label>
-            <select
+            <Select
               value={toWalletId}
-              onChange={(e) => setToWalletId(e.target.value)}
-              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-            >
-              {wallets.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({toNumber(w.balance).toLocaleString("vi-VN")} ₫)
-                </option>
-              ))}
-            </select>
+              onChange={setToWalletId}
+              options={wallets.map((w) => ({
+                value: w.id,
+                label: `${w.name} (${toNumber(w.balance).toLocaleString("vi-VN")} ₫)`,
+              }))}
+              aria-label={language === "vi" ? "Ví đích" : "To Wallet"}
+            />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
               {language === "vi" ? "Số tiền chuyển (VNĐ) *" : "Amount (VND) *"}
             </label>
-            <input
-              type="number"
-              min="1"
-              step="any"
-              inputMode="decimal"
-              value={transferAmount}
-              onChange={(e) => setTransferAmount(e.target.value)}
-              placeholder="500000"
-              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 font-mono"
-            />
+            <div className="relative flex items-center">
+              <AmountInput
+                required
+                value={transferAmount}
+                onValueChange={setTransferAmount}
+                placeholder="500.000"
+                className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+              />
+              <span className="absolute right-3.5 text-xs font-bold text-slate-400 font-mono pointer-events-none">
+                ₫
+              </span>
+            </div>
           </div>
 
           {transferError && (

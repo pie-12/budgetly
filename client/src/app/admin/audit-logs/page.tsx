@@ -8,6 +8,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
+import Select from "@/components/ui/Select";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, ApiAuditLog, ApiPaginationMeta, getErrorMessage } from "@/services/api";
 import {
@@ -190,19 +191,20 @@ export default function AdminAuditLogsPage() {
                 />
               </div>
 
-              <select
+              <Select
+                size="sm"
                 value={severityFilter}
-                onChange={(e) => setSeverityFilter(e.target.value)}
-                className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
-              >
-                <option value="All">
-                  {language === "vi" ? "Tất cả mức độ" : "All severities"}
-                </option>
-                <option value="Info">Info</option>
-                <option value="Warning">Warning</option>
-                <option value="Danger">Danger</option>
-                <option value="Critical">Critical</option>
-              </select>
+                onChange={setSeverityFilter}
+                className="sm:w-44"
+                options={[
+                  { value: "All", label: language === "vi" ? "Tất cả mức độ" : "All severities" },
+                  { value: "Info", label: "Info" },
+                  { value: "Warning", label: "Warning" },
+                  { value: "Danger", label: "Danger" },
+                  { value: "Critical", label: "Critical" },
+                ]}
+                aria-label={language === "vi" ? "Lọc theo mức độ" : "Filter by severity"}
+              />
             </div>
 
             <div className="flex items-center gap-2">

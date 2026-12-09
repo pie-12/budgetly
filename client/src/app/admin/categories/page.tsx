@@ -9,6 +9,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
+import Select from "@/components/ui/Select";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import { api, ApiAdminCategory, getErrorMessage } from "@/services/api";
 import {
@@ -262,17 +263,24 @@ export default function AdminCategoriesPage() {
                 />
               </div>
 
-              <select
+              <Select
+                size="sm"
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value as "ALL" | "EXPENSE" | "INCOME")}
-                className="min-h-[40px] px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
-              >
-                <option value="ALL">
-                  {language === "vi" ? "Tất cả loại (Thu & chi)" : "All types (Income & Expense)"}
-                </option>
-                <option value="EXPENSE">{t("expense")}</option>
-                <option value="INCOME">{t("income")}</option>
-              </select>
+                onChange={(val) => setTypeFilter(val as "ALL" | "EXPENSE" | "INCOME")}
+                className="sm:w-52"
+                options={[
+                  {
+                    value: "ALL",
+                    label:
+                      language === "vi"
+                        ? "Tất cả loại (Thu & chi)"
+                        : "All types (Income & Expense)",
+                  },
+                  { value: "EXPENSE", label: t("expense") },
+                  { value: "INCOME", label: t("income") },
+                ]}
+                aria-label={language === "vi" ? "Lọc theo phân loại" : "Filter by type"}
+              />
             </div>
 
             <div className="flex items-center gap-2">
@@ -472,38 +480,37 @@ export default function AdminCategoriesPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {language === "vi" ? "Phân loại" : "Type"}
-              </label>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as "INCOME" | "EXPENSE")}
-                className="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-              >
-                <option value="EXPENSE">{t("expense")}</option>
-                <option value="INCOME">{t("income")}</option>
-              </select>
-            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {language === "vi" ? "Phân loại" : "Type"}
+                </label>
+                <Select
+                  value={type}
+                  onChange={(val) => setType(val as "INCOME" | "EXPENSE")}
+                  options={[
+                    { value: "EXPENSE", label: t("expense") },
+                    { value: "INCOME", label: t("income") },
+                  ]}
+                  aria-label={language === "vi" ? "Phân loại" : "Type"}
+                />
+              </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {language === "vi" ? "Màu sắc" : "Color"}
-              </label>
-              <select
-                value={color}
-                onChange={(e) => setColor(e.target.value)}
-                className="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-              >
-                {COLOR_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {language === "vi" ? opt.labelVi : opt.labelEn}
-                  </option>
-                ))}
-              </select>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {language === "vi" ? "Màu sắc" : "Color"}
+                </label>
+                <Select
+                  value={color}
+                  onChange={setColor}
+                  options={COLOR_OPTIONS.map((opt) => ({
+                    value: opt.value,
+                    label: language === "vi" ? opt.labelVi : opt.labelEn,
+                  }))}
+                  aria-label={language === "vi" ? "Màu sắc" : "Color"}
+                />
+              </div>
             </div>
-          </div>
 
           {formError && (
             <div className="px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">

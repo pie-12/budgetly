@@ -8,6 +8,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
+import Select from "@/components/ui/Select";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import {
   api,
@@ -257,34 +258,40 @@ export default function AdminTransactionsPage() {
               </div>
 
               <div className="hidden md:flex items-center gap-2.5">
-                <select
+                <Select
+                  size="sm"
                   value={typeFilter}
-                  onChange={(e) =>
-                    setTypeFilter(e.target.value as "All" | "INCOME" | "EXPENSE")
-                  }
-                  className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
-                >
-                  <option value="All">
-                    {language === "vi" ? "Tất cả loại (Thu & Chi)" : "All types"}
-                  </option>
-                  <option value="EXPENSE">{t("expense")}</option>
-                  <option value="INCOME">{t("income")}</option>
-                </select>
+                  onChange={(val) => setTypeFilter(val as "All" | "INCOME" | "EXPENSE")}
+                  className="w-48"
+                  options={[
+                    {
+                      value: "All",
+                      label: language === "vi" ? "Tất cả loại (Thu & Chi)" : "All types",
+                    },
+                    { value: "EXPENSE", label: t("expense") },
+                    { value: "INCOME", label: t("income") },
+                  ]}
+                  aria-label={language === "vi" ? "Loại giao dịch" : "Type"}
+                />
 
-                <select
+                <Select
+                  size="sm"
                   value={flagFilter}
-                  onChange={(e) => {
+                  onChange={(val) => {
                     setCurrentPage(1);
-                    setFlagFilter(e.target.value as "All" | "Flagged" | "Normal");
+                    setFlagFilter(val as "All" | "Flagged" | "Normal");
                   }}
-                  className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
-                >
-                  <option value="All">
-                    {language === "vi" ? "Tất cả trạng thái cờ" : "All flag statuses"}
-                  </option>
-                  <option value="Flagged">{language === "vi" ? "Đang gắn cờ" : "Flagged"}</option>
-                  <option value="Normal">{language === "vi" ? "Bình thường" : "Normal"}</option>
-                </select>
+                  className="w-44"
+                  options={[
+                    {
+                      value: "All",
+                      label: language === "vi" ? "Tất cả trạng thái cờ" : "All flag statuses",
+                    },
+                    { value: "Flagged", label: language === "vi" ? "Đang gắn cờ" : "Flagged" },
+                    { value: "Normal", label: language === "vi" ? "Bình thường" : "Normal" },
+                  ]}
+                  aria-label={language === "vi" ? "Trạng thái cờ" : "Flag Status"}
+                />
               </div>
             </div>
 
@@ -635,33 +642,31 @@ export default function AdminTransactionsPage() {
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               {language === "vi" ? "Loại giao dịch" : "Type"}
             </label>
-            <select
+            <Select
               value={draftTypeFilter}
-              onChange={(e) =>
-                setDraftTypeFilter(e.target.value as "All" | "INCOME" | "EXPENSE")
-              }
-              className="w-full min-h-[44px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200"
-            >
-              <option value="All">{language === "vi" ? "Tất cả loại" : "All types"}</option>
-              <option value="EXPENSE">{t("expense")}</option>
-              <option value="INCOME">{t("income")}</option>
-            </select>
+              onChange={(val) => setDraftTypeFilter(val as "All" | "INCOME" | "EXPENSE")}
+              options={[
+                { value: "All", label: language === "vi" ? "Tất cả loại" : "All types" },
+                { value: "EXPENSE", label: t("expense") },
+                { value: "INCOME", label: t("income") },
+              ]}
+              aria-label={language === "vi" ? "Loại giao dịch" : "Type"}
+            />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               {language === "vi" ? "Trạng thái cờ" : "Flag Status"}
             </label>
-            <select
+            <Select
               value={draftFlagFilter}
-              onChange={(e) =>
-                setDraftFlagFilter(e.target.value as "All" | "Flagged" | "Normal")
-              }
-              className="w-full min-h-[44px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200"
-            >
-              <option value="All">{language === "vi" ? "Tất cả" : "All"}</option>
-              <option value="Flagged">{language === "vi" ? "Đang gắn cờ" : "Flagged"}</option>
-              <option value="Normal">{t("normal")}</option>
-            </select>
+              onChange={(val) => setDraftFlagFilter(val as "All" | "Flagged" | "Normal")}
+              options={[
+                { value: "All", label: language === "vi" ? "Tất cả" : "All" },
+                { value: "Flagged", label: language === "vi" ? "Đang gắn cờ" : "Flagged" },
+                { value: "Normal", label: t("normal") },
+              ]}
+              aria-label={language === "vi" ? "Trạng thái cờ" : "Flag Status"}
+            />
           </div>
         </div>
       </ResponsiveModal>

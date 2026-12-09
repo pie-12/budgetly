@@ -94,6 +94,7 @@ export interface ApiAnalyticsSummary {
   monthly_budget: Numeric;
   remaining_budget: Numeric;
   category_breakdown: ApiCategoryBreakdownItem[];
+  income_category_breakdown?: ApiCategoryBreakdownItem[];
 }
 
 export interface ApiSmartInputResult {

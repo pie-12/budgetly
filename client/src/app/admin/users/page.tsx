@@ -9,6 +9,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
+import Select from "@/components/ui/Select";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, getErrorMessage, AdminUser } from "@/services/api";
 import {
@@ -450,27 +451,33 @@ export default function AdminUsersPage() {
 
               {/* Desktop selects */}
               <div className="hidden md:flex items-center gap-2.5">
-                <select
+                <Select
+                  size="sm"
                   value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                  className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
-                >
-                  <option value="All">{language === "vi" ? "Tất cả vai trò" : "All roles"}</option>
-                  <option value="Super Admin">Super Admin</option>
-                  <option value="Admin">Admin</option>
-                  <option value="Premium User">Premium User</option>
-                  <option value="Free User">Free User</option>
-                </select>
+                  onChange={setRoleFilter}
+                  className="w-40"
+                  options={[
+                    { value: "All", label: language === "vi" ? "Tất cả vai trò" : "All roles" },
+                    { value: "Super Admin", label: "Super Admin" },
+                    { value: "Admin", label: "Admin" },
+                    { value: "Premium User", label: "Premium User" },
+                    { value: "Free User", label: "Free User" },
+                  ]}
+                  aria-label={language === "vi" ? "Vai trò" : "Role"}
+                />
 
-                <select
+                <Select
+                  size="sm"
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="px-3 py-2 min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
-                >
-                  <option value="All">{language === "vi" ? "Tất cả trạng thái" : "All statuses"}</option>
-                  <option value="Active">{language === "vi" ? "Hoạt động" : "Active"}</option>
-                  <option value="Suspended">{language === "vi" ? "Bị khóa" : "Suspended"}</option>
-                </select>
+                  onChange={setStatusFilter}
+                  className="w-40"
+                  options={[
+                    { value: "All", label: language === "vi" ? "Tất cả trạng thái" : "All statuses" },
+                    { value: "Active", label: language === "vi" ? "Hoạt động" : "Active" },
+                    { value: "Suspended", label: language === "vi" ? "Bị khóa" : "Suspended" },
+                  ]}
+                  aria-label={t("status")}
+                />
               </div>
             </div>
 
@@ -866,31 +873,33 @@ export default function AdminUsersPage() {
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               {language === "vi" ? "Vai trò" : "Role"}
             </label>
-            <select
+            <Select
               value={draftRoleFilter}
-              onChange={(e) => setDraftRoleFilter(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200"
-            >
-              <option value="All">{language === "vi" ? "Tất cả vai trò" : "All roles"}</option>
-              <option value="Super Admin">Super Admin</option>
-              <option value="Admin">Admin</option>
-              <option value="Premium User">Premium User</option>
-              <option value="Free User">Free User</option>
-            </select>
+              onChange={setDraftRoleFilter}
+              options={[
+                { value: "All", label: language === "vi" ? "Tất cả vai trò" : "All roles" },
+                { value: "Super Admin", label: "Super Admin" },
+                { value: "Admin", label: "Admin" },
+                { value: "Premium User", label: "Premium User" },
+                { value: "Free User", label: "Free User" },
+              ]}
+              aria-label={language === "vi" ? "Vai trò" : "Role"}
+            />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               {t("status")}
             </label>
-            <select
+            <Select
               value={draftStatusFilter}
-              onChange={(e) => setDraftStatusFilter(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-200"
-            >
-              <option value="All">{language === "vi" ? "Tất cả trạng thái" : "All statuses"}</option>
-              <option value="Active">{language === "vi" ? "Hoạt động" : "Active"}</option>
-              <option value="Suspended">{language === "vi" ? "Bị khóa" : "Suspended"}</option>
-            </select>
+              onChange={setDraftStatusFilter}
+              options={[
+                { value: "All", label: language === "vi" ? "Tất cả trạng thái" : "All statuses" },
+                { value: "Active", label: language === "vi" ? "Hoạt động" : "Active" },
+                { value: "Suspended", label: language === "vi" ? "Bị khóa" : "Suspended" },
+              ]}
+              aria-label={t("status")}
+            />
           </div>
         </div>
       </ResponsiveModal>
@@ -981,16 +990,17 @@ export default function AdminUsersPage() {
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {language === "vi" ? "Vai trò" : "Role"}
             </label>
-            <select
+            <Select
               value={newRole}
-              onChange={(e) => setNewRole(e.target.value as UserViewModel["role"])}
-              className="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-            >
-              <option value="Free User">Free User</option>
-              <option value="Premium User">Premium User</option>
-              <option value="Admin">Admin</option>
-              <option value="Super Admin">Super Admin</option>
-            </select>
+              onChange={(val) => setNewRole(val as UserViewModel["role"])}
+              options={[
+                { value: "Free User", label: "Free User" },
+                { value: "Premium User", label: "Premium User" },
+                { value: "Admin", label: "Admin" },
+                { value: "Super Admin", label: "Super Admin" },
+              ]}
+              aria-label={language === "vi" ? "Vai trò" : "Role"}
+            />
           </div>
         </form>
       </ResponsiveModal>
@@ -1049,16 +1059,17 @@ export default function AdminUsersPage() {
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {language === "vi" ? "Vai trò" : "Role"}
             </label>
-            <select
+            <Select
               value={editRole}
-              onChange={(e) => setEditRole(e.target.value as UserViewModel["role"])}
-              className="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-            >
-              <option value="Free User">Free User</option>
-              <option value="Premium User">Premium User</option>
-              <option value="Admin">Admin</option>
-              <option value="Super Admin">Super Admin</option>
-            </select>
+              onChange={(val) => setEditRole(val as UserViewModel["role"])}
+              options={[
+                { value: "Free User", label: "Free User" },
+                { value: "Premium User", label: "Premium User" },
+                { value: "Admin", label: "Admin" },
+                { value: "Super Admin", label: "Super Admin" },
+              ]}
+              aria-label={language === "vi" ? "Vai trò" : "Role"}
+            />
           </div>
 
           <div>
