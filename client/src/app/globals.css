@@ -12,7 +12,8 @@
   utility follows the new voice without touching each file.
 */
 @theme {
-  --font-sans: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-nunito), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-inter), var(--font-nunito), system-ui, sans-serif;
 
   /* Neutral: cream paper → charcoal → near black. */
   --color-slate-50: #f5f3ec;
@@ -110,8 +111,19 @@
 }
 
 html {
-  font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-nunito), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: #f5f3ec;
   overflow-x: clip;
+}
+
+html.dark {
+  background-color: #14140f;
+}
+
+/* Numbers use Inter while keeping weight (bold) and style (italic) intact. */
+.tabular-nums {
+  font-family: var(--font-inter), var(--font-nunito), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 body {
@@ -128,11 +140,82 @@ html:not(.dark) body {
   background-attachment: fixed;
 }
 
-/* Headings carry a touch more weight and tighter tracking, like the reference. */
+/* Headings carry crisp uppercase typography and clean tracking. */
 h1,
 h2,
 h3 {
-  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+}
+
+/* Smooth sheet & modal entrance animations (compatible with mobile slide-up sheets). */
+@keyframes sheetFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modalSlideUpSoft {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modalZoomIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-in {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.fade-in {
+  animation-name: sheetFadeIn;
+}
+
+.slide-in-from-bottom {
+  animation-name: sheetSlideUp;
+  animation-duration: 280ms;
+}
+
+.slide-in-from-bottom-4 {
+  animation-name: modalSlideUpSoft;
+  animation-duration: 260ms;
+}
+
+@media (min-width: 640px) {
+  .sm\:zoom-in-95 {
+    animation-name: modalZoomIn;
+    animation-duration: 220ms;
+  }
 }
 
 /* Sidebar (charcoal) keeps its own contrast in both themes. */

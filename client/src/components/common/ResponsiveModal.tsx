@@ -59,7 +59,7 @@ export default function ResponsiveModal({
 
       {/* Modal / Bottom Sheet Panel */}
       <div
-        className={`relative z-10 w-full ${maxWidthClass} bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[90vh] overflow-hidden transition-colors duration-200 animate-in slide-in-from-bottom-4 sm:zoom-in-95`}
+        className={`relative z-10 w-full ${maxWidthClass} bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[90vh] overflow-hidden transition-colors duration-200 animate-in slide-in-from-bottom sm:zoom-in-95`}
       >
         {/* Mobile drag handle indicator */}
         <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
@@ -71,7 +71,7 @@ export default function ResponsiveModal({
           <div className="flex items-start gap-2.5 min-w-0">
             {icon && <div className="shrink-0 mt-0.5">{icon}</div>}
             <div className="min-w-0">
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-snug">
+              <h3 className="text-base sm:text-lg font-bold uppercase tracking-wide text-slate-900 dark:text-slate-100 leading-snug">
                 {title}
               </h3>
               {subtitle && (

@@ -341,14 +341,20 @@ export const translations: Record<Language, Record<string, string>> = {
 };
 
 export const categoryTranslations: Record<string, { vi: string; en: string }> = {
-  "Food & Dining": { vi: "Ăn uống & nhà hàng", en: "Food & Dining" },
+  "Food & Dining": { vi: "Ăn uống & Nhà hàng", en: "Food & Dining" },
+  "Transportation": { vi: "Di chuyển", en: "Transportation" },
   "Transport & Fuel": { vi: "Di chuyển & xăng xe", en: "Transport & Fuel" },
+  "Shopping": { vi: "Mua sắm", en: "Shopping" },
+  "Entertainment": { vi: "Giải trí", en: "Entertainment" },
+  "Utilities": { vi: "Hóa đơn & Tiện ích", en: "Utilities" },
+  "Salary & Income": { vi: "Lương & Thu nhập", en: "Salary & Income" },
+  "Miscellaneous": { vi: "Khác", en: "Miscellaneous" },
   "Income / Salary": { vi: "Lương & thu nhập cố định", en: "Income / Salary" },
   "Salary": { vi: "Tiền lương", en: "Salary" },
   "Shopping & Fashion": { vi: "Mua sắm & thời trang", en: "Shopping & Fashion" },
   "Entertainment & Travel": { vi: "Giải trí & du lịch", en: "Entertainment & Travel" },
-  "Bills & Utilities": { vi: "Hóa đơn & tiện ích", en: "Bills & Utilities" },
-  "Bonuses & Freelance": { vi: "Thưởng & việc tự do", en: "Bonuses & Freelance" },
+  "Bills & Utilities": { vi: "Hóa đơn & Tiện ích", en: "Bills & Utilities" },
+  "Bonuses & Freelance": { vi: "Thưởng & Việc tự do", en: "Bonuses & Freelance" },
   "Investments & Crypto": { vi: "Đầu tư & tích lũy", en: "Investments & Crypto" },
   "Education": { vi: "Học tập & giáo dục", en: "Education" },
   "Healthcare": { vi: "Y tế & sức khỏe", en: "Healthcare" },
