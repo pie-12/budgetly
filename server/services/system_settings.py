@@ -6,6 +6,10 @@ helpers below keep the conversion rules in one tested place.
 
 from __future__ import annotations
 
+import threading
+import time
+from typing import Optional
+
 DEFAULT_SETTINGS: dict[str, str] = {
     "maintenance_mode": "false",
     "ai_model": "gemini-3.8-flash",
@@ -66,3 +70,35 @@ def validate_settings_payload(payload) -> dict[str, str]:
     if unknown:
         raise ValueError(f"unknown setting(s): {', '.join(sorted(unknown))}")
     return {key: normalize_value(value) for key, value in payload.items()}
+
+
+MAINTENANCE_CACHE_TTL_SECONDS = 5.0
+_maintenance_cache_lock = threading.Lock()
+_maintenance_cache: dict[tuple[int, int], tuple[bool, float]] = {}
+
+
+def get_cached_maintenance_mode(cache_key: tuple[int, int]) -> Optional[bool]:
+    """Return cached ``maintenance_mode`` if still within the short TTL window."""
+    now = time.monotonic()
+    with _maintenance_cache_lock:
+        entry = _maintenance_cache.get(cache_key)
+        if entry is None:
+            return None
+        value, expires_at = entry
+        if now >= expires_at:
+            _maintenance_cache.pop(cache_key, None)
+            return None
+        return value
+
+
+def set_cached_maintenance_mode(cache_key: tuple[int, int], value: bool) -> None:
+    """Cache resolved ``maintenance_mode`` for a short TTL window."""
+    expires_at = time.monotonic() + MAINTENANCE_CACHE_TTL_SECONDS
+    with _maintenance_cache_lock:
+        _maintenance_cache[cache_key] = (value, expires_at)
+
+
+def invalidate_maintenance_cache() -> None:
+    """Clear all cached ``maintenance_mode`` entries (called when settings change)."""
+    with _maintenance_cache_lock:
+        _maintenance_cache.clear()

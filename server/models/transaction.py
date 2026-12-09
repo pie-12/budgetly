@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy import Boolean, Column, String, Numeric, DateTime, Text, Float, ForeignKey, Uuid, text
+from sqlalchemy import Boolean, Column, String, Numeric, DateTime, Text, Float, ForeignKey, Index, Uuid, text
 from sqlalchemy.orm import relationship
 from server.db.base import Base
 
@@ -21,6 +21,10 @@ class Transaction(Base):
     is_flagged = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     flag_reason = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_transactions_date_type", "transaction_date", "transaction_type"),
+    )
 
     # Relationships
     wallet = relationship("Wallet", back_populates="transactions")

@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String, Text, Uuid
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, String, Text, Uuid
 from sqlalchemy.orm import relationship
 from server.db.base import Base
 
@@ -19,6 +19,10 @@ class Notification(Base):
     target_user_id = Column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     created_by = Column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_notifications_created_audience", "created_at", "audience"),
+    )
 
     reads = relationship("NotificationRead", back_populates="notification", cascade="all, delete-orphan")
 
