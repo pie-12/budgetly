@@ -61,10 +61,35 @@ class ApiSmokeTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_login_rejects_unknown_credentials(self):
-        response = self.client.post(
-            "/api/v1/auth/login",
-            json={"email": "nobody@budgetly.test", "password": "wrong-password"},
+        # Run against an isolated in-memory schema so smoke tests pass on fresh CI
+        # checkouts without requiring a pre-seeded database.
+        engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
         )
+        Base.metadata.create_all(engine)
+        SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+        def override_get_db():
+            db = SessionLocal()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+        try:
+            with patch("server.core.audit.SessionLocal", SessionLocal):
+                response = self.client.post(
+                    "/api/v1/auth/login",
+                    json={"email": "nobody@budgetly.test", "password": "wrong-password"},
+                )
+        finally:
+            app.dependency_overrides.clear()
+            Base.metadata.drop_all(engine)
+            engine.dispose()
+
         self.assertEqual(response.status_code, 401)
         self.assertIn("Incorrect email or password", response.json()["detail"])
 

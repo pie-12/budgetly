@@ -21,12 +21,12 @@ from server.schemas.common import APIResponse
 router = APIRouter(prefix="/users", tags=["Users Management"])
 
 STARTER_CATEGORIES = [
-    {"name": "Food & Dining", "type": "EXPENSE", "icon": "🍲", "color": "bg-amber-500"},
-    {"name": "Transportation", "type": "EXPENSE", "icon": "🚗", "color": "bg-blue-500"},
-    {"name": "Shopping", "type": "EXPENSE", "icon": "🛍️", "color": "bg-purple-500"},
-    {"name": "Utilities", "type": "EXPENSE", "icon": "⚡", "color": "bg-teal-500"},
-    {"name": "Entertainment", "type": "EXPENSE", "icon": "🎬", "color": "bg-rose-500"},
-    {"name": "Salary & Income", "type": "INCOME", "icon": "💵", "color": "bg-emerald-500"},
+    {"name": "Ăn uống & Nhà hàng", "type": "EXPENSE", "icon": "🍲", "color": "bg-amber-500"},
+    {"name": "Di chuyển", "type": "EXPENSE", "icon": "🚗", "color": "bg-blue-500"},
+    {"name": "Mua sắm", "type": "EXPENSE", "icon": "🛍️", "color": "bg-purple-500"},
+    {"name": "Hóa đơn & Tiện ích", "type": "EXPENSE", "icon": "⚡", "color": "bg-teal-500"},
+    {"name": "Giải trí", "type": "EXPENSE", "icon": "🎬", "color": "bg-rose-500"},
+    {"name": "Lương & Thu nhập", "type": "INCOME", "icon": "💵", "color": "bg-emerald-500"},
 ]
 
 
@@ -137,7 +137,7 @@ def create_user_by_admin(
     db.add(Wallet(
         id=uuid.uuid4(),
         user_id=new_user.id,
-        name="Cash Wallet",
+        name="Ví tiền mặt",
         balance=Decimal("0"),
         currency="VND"
     ))
