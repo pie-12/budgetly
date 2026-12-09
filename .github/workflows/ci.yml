@@ -37,9 +37,13 @@ jobs:
           pip install -r server/requirements.txt
 
       - name: Verify FastAPI app import
+        env:
+          DATABASE_URL: sqlite:////tmp/budgetly_ci.db
         run: python -c "import server.main; print('server import OK')"
 
       - name: Run backend unittest suite
+        env:
+          DATABASE_URL: sqlite:////tmp/budgetly_ci.db
         run: python -m unittest discover -s server/tests -t .
 
   frontend:
