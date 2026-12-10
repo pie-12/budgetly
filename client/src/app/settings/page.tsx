@@ -6,6 +6,11 @@ import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, getErrorMessage } from "@/services/api";
+import Card from "@/components/ui/Card";
+import SectionHeader from "@/components/ui/SectionHeader";
+import Button from "@/components/ui/Button";
+import StatusBadge from "@/components/ui/StatusBadge";
+import QrCodeSvg from "@/components/ui/QrCodeSvg";
 import {
   User,
   Moon,
@@ -345,20 +350,17 @@ export default function SettingsPage() {
     <UserShell>
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[1400px] flex flex-col gap-5 p-3.5 sm:gap-6 sm:p-6 lg:p-8">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-slate-100">
-              {t("settings_title")}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-              {t("settings_subtitle")}
-            </p>
-          </div>
+          <SectionHeader
+            size="page"
+            title={t("settings_title")}
+            subtitle={t("settings_subtitle")}
+          />
 
           <div className="w-full">
             <form onSubmit={handleSave} className="space-y-5 sm:space-y-6">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start">
               {/* User Profile Card */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
+              <Card className="space-y-5">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                     <User className="w-4 h-4" strokeWidth={2} />
@@ -414,10 +416,10 @@ export default function SettingsPage() {
                     <span>{t("profile_updated_success")}</span>
                   </div>
                 )}
-              </div>
+              </Card>
 
               {/* Security & Change Password Card */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
+              <Card className="space-y-5">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200/60 dark:border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400">
                     <KeyRound className="w-4 h-4" strokeWidth={2} />
@@ -521,11 +523,12 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="flex justify-end pt-2">
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
                       onClick={handleChangePassword}
                       disabled={isSavingPassword || !currentPassword || !newPassword}
-                      className="w-full sm:w-auto min-h-[42px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+                      className="w-full sm:w-auto min-h-[42px] border-amber-300 dark:border-amber-500/30 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
                     >
                       {isSavingPassword ? (
                         <>
@@ -538,13 +541,13 @@ export default function SettingsPage() {
                           <span>{t("change_password_btn")}</span>
                         </>
                       )}
-                    </button>
+                    </Button>
                   </div>
                 </div>
-              </div>
+              </Card>
 
               {/* Two-Factor Authentication (2FA) Card */}
-              <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xs transition-colors duration-200">
+              <Card className="lg:col-span-2 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -561,13 +564,7 @@ export default function SettingsPage() {
                       </p>
                     </div>
                   </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
-                      totpEnabled
-                        ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                    }`}
-                  >
+                  <StatusBadge tone={totpEnabled ? "success" : "neutral"}>
                     {isLoading2FA
                       ? "..."
                       : totpEnabled
@@ -577,7 +574,7 @@ export default function SettingsPage() {
                       : language === "vi"
                       ? "Chưa bật"
                       : "Not Enabled"}
-                  </span>
+                  </StatusBadge>
                 </div>
 
                 {twoFactorRequiredPolicy && (
@@ -604,68 +601,81 @@ export default function SettingsPage() {
 
                 {!totpEnabled && !twoFactorSecret && (
                   <div className="flex justify-end">
-                    <button
+                    <Button
                       type="button"
                       onClick={handleSetupTwoFactor}
                       disabled={isLoading2FA || isProcessing2FA}
-                      className="w-full sm:w-auto min-h-[42px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+                      className="w-full sm:w-auto min-h-[42px]"
                     >
                       {isProcessing2FA ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
                       <span>{language === "vi" ? "Thiết lập 2FA ngay" : "Set up 2FA"}</span>
-                    </button>
+                    </Button>
                   </div>
                 )}
 
                 {!totpEnabled && twoFactorSecret && (
-                  <div className="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/80">
-                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      {language === "vi"
-                        ? "Bước 1: Thêm khóa bí mật sau vào Google Authenticator / Authy:"
-                        : "Step 1: Add this secret key to Google Authenticator / Authy:"}
-                    </p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                      <code className="text-xs font-mono font-bold text-slate-900 dark:text-slate-100 break-all">
-                        {twoFactorSecret}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={handleCopyTwoFactorSecret}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shrink-0 cursor-pointer"
-                      >
-                        <Copy className="w-3 h-3" />
-                        <span>{copiedTwoFactorSecret ? (language === "vi" ? "Đã chép" : "Copied") : (language === "vi" ? "Sao chép" : "Copy")}</span>
-                      </button>
-                    </div>
+                  <div className="flex flex-col md:flex-row gap-5 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/80">
                     {twoFactorUri && (
-                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all">
-                        {twoFactorUri}
-                      </p>
+                      <div className="flex flex-col items-center justify-center gap-2 shrink-0">
+                        <QrCodeSvg
+                          value={twoFactorUri}
+                          size={168}
+                          label={language === "vi" ? "Mã QR thiết lập 2FA" : "2FA Setup QR Code"}
+                        />
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                          {language === "vi"
+                            ? "Quét bằng Google Authenticator / Authy"
+                            : "Scan with Google Authenticator / Authy"}
+                        </span>
+                      </div>
                     )}
 
-                    <div className="pt-1 space-y-2">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <div className="flex-1 min-w-0 space-y-3">
+                      <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                         {language === "vi"
-                          ? "Bước 2: Nhập mã OTP 6 chữ số để kích hoạt:"
-                          : "Step 2: Enter the 6-digit OTP code to activate:"}
-                      </label>
-                      <div className="flex flex-col sm:flex-row gap-2.5">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={twoFactorOtp}
-                          onChange={(e) => setTwoFactorOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                          placeholder="123456"
-                          className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono tracking-widest text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-                        />
-                        <button
+                          ? "Bước 1: Quét mã QR bên cạnh hoặc sao chép khóa bí mật vào Google Authenticator / Authy:"
+                          : "Step 1: Scan the QR code or add this secret key to Google Authenticator / Authy:"}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                        <code className="text-xs font-mono font-bold text-slate-900 dark:text-slate-100 break-all">
+                          {twoFactorSecret}
+                        </code>
+                        <Button
                           type="button"
-                          onClick={handleVerifyTwoFactorSetup}
-                          disabled={isProcessing2FA}
-                          className="min-h-[42px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                          size="sm"
+                          onClick={handleCopyTwoFactorSecret}
+                          className="shrink-0"
                         >
-                          {language === "vi" ? "Xác nhận & Bật 2FA" : "Verify & Enable 2FA"}
-                        </button>
+                          <Copy className="w-3 h-3" />
+                          <span>{copiedTwoFactorSecret ? (language === "vi" ? "Đã chép" : "Copied") : (language === "vi" ? "Sao chép" : "Copy")}</span>
+                        </Button>
+                      </div>
+
+                      <div className="pt-1 space-y-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          {language === "vi"
+                            ? "Bước 2: Nhập mã OTP 6 chữ số để kích hoạt:"
+                            : "Step 2: Enter the 6-digit OTP code to activate:"}
+                        </label>
+                        <div className="flex flex-col sm:flex-row gap-2.5">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            value={twoFactorOtp}
+                            onChange={(e) => setTwoFactorOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                            placeholder="123456"
+                            className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono tracking-widest text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                          />
+                          <Button
+                            type="button"
+                            onClick={handleVerifyTwoFactorSetup}
+                            disabled={isProcessing2FA}
+                            className="min-h-[42px]"
+                          >
+                            {language === "vi" ? "Xác nhận & Bật 2FA" : "Verify & Enable 2FA"}
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -688,21 +698,22 @@ export default function SettingsPage() {
                         placeholder="123456"
                         className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono tracking-widest text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
                       />
-                      <button
+                      <Button
                         type="button"
+                        variant="danger"
                         onClick={handleDisableTwoFactor}
                         disabled={isProcessing2FA}
-                        className="min-h-[42px] px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                        className="min-h-[42px]"
                       >
                         {language === "vi" ? "Tắt 2FA" : "Disable 2FA"}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
-              </div>
+              </Card>
 
               {/* Theme & Appearance Card */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
+              <Card className="space-y-5">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200/60 dark:border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400">
                     <Palette className="w-4 h-4" strokeWidth={2} />
@@ -760,10 +771,10 @@ export default function SettingsPage() {
                     </div>
                   </button>
                 </div>
-              </div>
+              </Card>
 
               {/* Language Selection Card */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
+              <Card className="space-y-5">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                     <Globe className="w-4 h-4" strokeWidth={2} />
@@ -817,11 +828,11 @@ export default function SettingsPage() {
                     </div>
                   </button>
                 </div>
-              </div>
+              </Card>
               </div>
 
               {/* AI & Automation Configuration */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xs transition-colors duration-200">
+              <Card className="space-y-5">
                 <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2.5">
                     <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
@@ -965,23 +976,24 @@ export default function SettingsPage() {
                     </button>
                   </div>
                 </div>
-              </div>
+              </Card>
 
               {/* Action Buttons */}
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
-                <button
+                <Button
                   type="button"
+                  variant="danger"
                   onClick={logout}
-                  className="min-h-[42px] px-4 py-2.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="min-h-[42px]"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>{t("logout")}</span>
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="submit"
                   disabled={isSavingProfile}
-                  className="min-h-[44px] flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+                  className="min-h-[44px]"
                 >
                   {isSavingProfile ? (
                     <>
@@ -999,7 +1011,7 @@ export default function SettingsPage() {
                       <span>{t("save_settings")}</span>
                     </>
                   )}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
