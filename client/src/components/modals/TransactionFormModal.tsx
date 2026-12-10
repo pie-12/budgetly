@@ -13,6 +13,7 @@ import { Plus, Pencil, AlertCircle, Loader2 } from "lucide-react";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
 import AmountInput from "@/components/ui/AmountInput";
+import Button from "@/components/ui/Button";
 import DateInput from "@/components/ui/DateInput";
 import Select from "@/components/ui/Select";
 
@@ -178,22 +179,23 @@ function TransactionFormModalInner({
       }
       footer={
         <div className="flex items-center gap-3">
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={onClose}
             disabled={isSaving}
-            className="w-1/3 min-h-[42px] py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
+            className="w-1/3 min-h-[42px]"
           >
             {t("cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
             form={formId}
             disabled={isSaving || wallets.length === 0}
-            className={`w-2/3 min-h-[42px] py-2 rounded-xl disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-xs sm:text-sm font-bold text-white transition-all shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer ${
+            className={`w-2/3 min-h-[42px] font-bold ${
               type === "expense"
-                ? "bg-rose-600 hover:bg-rose-500 shadow-rose-600/20"
-                : "bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/20"
+                ? "!bg-rose-600 hover:!bg-rose-500 !border-rose-600 shadow-rose-600/20"
+                : ""
             }`}
           >
             {isSaving ? (
@@ -222,7 +224,7 @@ function TransactionFormModalInner({
                   : "Save Income"}
               </span>
             )}
-          </button>
+          </Button>
         </div>
       }
     >

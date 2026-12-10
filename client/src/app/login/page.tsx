@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
+import Card from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
+import StatusBadge from "@/components/ui/StatusBadge";
+import QrCodeSvg from "@/components/ui/QrCodeSvg";
 import { api } from "@/services/api";
 import {
   Mail,
@@ -246,24 +250,32 @@ export default function LoginPage() {
         </div>
 
         {/* Card Form */}
-        <div className="mt-6 bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800/90 backdrop-blur-xl py-6 px-5 sm:py-8 sm:px-10 shadow-xl rounded-3xl relative transition-colors duration-200">
+        <Card padded={false} className="mt-6 py-6 px-5 sm:py-8 sm:px-9 shadow-xl relative">
           {/* Quick Demo Login Pill */}
-          <div className="mb-6 p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-gradient-to-r dark:from-emerald-950/60 dark:via-slate-900 dark:to-indigo-950/60 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-between gap-3">
+          <div className="mb-6 p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={2} />
               <div className="min-w-0">
-                <p className="text-xs font-bold text-emerald-900 dark:text-emerald-300 truncate">Dùng thử nhanh (demo)</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">demo@budgetly.app / 123456</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-xs font-bold text-emerald-900 dark:text-emerald-300 truncate">
+                    Dùng thử nhanh
+                  </p>
+                  <StatusBadge tone="info">DEMO</StatusBadge>
+                </div>
+                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  demo@budgetly.app / 123456
+                </p>
               </div>
             </div>
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={handleUseDemoAccount}
               disabled={isSubmitting}
-              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition-all shrink-0 active:scale-95 disabled:opacity-50"
+              className="shrink-0 font-bold"
             >
               1-Click Login
-            </button>
+            </Button>
           </div>
 
           {/* Alert Messages */}
@@ -307,24 +319,38 @@ export default function LoginPage() {
                 </p>
 
                 {setupSecret && (
-                  <div className="pt-2 space-y-2">
+                  <div className="pt-2 space-y-3">
+                    {setupUri && (
+                      <div className="flex flex-col items-center gap-2 pt-1">
+                        <QrCodeSvg
+                          value={setupUri}
+                          size={156}
+                          label={
+                            language === "vi"
+                              ? "Mã QR thiết lập 2FA"
+                              : "2FA Setup QR Code"
+                          }
+                        />
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                          {language === "vi"
+                            ? "Quét bằng Google Authenticator hoặc Authy"
+                            : "Scan with Google Authenticator or Authy"}
+                        </p>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                       <code className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200 break-all">
                         {setupSecret}
                       </code>
-                      <button
+                      <Button
                         type="button"
+                        size="sm"
                         onClick={handleCopySecret}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                        className="shrink-0"
                       >
                         {copiedSecret ? (language === "vi" ? "Đã chép" : "Copied") : (language === "vi" ? "Sao chép" : "Copy")}
-                      </button>
+                      </Button>
                     </div>
-                    {setupUri && (
-                      <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all">
-                        {setupUri}
-                      </p>
-                    )}
                   </div>
                 )}
               </div>
@@ -347,8 +373,9 @@ export default function LoginPage() {
               </div>
 
               <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => {
                     setTwoFactorStep(false);
                     setChallengeToken(null);
@@ -357,14 +384,14 @@ export default function LoginPage() {
                     setOtpCode("");
                     setErrorMessage(null);
                   }}
-                  className="w-full sm:w-auto px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px]"
                 >
                   {language === "vi" ? "Quay lại" : "Back"}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-md shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                  className="flex-1 min-h-[44px] font-bold"
                 >
                   {isSubmitting ? (
                     <>
@@ -377,7 +404,7 @@ export default function LoginPage() {
                       <ArrowRight className="w-4 h-4" strokeWidth={2} />
                     </>
                   )}
-                </button>
+                </Button>
               </div>
             </form>
           ) : (
@@ -455,10 +482,10 @@ export default function LoginPage() {
             </div>
 
             {/* Submit Button */}
-            <button
+            <Button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-md shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none mt-2"
+              className="w-full min-h-[46px] font-bold mt-2 shadow-md shadow-emerald-900/15"
             >
               {isSubmitting ? (
                 <>
@@ -471,7 +498,7 @@ export default function LoginPage() {
                   <ArrowRight className="w-4 h-4" strokeWidth={2} />
                 </>
               )}
-            </button>
+            </Button>
           </form>
           )}
 
@@ -487,7 +514,7 @@ export default function LoginPage() {
               </Link>
             </p>
           </div>
-        </div>
+        </Card>
 
         {/* Security Trust Badge */}
         <div className="mt-6 flex items-center justify-center gap-2 text-slate-400 dark:text-slate-500 text-[11px]">

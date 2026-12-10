@@ -13,8 +13,10 @@ import {
 } from "@/services/api";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import Button from "@/components/ui/Button";
 import DateInput from "@/components/ui/DateInput";
 import Select from "@/components/ui/Select";
+import StatusBadge from "@/components/ui/StatusBadge";
 import {
   ScanLine,
   UploadCloud,
@@ -204,22 +206,23 @@ export default function OCRScanModal({
       footer={
         ocrResult ? (
           <div className="flex items-center gap-3">
-            <button
+            <Button
               type="button"
+              variant="secondary"
               onClick={() => {
                 setOcrResult(null);
                 setError(null);
               }}
               disabled={isSaving}
-              className="w-1/3 min-h-[44px] py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="w-1/3 min-h-[44px]"
             >
               {language === "vi" ? "Quét lại" : "Rescan"}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={handleSaveOCRResult}
               disabled={isSaving || wallets.length === 0}
-              className="w-2/3 min-h-[44px] py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 font-bold text-xs sm:text-sm text-white transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
+              className="w-2/3 min-h-[44px] font-bold"
             >
               {isSaving ? (
                 <>
@@ -234,18 +237,19 @@ export default function OCRScanModal({
                   </span>
                 </>
               )}
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="flex justify-end">
-            <button
+            <Button
               type="button"
+              variant="secondary"
               onClick={onClose}
               disabled={isScanning}
-              className="w-full sm:w-auto min-h-[42px] px-5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="w-full sm:w-auto min-h-[42px]"
             >
               {t("close")}
-            </button>
+            </Button>
           </div>
         )
       }
@@ -298,11 +302,11 @@ export default function OCRScanModal({
         </div>
 
         {selectedImage && !ocrResult && (
-          <button
+          <Button
             type="button"
             onClick={handleScanReceipt}
             disabled={isScanning}
-            className="w-full min-h-[44px] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white font-bold text-sm transition-all shadow-xs flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+            className="w-full min-h-[44px] font-bold"
           >
             {isScanning ? (
               <>
@@ -327,7 +331,7 @@ export default function OCRScanModal({
                 </span>
               </>
             )}
-          </button>
+          </Button>
         )}
 
         {error && (
@@ -347,20 +351,14 @@ export default function OCRScanModal({
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
-              <span
-                className={`text-xs font-bold uppercase tracking-wider ${
-                  isLowConfidence
-                    ? "text-amber-700 dark:text-amber-400"
-                    : "text-emerald-700 dark:text-emerald-400"
-                }`}
-              >
+              <StatusBadge tone={isLowConfidence ? "warning" : "success"}>
                 {language === "vi"
                   ? `Kết quả nhận diện (${Math.round(ocrResult.confidence_score * 100)}%)`
                   : `OCR Result (${Math.round(ocrResult.confidence_score * 100)}%)`}
-              </span>
-              <span className="text-[10px] text-slate-400">
+              </StatusBadge>
+              <StatusBadge tone="neutral">
                 {ocrResult.source === "ai_engine" ? "AI Engine" : "Vision API Engine"}
-              </span>
+              </StatusBadge>
             </div>
 
             {isLowConfidence && (

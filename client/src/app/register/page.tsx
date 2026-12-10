@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
+import Card from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
 import {
   User as UserIcon,
   Mail,
@@ -93,7 +95,7 @@ export default function RegisterPage() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col justify-between py-5 sm:py-8 px-4 sm:px-6 lg:px-8 relative overflow-hidden font-sans transition-colors duration-200">
       {/* Background ambient decorative glows */}
       <div className="absolute -top-40 -right-40 w-96 h-96 bg-emerald-500/10 dark:bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
-      <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-purple-500/10 dark:bg-purple-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-emerald-500/10 dark:bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
       {/* Non-overlapping Top Controls */}
       <div className="relative z-10 w-full max-w-md mx-auto flex items-center justify-between gap-2 pb-4">
@@ -155,7 +157,7 @@ export default function RegisterPage() {
         </div>
 
         {/* Card Form */}
-        <div className="mt-6 bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800/90 backdrop-blur-xl py-6 px-5 sm:py-8 sm:px-10 shadow-xl rounded-3xl relative transition-colors duration-200">
+        <Card padded={false} className="mt-6 py-6 px-5 sm:py-8 sm:px-9 shadow-xl relative">
           {/* Alert Messages */}
           {errorMessage && (
             <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-500/40 text-rose-700 dark:text-rose-200 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
@@ -282,10 +284,10 @@ export default function RegisterPage() {
             </div>
 
             {/* Submit Button */}
-            <button
+            <Button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-md shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none mt-4"
+              className="w-full min-h-[46px] font-bold mt-4 shadow-md shadow-emerald-900/15"
             >
               {isSubmitting ? (
                 <>
@@ -298,7 +300,7 @@ export default function RegisterPage() {
                   <ArrowRight className="w-4 h-4" strokeWidth={2} />
                 </>
               )}
-            </button>
+            </Button>
           </form>
 
           {/* Footer Navigation */}
@@ -313,7 +315,7 @@ export default function RegisterPage() {
               </Link>
             </p>
           </div>
-        </div>
+        </Card>
 
         {/* Security Trust Badge */}
         <div className="mt-6 flex items-center justify-center gap-2 text-slate-400 dark:text-slate-500 text-[11px]">
