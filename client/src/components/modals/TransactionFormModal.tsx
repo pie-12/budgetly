@@ -161,6 +161,7 @@ function TransactionFormModalInner({
       isOpen={isOpen}
       onClose={onClose}
       disableClose={isSaving}
+      mobileTextBoost
       title={
         isEdit
           ? language === "vi"
@@ -234,7 +235,7 @@ function TransactionFormModalInner({
           <button
             type="button"
             onClick={() => handleTypeChange("expense")}
-            className={`min-h-[40px] py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+            className={`min-h-[42px] sm:min-h-[40px] py-2 text-sm sm:text-xs font-bold rounded-xl transition-all cursor-pointer ${
               type === "expense"
                 ? "bg-rose-500 text-white shadow-xs shadow-rose-500/25"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
@@ -245,7 +246,7 @@ function TransactionFormModalInner({
           <button
             type="button"
             onClick={() => handleTypeChange("income")}
-            className={`min-h-[40px] py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+            className={`min-h-[42px] sm:min-h-[40px] py-2 text-sm sm:text-xs font-bold rounded-xl transition-all cursor-pointer ${
               type === "income"
                 ? "bg-emerald-600 text-white shadow-xs shadow-emerald-600/25"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
@@ -257,7 +258,7 @@ function TransactionFormModalInner({
 
         {/* Prominent Amount Field with automatic dot separator */}
         <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus-within:border-emerald-500 transition-colors">
-          <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+          <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
             {language === "vi" ? "Số tiền (VNĐ) *" : "Amount (VND) *"}
           </label>
           <div className="flex items-baseline gap-2">
@@ -267,9 +268,9 @@ function TransactionFormModalInner({
               onValueChange={setAmount}
               placeholder="0"
               aria-label={language === "vi" ? "Số tiền" : "Amount"}
-              className="w-full bg-transparent text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white focus:outline-none"
+              className="w-full bg-transparent text-[20px] font-extrabold text-slate-900 dark:text-white focus:outline-none"
             />
-            <span className="text-sm font-bold text-slate-400 shrink-0 font-mono">₫</span>
+            <span className="text-[20px] font-bold text-slate-400 shrink-0 font-mono">₫</span>
           </div>
         </div>
 
@@ -345,11 +346,35 @@ function TransactionFormModalInner({
 }
 
 export default function TransactionFormModal(props: TransactionFormModalProps) {
-  const modalKey = props.editingTransaction
-    ? `edit-${props.editingTransaction.id}`
-    : props.isOpen
-    ? "create-open"
-    : "create-closed";
+  const [prevOpen, setPrevOpen] = useState(props.isOpen);
+  const [prevEditId, setPrevEditId] = useState<string | null>(
+    props.editingTransaction?.id ?? null
+  );
+  const [sessionVersion, setSessionVersion] = useState(0);
+  const [cachedEditingTx, setCachedEditingTx] = useState<UiTransaction | null>(
+    props.editingTransaction ?? null
+  );
 
-  return <TransactionFormModalInner key={modalKey} {...props} />;
+  const incomingEditId = props.editingTransaction?.id ?? null;
+
+  if (props.isOpen !== prevOpen || (props.isOpen && incomingEditId !== prevEditId)) {
+    setPrevOpen(props.isOpen);
+    if (props.isOpen) {
+      setPrevEditId(incomingEditId);
+      setCachedEditingTx(props.editingTransaction ?? null);
+      setSessionVersion((v) => v + 1);
+    }
+  }
+
+  const modalKey = cachedEditingTx
+    ? `edit-${cachedEditingTx.id}-${sessionVersion}`
+    : `create-${sessionVersion}`;
+
+  return (
+    <TransactionFormModalInner
+      key={modalKey}
+      {...props}
+      editingTransaction={props.isOpen ? props.editingTransaction : cachedEditingTx}
+    />
+  );
 }

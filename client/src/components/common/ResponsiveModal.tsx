@@ -1,8 +1,17 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+
+const emptySubscribe = () => () => {};
+const useIsClient = () =>
+  useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
 export interface ResponsiveModalProps {
   isOpen: boolean;
@@ -14,7 +23,11 @@ export interface ResponsiveModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   disableClose?: boolean;
+  mobileTextBoost?: boolean;
 }
+
+const EXIT_DURATION_MS = 230;
+const DISMISS_DRAG_THRESHOLD_PX = 85;
 
 export default function ResponsiveModal({
   isOpen,
@@ -26,8 +39,42 @@ export default function ResponsiveModal({
   children,
   footer,
   disableClose = false,
+  mobileTextBoost = false,
 }: ResponsiveModalProps) {
   const { t } = useLanguage();
+  const isClient = useIsClient();
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  const [isRendered, setIsRendered] = useState(isOpen);
+  const [isClosing, setIsClosing] = useState(false);
+
+  // Mobile drag-to-push-down state
+  const [dragOffsetY, setDragOffsetY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const touchStartYRef = useRef<number | null>(null);
+  const touchStartTimeRef = useRef<number>(0);
+
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setIsRendered(true);
+      setIsClosing(false);
+      setDragOffsetY(0);
+      setIsDragging(false);
+    } else if (isRendered) {
+      setIsClosing(true);
+      setDragOffsetY(0);
+      setIsDragging(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!isClosing) return;
+    const timer = window.setTimeout(() => {
+      setIsRendered(false);
+      setIsClosing(false);
+    }, EXIT_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [isClosing]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -40,11 +87,50 @@ export default function ResponsiveModal({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose, disableClose]);
 
-  if (!isOpen) return null;
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (disableClose || isClosing) return;
+    if (e.touches.length !== 1) return;
+    touchStartYRef.current = e.touches[0].clientY;
+    touchStartTimeRef.current = Date.now();
+    setIsDragging(true);
+  };
 
-  return (
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isDragging || touchStartYRef.current === null || disableClose) return;
+    const deltaY = e.touches[0].clientY - touchStartYRef.current;
+    if (deltaY > 0) {
+      setDragOffsetY(deltaY);
+    } else {
+      setDragOffsetY(0);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (!isDragging) return;
+    const elapsed = Math.max(1, Date.now() - touchStartTimeRef.current);
+    const velocity = dragOffsetY / elapsed;
+    setIsDragging(false);
+    touchStartYRef.current = null;
+
+    if (!disableClose && (dragOffsetY >= DISMISS_DRAG_THRESHOLD_PX || (dragOffsetY > 32 && velocity > 0.5))) {
+      setDragOffsetY(0);
+      onClose();
+    } else {
+      setDragOffsetY(0);
+    }
+  };
+
+  if (!isClient || !isRendered) return null;
+
+  const panelMotionClass = isClosing
+    ? "animate-out slide-out-to-bottom sm:zoom-out-95"
+    : "animate-in slide-in-from-bottom sm:zoom-in-95";
+
+  const backdropMotionClass = isClosing ? "animate-out fade-out" : "animate-in fade-in";
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+      className={`fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 ${backdropMotionClass}`}
       role="dialog"
       aria-modal="true"
     >
@@ -52,22 +138,42 @@ export default function ResponsiveModal({
       <div
         className="fixed inset-0"
         onClick={() => {
-          if (!disableClose) onClose();
+          if (!disableClose && !isClosing) onClose();
         }}
         aria-hidden="true"
       />
 
       {/* Modal / Bottom Sheet Panel */}
       <div
-        className={`relative z-10 w-full ${maxWidthClass} bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[90vh] overflow-hidden transition-colors duration-200 animate-in slide-in-from-bottom sm:zoom-in-95`}
+        style={
+          dragOffsetY > 0
+            ? {
+                transform: `translate3d(0, ${dragOffsetY}px, 0)`,
+                transition: isDragging ? "none" : "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+              }
+            : undefined
+        }
+        className={`relative z-10 w-full ${maxWidthClass} bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[90vh] overflow-hidden transition-colors duration-200 ${
+          mobileTextBoost ? "mobile-text-boost" : ""
+        } ${panelMotionClass}`}
       >
-        {/* Mobile drag handle indicator */}
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
-          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
+        {/* Mobile drag handle indicator (touch drag down to push sheet closed) */}
+        <div
+          className="sm:hidden flex justify-center pt-3 pb-1.5 shrink-0 touch-none cursor-grab active:cursor-grabbing"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          <div className="w-11 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
         </div>
 
         {/* Sticky Header */}
-        <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3.5 border-b border-slate-200/80 dark:border-slate-800 shrink-0">
+        <div
+          className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-2.5 sm:pt-5 pb-3.5 border-b border-slate-200/80 dark:border-slate-800 shrink-0 touch-pan-x"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
           <div className="flex items-start gap-2.5 min-w-0">
             {icon && <div className="shrink-0 mt-0.5">{icon}</div>}
             <div className="min-w-0">
@@ -85,11 +191,11 @@ export default function ResponsiveModal({
           <button
             type="button"
             onClick={onClose}
-            disabled={disableClose}
+            disabled={disableClose || isClosing}
             aria-label={t("close")}
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer disabled:opacity-40"
+            className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer disabled:opacity-40"
           >
-            <X className="w-4 h-4" strokeWidth={2} />
+            <X className="w-4.5 h-4.5" strokeWidth={2} />
           </button>
         </div>
 
@@ -105,6 +211,7 @@ export default function ResponsiveModal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

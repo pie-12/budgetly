@@ -197,6 +197,7 @@ export default function NotificationBell({ scope = "user" }: NotificationBellPro
                 <button
                   key={notif.id}
                   type="button"
+                  data-no-uppercase
                   onClick={() => handleMarkRead(notif)}
                   className={`w-full text-left px-4 py-3 transition-colors cursor-pointer ${
                     notif.is_read

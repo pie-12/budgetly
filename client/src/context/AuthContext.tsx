@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "@/context/LanguageContext";
+import { extractApiErrorDetail, localizeSystemMessage } from "@/utils/systemMessages";
 
 export interface User {
   id: string;
@@ -51,6 +53,7 @@ const STORAGE_TOKEN_KEY = "budgetly_auth_token";
 const STORAGE_USER_KEY = "budgetly_auth_user";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { language } = useLanguage();
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -145,8 +148,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
 
       if (!res.ok) {
-        const errorMsg = data.detail || data.message || "Sign in failed";
-        return { success: false, message: errorMsg };
+        const rawError = extractApiErrorDetail(data) || "Sign in failed";
+        return { success: false, message: localizeSystemMessage(rawError, language) };
       }
 
       if (data.data?.requires_2fa) {
@@ -155,7 +158,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           requires2FA: true,
           twoFactorSetupRequired: Boolean(data.data.two_factor_setup_required),
           challengeToken: data.data.challenge_token || undefined,
-          message: data.message || "Two-factor authentication required",
+          message: localizeSystemMessage(
+            data.message || "Two-factor authentication required",
+            language
+          ),
         };
       }
 
@@ -169,13 +175,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(accessToken);
         setUser(userData);
 
-        return { success: true, message: data.message || "Signed in successfully" };
+        return {
+          success: true,
+          message: localizeSystemMessage(data.message || "Signed in successfully", language),
+        };
       }
 
-      return { success: false, message: "Invalid response from the server" };
+      return {
+        success: false,
+        message: localizeSystemMessage("Invalid response from the server", language),
+      };
     } catch (err) {
       console.error("Connection error while signing in:", err);
-      return { success: false, message: "Could not reach the server. Please check your connection." };
+      return {
+        success: false,
+        message: localizeSystemMessage(
+          "Could not reach the server. Please check your connection.",
+          language
+        ),
+      };
     } finally {
       setIsLoading(false);
     }
@@ -198,7 +216,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const data = await res.json();
       if (!res.ok) {
-        return { success: false, message: data.detail || data.message || "Invalid OTP code" };
+        const rawError = extractApiErrorDetail(data) || "Invalid OTP code";
+        return { success: false, message: localizeSystemMessage(rawError, language) };
       }
 
       if (data.data?.access_token && data.data?.user) {
@@ -208,13 +227,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(userData));
         setToken(accessToken);
         setUser(userData);
-        return { success: true, message: data.message || "Two-factor verification passed" };
+        return {
+          success: true,
+          message: localizeSystemMessage(
+            data.message || "Two-factor verification passed",
+            language
+          ),
+        };
       }
 
-      return { success: false, message: "Invalid 2FA verification response from server" };
+      return {
+        success: false,
+        message: localizeSystemMessage(
+          "Invalid 2FA verification response from server",
+          language
+        ),
+      };
     } catch (err) {
       console.error("Connection error during 2FA verification:", err);
-      return { success: false, message: "Could not reach the server. Please check your connection." };
+      return {
+        success: false,
+        message: localizeSystemMessage(
+          "Could not reach the server. Please check your connection.",
+          language
+        ),
+      };
     }
   };
 
@@ -239,8 +276,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
 
       if (!res.ok) {
-        const errorMsg = data.detail || data.message || "Sign up failed";
-        return { success: false, message: errorMsg };
+        const rawError = extractApiErrorDetail(data) || "Sign up failed";
+        return { success: false, message: localizeSystemMessage(rawError, language) };
       }
 
       if (data.data?.access_token) {
@@ -253,13 +290,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(accessToken);
         setUser(userData);
 
-        return { success: true, message: data.message || "Account created successfully" };
+        return {
+          success: true,
+          message: localizeSystemMessage(
+            data.message || "Account created successfully",
+            language
+          ),
+        };
       }
 
-      return { success: false, message: "Invalid response from the server" };
+      return {
+        success: false,
+        message: localizeSystemMessage("Invalid response from the server", language),
+      };
     } catch (err) {
       console.error("Connection error while signing up:", err);
-      return { success: false, message: "Could not reach the server. Please check your connection." };
+      return {
+        success: false,
+        message: localizeSystemMessage(
+          "Could not reach the server. Please check your connection.",
+          language
+        ),
+      };
     } finally {
       setIsLoading(false);
     }

@@ -31,6 +31,28 @@ export default function AdminSidebar() {
   const { mobileMenuOpen, closeMobileMenu } = useAdminShell();
   const [usersCount, setUsersCount] = useState<number | null>(null);
   const [flaggedCount, setFlaggedCount] = useState<number | null>(null);
+  const [prevMobileOpen, setPrevMobileOpen] = useState(mobileMenuOpen);
+  const [sheetRendered, setSheetRendered] = useState(mobileMenuOpen);
+  const [sheetClosing, setSheetClosing] = useState(false);
+
+  if (mobileMenuOpen !== prevMobileOpen) {
+    setPrevMobileOpen(mobileMenuOpen);
+    if (mobileMenuOpen) {
+      setSheetRendered(true);
+      setSheetClosing(false);
+    } else if (sheetRendered) {
+      setSheetClosing(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!sheetClosing) return;
+    const timer = window.setTimeout(() => {
+      setSheetRendered(false);
+      setSheetClosing(false);
+    }, 230);
+    return () => window.clearTimeout(timer);
+  }, [sheetClosing]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -247,17 +269,21 @@ export default function AdminSidebar() {
       </aside>
 
       {/* Mobile Grid Navigation Sheet */}
-      {mobileMenuOpen && (
+      {sheetRendered && (
         <div className="fixed inset-0 z-50 flex items-end md:hidden">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+            className={`fixed inset-0 bg-black/60 backdrop-blur-xs ${
+              sheetClosing ? "animate-out fade-out" : "animate-in fade-in"
+            }`}
             onClick={closeMobileMenu}
             aria-hidden="true"
           />
           <aside
             data-shell-sidebar
             aria-label={t("admin_portal")}
-            className="relative z-10 w-full max-h-[85vh] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-t-3xl border-t border-slate-200/80 dark:border-white/10 flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-200 pb-[env(safe-area-inset-bottom)] overflow-hidden"
+            className={`relative z-10 w-full max-h-[85vh] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-t-3xl border-t border-slate-200/80 dark:border-white/10 flex flex-col shadow-2xl pb-[env(safe-area-inset-bottom)] overflow-hidden ${
+              sheetClosing ? "animate-out slide-out-to-bottom" : "animate-in slide-in-from-bottom"
+            }`}
           >
             <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto mt-2.5 shrink-0" />
 

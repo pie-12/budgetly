@@ -187,6 +187,7 @@ export default function OCRScanModal({
       isOpen={isOpen}
       onClose={onClose}
       disableClose={isScanning || isSaving}
+      mobileTextBoost
       maxWidthClass="sm:max-w-lg"
       title={
         language === "vi"
@@ -385,7 +386,7 @@ export default function OCRScanModal({
                 <span className="text-slate-500 dark:text-slate-400 shrink-0">
                   {language === "vi" ? "Tổng tiền:" : "Total amount:"}
                 </span>
-                <span className="font-extrabold text-emerald-600 dark:text-emerald-400 text-sm font-mono tabular-nums">
+                <span className="font-extrabold text-emerald-600 dark:text-emerald-400 text-base sm:text-sm font-mono tabular-nums">
                   {toNumber(ocrResult.total_amount).toLocaleString("vi-VN")} ₫
                 </span>
               </div>
@@ -414,7 +415,7 @@ export default function OCRScanModal({
                     {ocrResult.items.map((item, idx) => (
                       <span
                         key={idx}
-                        className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-700 dark:text-slate-300"
+                        className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300"
                       >
                         {item}
                       </span>
@@ -428,7 +429,7 @@ export default function OCRScanModal({
               <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                       {language === "vi" ? "Ngày giao dịch" : "Date"}
                     </label>
                     <DateInput
@@ -439,7 +440,7 @@ export default function OCRScanModal({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                       {language === "vi" ? "Ví thanh toán" : "Wallet"}
                     </label>
                     <Select
@@ -453,7 +454,7 @@ export default function OCRScanModal({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                     {language === "vi" ? "Danh mục" : "Category"}
                   </label>
                   <Select
@@ -472,7 +473,7 @@ export default function OCRScanModal({
             ) : (
               wallets.length > 0 && (
                 <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                     {language === "vi" ? "Ví thanh toán" : "Wallet"}
                   </label>
                   <Select

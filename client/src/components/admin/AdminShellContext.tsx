@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState } from "react";
+import { usePathname } from "next/navigation";
 
 interface AdminShellContextType {
   mobileMenuOpen: boolean;
@@ -32,4 +33,13 @@ export function AdminShellProvider({ children }: { children: React.ReactNode }) 
 
 export function useAdminShell() {
   return useContext(AdminShellContext);
+}
+
+export function AdminPageTransition({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  return (
+    <div key={pathname} className="page-transition-enter flex-1 flex flex-col min-w-0">
+      {children}
+    </div>
+  );
 }

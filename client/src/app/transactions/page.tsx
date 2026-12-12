@@ -11,6 +11,7 @@ import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
 import Pill from "@/components/ui/Pill";
 import Skeleton from "@/components/ui/Skeleton";
+import SpendingLoader from "@/components/common/SpendingLoader";
 import StatusBadge from "@/components/ui/StatusBadge";
 import {
   api,
@@ -252,9 +253,20 @@ export default function TransactionsPage() {
 
           {/* Interactive Calendar + Category Pie Chart */}
           {isLoadingTx ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-              <Skeleton className="lg:col-span-7 h-[380px] rounded-3xl" />
-              <Skeleton className="lg:col-span-5 h-[380px] rounded-3xl" />
+            <div className="space-y-4">
+              <SpendingLoader
+                inline
+                size="sm"
+                label={
+                  language === "vi"
+                    ? "Đang tải sổ giao dịch..."
+                    : "Loading transactions..."
+                }
+              />
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+                <Skeleton className="lg:col-span-7 h-[380px] rounded-3xl" />
+                <Skeleton className="lg:col-span-5 h-[380px] rounded-3xl" />
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">

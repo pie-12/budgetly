@@ -1,9 +1,11 @@
 "use client";
 
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
+import BrandLogo from "@/components/common/BrandLogo";
 import {
   LayoutDashboard,
   Wallet,
@@ -29,6 +31,29 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const pathname = usePathname();
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { t } = useLanguage();
+
+  const [prevMobileOpen, setPrevMobileOpen] = useState(mobileOpen);
+  const [sheetRendered, setSheetRendered] = useState(mobileOpen);
+  const [sheetClosing, setSheetClosing] = useState(false);
+
+  if (mobileOpen !== prevMobileOpen) {
+    setPrevMobileOpen(mobileOpen);
+    if (mobileOpen) {
+      setSheetRendered(true);
+      setSheetClosing(false);
+    } else if (sheetRendered) {
+      setSheetClosing(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!sheetClosing) return;
+    const timer = window.setTimeout(() => {
+      setSheetRendered(false);
+      setSheetClosing(false);
+    }, 230);
+    return () => window.clearTimeout(timer);
+  }, [sheetClosing]);
 
   const navItems = [
     {
@@ -96,9 +121,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
         {/* Brand Logo */}
         <div className="h-16 flex items-center justify-between px-6 border-b border-slate-200/80 dark:border-white/10 gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center shadow-sm shadow-emerald-900/15 text-white font-extrabold text-lg shrink-0">
-              B
-            </div>
+            <BrandLogo size="md" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <div className="font-bold text-base uppercase tracking-wide text-slate-900 dark:text-white leading-none">
@@ -221,7 +244,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
               onClick={() => {
                 if (isMobileDrawer) onCloseMobile?.();
               }}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition-all"
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase tracking-wide shadow-xs transition-all"
             >
               <LogIn className="w-3.5 h-3.5" strokeWidth={1.8} />
               <span>{t("login")}</span>
@@ -231,7 +254,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
               onClick={() => {
                 if (isMobileDrawer) onCloseMobile?.();
               }}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-slate-700/60 transition-all"
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold uppercase tracking-wide border border-slate-200 dark:border-slate-700/60 transition-all"
             >
               <UserPlus className="w-3.5 h-3.5" strokeWidth={1.8} />
               <span>{t("register")}</span>
@@ -253,26 +276,28 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
       </aside>
 
       {/* Mobile Grid Navigation Sheet */}
-      {mobileOpen && (
+      {sheetRendered && (
         <div className="fixed inset-0 z-50 flex items-end md:hidden">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+            className={`fixed inset-0 bg-black/60 backdrop-blur-xs ${
+              sheetClosing ? "animate-out fade-out" : "animate-in fade-in"
+            }`}
             onClick={onCloseMobile}
             aria-hidden="true"
           />
           <aside
             data-shell-sidebar
             aria-label={t("main_menu")}
-            className="relative z-10 w-full max-h-[85vh] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-t-3xl border-t border-slate-200/80 dark:border-white/10 flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-200 pb-[env(safe-area-inset-bottom)] overflow-hidden"
+            className={`relative z-10 w-full max-h-[85vh] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-t-3xl border-t border-slate-200/80 dark:border-white/10 flex flex-col shadow-2xl pb-[env(safe-area-inset-bottom)] overflow-hidden ${
+              sheetClosing ? "animate-out slide-out-to-bottom" : "animate-in slide-in-from-bottom"
+            }`}
           >
             <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto mt-2.5 shrink-0" />
 
             {/* Compact Mobile Header */}
             <div className="px-5 py-3.5 flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white font-extrabold text-sm shrink-0">
-                  B
-                </div>
+                <BrandLogo size="sm" />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="font-bold text-sm uppercase tracking-wide text-slate-900 dark:text-white leading-none">
@@ -378,7 +403,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                   <Link
                     href="/login"
                     onClick={() => onCloseMobile?.()}
-                    className="min-h-[42px] flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                    className="min-h-[42px] flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase tracking-wide"
                   >
                     <LogIn className="w-3.5 h-3.5" strokeWidth={1.8} />
                     <span>{t("login")}</span>
@@ -386,7 +411,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                   <Link
                     href="/register"
                     onClick={() => onCloseMobile?.()}
-                    className="min-h-[42px] flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 dark:bg-white/10 dark:hover:bg-white/15 dark:text-slate-100 text-xs font-semibold dark:border-white/10"
+                    className="min-h-[42px] flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 dark:bg-white/10 dark:hover:bg-white/15 dark:text-slate-100 text-xs font-semibold uppercase tracking-wide dark:border-white/10"
                   >
                     <UserPlus className="w-3.5 h-3.5" strokeWidth={1.8} />
                     <span>{t("register")}</span>

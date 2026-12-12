@@ -1,3 +1,9 @@
+import {
+  extractApiErrorDetail,
+  getActiveLanguage,
+  localizeSystemMessage,
+} from "@/utils/systemMessages";
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
 export interface ApiPaginationMeta {
@@ -502,12 +508,22 @@ async function rawFetch(path: string, init?: RequestInit): Promise<Response> {
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   } catch {
-    throw new Error("Could not reach the Budgetly API. Is the backend server running?");
+    throw new Error(
+      localizeSystemMessage(
+        "Could not reach the Budgetly API. Is the backend server running?",
+        getActiveLanguage()
+      )
+    );
   }
 
   if (response.status === 401) {
     handleUnauthorized();
-    throw new Error("Your session has expired. Please sign in again.");
+    throw new Error(
+      localizeSystemMessage(
+        "Your session has expired. Please sign in again.",
+        getActiveLanguage()
+      )
+    );
   }
 
   if (
@@ -530,11 +546,12 @@ async function rawFetch(path: string, init?: RequestInit): Promise<Response> {
     let message = `Request failed (HTTP ${response.status})`;
     try {
       const body = await response.json();
-      if (typeof body?.detail === "string") message = body.detail;
+      const extracted = extractApiErrorDetail(body);
+      if (extracted) message = extracted;
     } catch {
       // keep the default error message
     }
-    throw new Error(message);
+    throw new Error(localizeSystemMessage(message, getActiveLanguage()));
   }
 
   return response;
@@ -798,5 +815,9 @@ export const mapApiTransaction = (tx: ApiTransaction): UiTransaction => ({
   date: (tx.transaction_date || tx.created_at || "").slice(0, 10),
 });
 
-export const getErrorMessage = (error: unknown, fallback: string): string =>
-  error instanceof Error && error.message ? error.message : fallback;
+export const getErrorMessage = (error: unknown, fallback: string): string => {
+  if (error instanceof Error && error.message) {
+    return localizeSystemMessage(error.message, getActiveLanguage()) || fallback;
+  }
+  return fallback;
+};

@@ -240,7 +240,7 @@ export const translations: Record<Language, Record<string, string>> = {
     dont_have_account: "Don't have an account?",
     already_have_account: "Already have an account?",
     auth_required: "Please sign in to continue",
-    access_denied: "Access Denied! Admin portal is restricted to demo@budgetly.app and admin@budgetly.app.",
+    access_denied: "Access Denied! Admin portal is restricted to administrator accounts.",
 
     // Header
     ocr_scan_btn: "Scan Invoice (OCR)",

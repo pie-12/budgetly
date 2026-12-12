@@ -8,6 +8,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
+import BrandLogo from "@/components/common/BrandLogo";
 import {
   User as UserIcon,
   Mail,
@@ -53,27 +54,45 @@ export default function RegisterPage() {
     setSuccessMessage(null);
 
     if (!fullName.trim()) {
-      setErrorMessage("Vui lòng nhập họ và tên của bạn");
+      setErrorMessage(
+        language === "vi" ? "Vui lòng nhập họ và tên của bạn" : "Please enter your full name"
+      );
       return;
     }
     if (!email.trim()) {
-      setErrorMessage("Vui lòng nhập địa chỉ email");
+      setErrorMessage(
+        language === "vi" ? "Vui lòng nhập địa chỉ email" : "Please enter your email address"
+      );
       return;
     }
     if (!password) {
-      setErrorMessage("Vui lòng nhập mật khẩu");
+      setErrorMessage(
+        language === "vi" ? "Vui lòng nhập mật khẩu" : "Please enter a password"
+      );
       return;
     }
     if (password.length < 6) {
-      setErrorMessage("Mật khẩu phải có tối thiểu 6 ký tự");
+      setErrorMessage(
+        language === "vi"
+          ? "Mật khẩu phải có tối thiểu 6 ký tự"
+          : "Password must be at least 6 characters long"
+      );
       return;
     }
     if (password !== confirmPassword) {
-      setErrorMessage("Mật khẩu xác nhận không khớp với mật khẩu đã nhập");
+      setErrorMessage(
+        language === "vi"
+          ? "Mật khẩu xác nhận không khớp với mật khẩu đã nhập"
+          : "Password confirmation does not match"
+      );
       return;
     }
     if (!agreeTerms) {
-      setErrorMessage("Vui lòng đồng ý với Điều khoản sử dụng & Chính sách bảo mật");
+      setErrorMessage(
+        language === "vi"
+          ? "Vui lòng đồng ý với Điều khoản sử dụng & Chính sách bảo mật"
+          : "Please agree to the Terms of Service and Privacy Policy"
+      );
       return;
     }
 
@@ -82,12 +101,19 @@ export default function RegisterPage() {
     setIsSubmitting(false);
 
     if (result.success) {
-      setSuccessMessage("Đăng ký tài khoản thành công! Đang chuyển hướng...");
+      setSuccessMessage(
+        language === "vi"
+          ? "Đăng ký tài khoản thành công! Đang chuyển hướng..."
+          : "Account created successfully! Redirecting..."
+      );
       setTimeout(() => {
         router.push("/");
       }, 700);
     } else {
-      setErrorMessage(result.message || "Đăng ký không thành công");
+      setErrorMessage(
+        result.message ||
+          (language === "vi" ? "Đăng ký không thành công" : "Registration failed")
+      );
     }
   };
 
@@ -101,7 +127,7 @@ export default function RegisterPage() {
       <div className="relative z-10 w-full max-w-md mx-auto flex items-center justify-between gap-2 pb-4">
         <Link
           href="/"
-          className="min-h-[38px] inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-xl bg-white/85 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-md transition-all shadow-xs"
+          className="min-h-[38px] inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-xl bg-white/85 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-md transition-all shadow-xs"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{language === "vi" ? "Về trang chủ" : "Home"}</span>
@@ -137,9 +163,7 @@ export default function RegisterPage() {
       <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md my-auto">
         {/* Brand Header */}
         <div className="text-center">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white font-extrabold text-2xl shadow-lg shadow-emerald-500/25 mb-3">
-            B
-          </div>
+          <BrandLogo size="xl" className="mb-3 shadow-lg shadow-emerald-900/20" />
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             {language === "vi" ? "Tạo tài khoản mới" : "Create Account"}
           </h1>
@@ -177,7 +201,7 @@ export default function RegisterPage() {
             {/* Full Name */}
             <div>
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Họ và Tên
+                {language === "vi" ? "Họ và Tên" : "Full Name"}
               </label>
               <div className="relative rounded-2xl shadow-xs">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -197,7 +221,7 @@ export default function RegisterPage() {
             {/* Email Field */}
             <div>
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Địa chỉ Email
+                {language === "vi" ? "Địa chỉ Email" : "Email Address"}
               </label>
               <div className="relative rounded-2xl shadow-xs">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -218,7 +242,7 @@ export default function RegisterPage() {
             {/* Password Field */}
             <div>
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Mật khẩu (Tối thiểu 6 ký tự)
+                {language === "vi" ? "Mật khẩu (Tối thiểu 6 ký tự)" : "Password (Min 6 characters)"}
               </label>
               <div className="relative rounded-2xl shadow-xs">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -246,7 +270,7 @@ export default function RegisterPage() {
             {/* Confirm Password Field */}
             <div>
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                Xác nhận Mật khẩu
+                {language === "vi" ? "Xác nhận Mật khẩu" : "Confirm Password"}
               </label>
               <div className="relative rounded-2xl shadow-xs">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -274,11 +298,30 @@ export default function RegisterPage() {
                   className="w-4 h-4 mt-0.5 rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-emerald-600 focus:ring-emerald-500/30 accent-emerald-600 cursor-pointer shrink-0"
                 />
                 <span className="text-xs text-slate-500 dark:text-slate-400 select-none leading-relaxed">
-                  Tôi đồng ý với{" "}
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Điều khoản dịch vụ</span>{" "}
-                  và{" "}
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Chính sách bảo mật</span>{" "}
-                  của Budgetly
+                  {language === "vi" ? (
+                    <>
+                      Tôi đồng ý với{" "}
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">
+                        Điều khoản dịch vụ
+                      </span>{" "}
+                      và{" "}
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">
+                        Chính sách bảo mật
+                      </span>{" "}
+                      của Budgetly
+                    </>
+                  ) : (
+                    <>
+                      I agree to Budgetly&apos;s{" "}
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">
+                        Terms of Service
+                      </span>{" "}
+                      and{" "}
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">
+                        Privacy Policy
+                      </span>
+                    </>
+                  )}
                 </span>
               </label>
             </div>
@@ -292,11 +335,13 @@ export default function RegisterPage() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang đăng ký tài khoản...</span>
+                  <span>
+                    {language === "vi" ? "Đang đăng ký tài khoản..." : "Creating account..."}
+                  </span>
                 </>
               ) : (
                 <>
-                  <span>Tạo tài khoản mới</span>
+                  <span>{language === "vi" ? "Tạo tài khoản mới" : "Create Account"}</span>
                   <ArrowRight className="w-4 h-4" strokeWidth={2} />
                 </>
               )}
@@ -306,12 +351,12 @@ export default function RegisterPage() {
           {/* Footer Navigation */}
           <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800 text-center">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Đã có tài khoản Budgetly?{" "}
+              {language === "vi" ? "Đã có tài khoản Budgetly? " : "Already have a Budgetly account? "}
               <Link
                 href="/login"
                 className="font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 dark:hover:text-emerald-300 transition-colors"
               >
-                Đăng nhập ngay
+                {language === "vi" ? "Đăng nhập ngay" : "Sign in now"}
               </Link>
             </p>
           </div>
@@ -320,7 +365,11 @@ export default function RegisterPage() {
         {/* Security Trust Badge */}
         <div className="mt-6 flex items-center justify-center gap-2 text-slate-400 dark:text-slate-500 text-[11px]">
           <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-500" strokeWidth={1.8} />
-          <span>Tự động tạo ví & danh mục thu chi mặc định</span>
+          <span>
+            {language === "vi"
+              ? "Tự động tạo ví & danh mục thu chi mặc định"
+              : "Automatically sets up default wallet & categories"}
+          </span>
         </div>
       </div>
     </div>

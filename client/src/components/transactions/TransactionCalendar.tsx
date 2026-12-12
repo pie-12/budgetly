@@ -163,6 +163,7 @@ export default function TransactionCalendar({
               <button
                 key={dateStr}
                 type="button"
+                data-no-uppercase
                 onClick={() => onSelectDate(isSelected ? null : dateStr)}
                 aria-pressed={isSelected}
                 aria-label={`${day}/${month}/${year}`}
@@ -198,7 +199,7 @@ export default function TransactionCalendar({
                 </div>
 
                 <span
-                  className={`text-[9.5px] sm:text-[10.5px] font-bold font-mono leading-none tracking-tight sm:tracking-normal tabular-nums whitespace-nowrap max-w-full ${
+                  className={`text-[9.5px] sm:text-[10.5px] font-bold font-mono leading-none tracking-tight sm:tracking-normal tabular-nums whitespace-nowrap truncate max-w-full ${
                     activeAmount > 0
                       ? isSelected
                         ? "text-white"

@@ -27,6 +27,7 @@ export default function SmartAIModal({
     <ResponsiveModal
       isOpen={isOpen}
       onClose={onClose}
+      mobileTextBoost
       maxWidthClass="sm:max-w-lg"
       title={language === "vi" ? "Nhập liệu thông minh (AI NLP)" : "Smart AI NLP Input"}
       subtitle={

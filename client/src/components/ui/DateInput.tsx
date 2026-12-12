@@ -21,6 +21,7 @@ interface PopoverPos {
   width: number;
   top?: number;
   bottom?: number;
+  inBoostedContainer: boolean;
 }
 
 function getTodayStr(): string {
@@ -74,17 +75,21 @@ export default function DateInput({
     const spaceBelow = vh - rect.bottom - 12;
     const spaceAbove = rect.top - 12;
 
+    const inBoostedContainer = Boolean(trigger.closest(".mobile-text-boost"));
+
     if (spaceBelow < 290 && spaceAbove > spaceBelow) {
       setPos({
         left,
         width,
         bottom: vh - rect.top + 6,
+        inBoostedContainer,
       });
     } else {
       setPos({
         left,
         width,
         top: rect.bottom + 6,
+        inBoostedContainer,
       });
     }
   };
@@ -209,7 +214,9 @@ export default function DateInput({
               top: pos.top !== undefined ? `${pos.top}px` : undefined,
               bottom: pos.bottom !== undefined ? `${pos.bottom}px` : undefined,
             }}
-            className="z-[95] rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-3 shadow-xl animate-in fade-in duration-100"
+            className={`z-[95] rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-3 shadow-xl animate-in fade-in duration-100 ${
+              pos.inBoostedContainer ? "mobile-text-boost" : ""
+            }`}
           >
             {/* Month / Year Switcher */}
             <div className="flex items-center justify-between gap-2 mb-2.5">

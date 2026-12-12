@@ -343,8 +343,8 @@ export default function SmartAIInput({
     <div
       className={
         inModal
-          ? "space-y-4"
-          : "p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-50/70 via-white to-white dark:from-emerald-950/25 dark:via-slate-900 dark:to-slate-900 border border-emerald-200/80 dark:border-emerald-500/30 backdrop-blur-md relative overflow-hidden shadow-xs hover:border-emerald-300 dark:hover:border-emerald-500/50 transition-colors duration-200"
+          ? "space-y-4 mobile-text-boost"
+          : "mobile-text-boost p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-50/70 via-white to-white dark:from-emerald-950/25 dark:via-slate-900 dark:to-slate-900 border border-emerald-200/80 dark:border-emerald-500/30 backdrop-blur-md relative overflow-hidden shadow-xs hover:border-emerald-300 dark:hover:border-emerald-500/50 transition-colors duration-200"
       }
     >
       {/* Header */}
@@ -440,7 +440,7 @@ export default function SmartAIInput({
                   : "Listening to your voice..."
                 : t("ai_input_placeholder")
             }
-            className={`flex-1 min-w-0 min-h-[48px] sm:min-h-[44px] bg-white dark:bg-slate-950/80 border rounded-xl px-4 py-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-all shadow-inner ${
+            className={`flex-1 min-w-0 min-h-[48px] sm:min-h-[44px] bg-white dark:bg-slate-950/80 border rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-all shadow-inner ${
               isListening
                 ? "border-rose-400 ring-2 ring-rose-500/20"
                 : "border-slate-200 dark:border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
@@ -480,7 +480,7 @@ export default function SmartAIInput({
         <button
           type="submit"
           disabled={isAnalyzing || !inputText.trim()}
-          className="w-full sm:w-auto min-h-[42px] sm:min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer shrink-0"
+          className="w-full sm:w-auto min-h-[46px] sm:min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer shrink-0"
         >
           {isAnalyzing ? (
             <>
@@ -600,7 +600,7 @@ export default function SmartAIInput({
           {isLowConfidence && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-800">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
                   {language === "vi" ? "Ngày giao dịch" : "Transaction Date"}
                 </label>
                 <DateInput
@@ -612,7 +612,7 @@ export default function SmartAIInput({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
                   {language === "vi" ? "Ví thanh toán" : "Wallet"}
                 </label>
                 <Select
@@ -626,7 +626,7 @@ export default function SmartAIInput({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
                   {language === "vi" ? "Danh mục" : "Category"}
                 </label>
                 <Select

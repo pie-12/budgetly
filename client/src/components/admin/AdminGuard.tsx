@@ -8,7 +8,8 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { ShieldAlert, ArrowLeft, Loader2, LogIn, LogOut } from "lucide-react";
+import SpendingLoader from "@/components/common/SpendingLoader";
+import { ShieldAlert, ArrowLeft, LogIn, LogOut } from "lucide-react";
 
 export default function AdminGuard({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isAdmin, isLoading, logout } = useAuth();
@@ -16,9 +17,8 @@ export default function AdminGuard({ children }: { children: React.ReactNode }) 
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
-        <p className="text-sm font-medium">{t("loading")}</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400">
+        <SpendingLoader size="lg" label={t("loading")} />
       </div>
     );
   }
@@ -36,22 +36,22 @@ export default function AdminGuard({ children }: { children: React.ReactNode }) 
             title={language === "vi" ? "Yêu cầu đăng nhập" : "Authentication Required"}
             description={
               language === "vi"
-                ? "Vui lòng đăng nhập với tài khoản quản trị viên (demo@budgetly.app hoặc admin@budgetly.app) để tiếp tục."
-                : "Please sign in with an Administrator account (demo@budgetly.app or admin@budgetly.app) to access the system portal."
+                ? "Vui lòng đăng nhập với tài khoản quản trị viên để tiếp tục."
+                : "Please sign in with an Administrator account to access the system portal."
             }
             className="py-4"
             action={
               <div className="pt-2 flex flex-col sm:flex-row gap-2.5 justify-center">
                 <Link
                   href="/"
-                  className="inline-flex min-h-[38px] items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>{t("back_to_user_app")}</span>
                 </Link>
                 <Link
                   href="/login"
-                  className="inline-flex min-h-[38px] items-center justify-center gap-2 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition-colors"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-2 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold uppercase tracking-wide shadow-sm transition-colors"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>{t("login")}</span>
@@ -77,15 +77,15 @@ export default function AdminGuard({ children }: { children: React.ReactNode }) 
             title={language === "vi" ? "Từ chối quyền truy cập (403)" : "Access Denied (403)"}
             description={
               language === "vi"
-                ? `Tài khoản (${user.email}) không có quyền truy cập trang quản trị. Chức năng này chỉ cấp quyền cho demo@budgetly.app và admin@budgetly.app.`
-                : `Account (${user.email}) does not have admin permissions. Restricted to demo@budgetly.app and admin@budgetly.app.`
+                ? `Tài khoản (${user.email}) không có quyền truy cập trang quản trị.`
+                : `Account (${user.email}) does not have administrator permissions.`
             }
             className="py-4"
             action={
               <div className="pt-2 flex flex-col sm:flex-row gap-2.5 justify-center">
                 <Link
                   href="/"
-                  className="inline-flex min-h-[38px] items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-bold transition-colors shadow-xs"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-bold uppercase tracking-wide transition-colors shadow-xs"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>{t("back_to_user_app")}</span>

@@ -11,6 +11,7 @@ import Pill from "@/components/ui/Pill";
 import StatusBadge from "@/components/ui/StatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
+import SpendingLoader from "@/components/common/SpendingLoader";
 import Button from "@/components/ui/Button";
 import {
   api,
@@ -289,6 +290,15 @@ export default function AnalyticsPage() {
 
           {isLoading ? (
             <div className="space-y-4 sm:space-y-5">
+              <SpendingLoader
+                inline
+                size="sm"
+                label={
+                  language === "vi"
+                    ? "Đang tổng hợp báo cáo & phân tích..."
+                    : "Loading analytics & reports..."
+                }
+              />
               <Skeleton className="h-32 rounded-3xl" />
               <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 {[0, 1, 2, 3].map((key) => (

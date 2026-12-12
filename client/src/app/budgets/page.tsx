@@ -12,6 +12,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import ProgressBar from "@/components/ui/ProgressBar";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
+import SpendingLoader from "@/components/common/SpendingLoader";
 import Button from "@/components/ui/Button";
 import AmountInput from "@/components/ui/AmountInput";
 import Select from "@/components/ui/Select";
@@ -200,6 +201,15 @@ export default function BudgetsPage() {
 
           {isLoading ? (
             <div className="space-y-4 sm:space-y-5">
+              <SpendingLoader
+                inline
+                size="sm"
+                label={
+                  language === "vi"
+                    ? "Đang tải dữ liệu ngân sách..."
+                    : "Loading budgets..."
+                }
+              />
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                 <Skeleton className="h-24 rounded-3xl" />
                 <Skeleton className="h-24 rounded-3xl" />

@@ -8,8 +8,8 @@ import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
-import StatusBadge from "@/components/ui/StatusBadge";
 import QrCodeSvg from "@/components/ui/QrCodeSvg";
+import BrandLogo from "@/components/common/BrandLogo";
 import { api } from "@/services/api";
 import {
   Mail,
@@ -18,7 +18,6 @@ import {
   EyeOff,
   ArrowRight,
   ShieldCheck,
-  Sparkles,
   AlertCircle,
   Loader2,
   CheckCircle2,
@@ -106,7 +105,12 @@ export default function LoginPage() {
       return;
     }
 
-    setErrorMessage(result.message || "Email hoặc mật khẩu không chính xác");
+    setErrorMessage(
+      result.message ||
+        (language === "vi"
+          ? "Email hoặc mật khẩu không chính xác."
+          : "Incorrect email or password.")
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -115,29 +119,26 @@ export default function LoginPage() {
     setSuccessMessage(null);
 
     if (!email.trim()) {
-      setErrorMessage("Vui lòng nhập địa chỉ email");
+      setErrorMessage(
+        language === "vi" ? "Vui lòng nhập địa chỉ email" : "Please enter your email address"
+      );
       return;
     }
     if (!password) {
-      setErrorMessage("Vui lòng nhập mật khẩu");
+      setErrorMessage(
+        language === "vi" ? "Vui lòng nhập mật khẩu" : "Please enter your password"
+      );
       return;
     }
 
     setIsSubmitting(true);
     const result = await login(email, password);
-    await handleLoginResult(result, "Đăng nhập thành công! Đang chuyển hướng...");
-    setIsSubmitting(false);
-  };
-
-  // Nút đăng nhập 1-click cho tài khoản demo
-  const handleUseDemoAccount = async () => {
-    setEmail("demo@budgetly.app");
-    setPassword("123456");
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    setIsSubmitting(true);
-    const result = await login("demo@budgetly.app", "123456");
-    await handleLoginResult(result, "Đăng nhập tài khoản Demo thành công!");
+    await handleLoginResult(
+      result,
+      language === "vi"
+        ? "Đăng nhập thành công! Đang chuyển hướng..."
+        : "Signed in successfully! Redirecting..."
+    );
     setIsSubmitting(false);
   };
 
@@ -194,7 +195,7 @@ export default function LoginPage() {
       <div className="relative z-10 w-full max-w-md mx-auto flex items-center justify-between gap-2 pb-4">
         <Link
           href="/"
-          className="min-h-[38px] inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-xl bg-white/85 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-md transition-all shadow-xs"
+          className="min-h-[38px] inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-xl bg-white/85 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-md transition-all shadow-xs"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{language === "vi" ? "Về trang chủ" : "Home"}</span>
@@ -230,9 +231,7 @@ export default function LoginPage() {
       <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md my-auto">
         {/* Brand Header */}
         <div className="text-center">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white font-extrabold text-2xl shadow-lg shadow-emerald-500/25 mb-3">
-            B
-          </div>
+          <BrandLogo size="xl" className="mb-3 shadow-lg shadow-emerald-900/20" />
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             {language === "vi" ? "Chào mừng trở lại!" : "Welcome back!"}
           </h1>
@@ -251,33 +250,6 @@ export default function LoginPage() {
 
         {/* Card Form */}
         <Card padded={false} className="mt-6 py-6 px-5 sm:py-8 sm:px-9 shadow-xl relative">
-          {/* Quick Demo Login Pill */}
-          <div className="mb-6 p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={2} />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-emerald-900 dark:text-emerald-300 truncate">
-                    Dùng thử nhanh
-                  </p>
-                  <StatusBadge tone="info">DEMO</StatusBadge>
-                </div>
-                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  demo@budgetly.app / 123456
-                </p>
-              </div>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleUseDemoAccount}
-              disabled={isSubmitting}
-              className="shrink-0 font-bold"
-            >
-              1-Click Login
-            </Button>
-          </div>
-
           {/* Alert Messages */}
           {errorMessage && (
             <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-500/40 text-rose-700 dark:text-rose-200 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
@@ -412,7 +384,7 @@ export default function LoginPage() {
             {/* Email Field */}
             <div>
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-2">
-                Địa chỉ Email
+                {language === "vi" ? "Địa chỉ Email" : "Email Address"}
               </label>
               <div className="relative rounded-2xl shadow-xs">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -476,7 +448,7 @@ export default function LoginPage() {
                   className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-emerald-600 focus:ring-emerald-500/30 accent-emerald-600 cursor-pointer"
                 />
                 <span className="text-xs font-medium text-slate-600 dark:text-slate-300 select-none">
-                  Lưu phiên đăng nhập (30 ngày)
+                  {language === "vi" ? "Lưu phiên đăng nhập (30 ngày)" : "Keep me signed in (30 days)"}
                 </span>
               </label>
             </div>
@@ -490,11 +462,11 @@ export default function LoginPage() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang xác thực...</span>
+                  <span>{language === "vi" ? "Đang xác thực..." : "Signing in..."}</span>
                 </>
               ) : (
                 <>
-                  <span>Đăng nhập</span>
+                  <span>{language === "vi" ? "Đăng nhập" : "Sign In"}</span>
                   <ArrowRight className="w-4 h-4" strokeWidth={2} />
                 </>
               )}
@@ -505,12 +477,12 @@ export default function LoginPage() {
           {/* Footer Navigation */}
           <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 text-center">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Chưa có tài khoản Budgetly?{" "}
+              {language === "vi" ? "Chưa có tài khoản Budgetly? " : "Don't have a Budgetly account? "}
               <Link
                 href="/register"
                 className="font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 dark:hover:text-emerald-300 transition-colors"
               >
-                Đăng ký miễn phí
+                {language === "vi" ? "Đăng ký miễn phí" : "Sign up for free"}
               </Link>
             </p>
           </div>
@@ -519,7 +491,11 @@ export default function LoginPage() {
         {/* Security Trust Badge */}
         <div className="mt-6 flex items-center justify-center gap-2 text-slate-400 dark:text-slate-500 text-[11px]">
           <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-500" strokeWidth={1.8} />
-          <span>Mã hóa bảo mật Bcrypt & Cơ sở dữ liệu PostgreSQL</span>
+          <span>
+            {language === "vi"
+              ? "Bảo mật tài khoản & dữ liệu tài chính an toàn"
+              : "Protected & encrypted account security"}
+          </span>
         </div>
       </div>
     </div>

@@ -30,6 +30,7 @@ interface MenuPosition {
   maxHeight: number;
   top?: number;
   bottom?: number;
+  inBoostedContainer: boolean;
 }
 
 export default function Select({
@@ -66,12 +67,15 @@ export default function Select({
     const width = Math.min(Math.max(rect.width, 150), viewportW - 24);
     const left = Math.max(12, Math.min(rect.left, viewportW - width - 12));
 
+    const inBoostedContainer = Boolean(trigger.closest(".mobile-text-boost"));
+
     if (spaceBelow < 180 && spaceAbove > spaceBelow) {
       setMenuPos({
         left,
         width,
         bottom: viewportH - rect.top + 6,
         maxHeight: Math.max(120, Math.min(260, spaceAbove)),
+        inBoostedContainer,
       });
     } else {
       setMenuPos({
@@ -79,6 +83,7 @@ export default function Select({
         width,
         top: rect.bottom + 6,
         maxHeight: Math.max(120, Math.min(260, spaceBelow)),
+        inBoostedContainer,
       });
     }
   };
@@ -178,7 +183,9 @@ export default function Select({
               bottom: menuPos.bottom !== undefined ? `${menuPos.bottom}px` : undefined,
               maxHeight: `${menuPos.maxHeight}px`,
             }}
-            className="z-[90] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-1.5 shadow-xl font-sans animate-in fade-in duration-100"
+            className={`z-[90] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-1.5 shadow-xl font-sans animate-in fade-in duration-100 ${
+              menuPos.inBoostedContainer ? "mobile-text-boost" : ""
+            }`}
           >
             {options.length === 0 ? (
               <div className="px-3 py-2.5 text-xs text-slate-400 dark:text-slate-500 text-center">

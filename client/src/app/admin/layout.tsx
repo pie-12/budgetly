@@ -1,6 +1,6 @@
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminGuard from "@/components/admin/AdminGuard";
-import { AdminShellProvider } from "@/components/admin/AdminShellContext";
+import { AdminPageTransition, AdminShellProvider } from "@/components/admin/AdminShellContext";
 import AdminMobileBottomNav from "@/components/admin/AdminMobileBottomNav";
 
 export const metadata = {
@@ -22,7 +22,7 @@ export default function AdminLayout({
 
           {/* Main Content Area */}
           <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
-            <div className="flex-1">{children}</div>
+            <AdminPageTransition>{children}</AdminPageTransition>
           </div>
 
           <AdminMobileBottomNav />

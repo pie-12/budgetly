@@ -2,10 +2,10 @@
 
 import React, { useState, useCallback, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
+import SpendingLoader from "@/components/common/SpendingLoader";
 import AddTransactionModal from "@/components/modals/AddTransactionModal";
 import OCRScanModal from "@/components/modals/OCRScanModal";
 import SmartAIModal from "@/components/modals/SmartAIModal";
@@ -112,7 +112,7 @@ export default function UserShell({
   if (!isExemptRoute && (isMaintenanceBlocked || (lastKnownMaintenanceMode === true && !isAdmin && !authLoading))) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
-        <Loader2 className="w-7 h-7 animate-spin text-emerald-600" />
+        <SpendingLoader size="lg" />
       </div>
     );
   }
@@ -132,7 +132,9 @@ export default function UserShell({
           onOpenAIModal={handleOpenAIModal}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
-        {children}
+        <div key={pathname} className="page-transition-enter flex-1 flex flex-col min-w-0">
+          {children}
+        </div>
       </div>
 
       <MobileBottomNav

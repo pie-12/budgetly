@@ -10,6 +10,7 @@ import FinancialTrendCard from "@/components/dashboard/FinancialTrendCard";
 import BudgetGoalsCard from "@/components/dashboard/BudgetGoalsCard";
 import SpendingInsights from "@/components/dashboard/SpendingInsights";
 import Skeleton from "@/components/ui/Skeleton";
+import SpendingLoader from "@/components/common/SpendingLoader";
 import {
   api,
   ApiAnalyticsSummary,
@@ -164,6 +165,15 @@ export default function Home() {
 
           {isLoading ? (
             <div className="space-y-5">
+              <SpendingLoader
+                inline
+                size="sm"
+                label={
+                  language === "vi"
+                    ? "Đang tải tổng quan tài chính..."
+                    : "Loading financial overview..."
+                }
+              />
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
                 {[0, 1, 2, 3].map((key) => (
                   <Skeleton key={key} className="h-28 rounded-3xl" />

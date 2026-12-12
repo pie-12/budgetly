@@ -26,6 +26,7 @@ import { api, getErrorMessage } from "@/services/api";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import SpendingLoader from "@/components/common/SpendingLoader";
 
 function ForgotPasswordContent() {
   const router = useRouter();
@@ -76,8 +77,8 @@ function ForgotPasswordContent() {
       if (delivery_mode === "skipped") {
         setSmtpNotice(
           language === "vi"
-            ? "Máy chủ SMTP chưa được cấu hình tại Cài đặt Admin (/admin/settings) nên email thực chưa thể gửi đi."
-            : "SMTP server is not configured in Admin Settings (/admin/settings), so no live email was dispatched."
+            ? "Hệ thống gửi email hiện chưa được kích hoạt. Vui lòng liên hệ quản trị viên để được hỗ trợ đặt lại mật khẩu."
+            : "Email delivery is currently unavailable. Please contact an administrator for password reset assistance."
         );
       }
       setStep("reset");
@@ -161,7 +162,7 @@ function ForgotPasswordContent() {
       <div className="relative z-10 w-full max-w-md mx-auto flex items-center justify-between gap-2 pb-4">
         <Link
           href="/login"
-          className="min-h-[38px] inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-xl bg-white/85 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-md transition-all shadow-xs"
+          className="min-h-[38px] inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-xl bg-white/85 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 backdrop-blur-md transition-all shadow-xs"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{language === "vi" ? "Quay lại đăng nhập" : "Back to Sign In"}</span>
@@ -433,7 +434,7 @@ export default function ForgotPasswordPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-          <Loader2 className="w-7 h-7 animate-spin text-emerald-600" />
+          <SpendingLoader size="lg" />
         </div>
       }
     >

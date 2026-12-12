@@ -132,9 +132,44 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Prevent iOS Safari from auto-zooming the viewport when tapping inputs < 16px. */
+/* Keep mobile font boost scoped to transaction recording/editing, OCR, and NLP;
+   keep iOS Safari auto-zoom guard on all mobile inputs. */
 @media (max-width: 767px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .mobile-text-boost {
+    --text-xs: 0.90625rem;
+    --text-xs--line-height: 1.4;
+    --text-sm: 1.03125rem;
+    --text-sm--line-height: 1.45;
+    --text-base: 1.15625rem;
+    --text-base--line-height: 1.5;
+    --text-lg: 1.28125rem;
+    --text-lg--line-height: 1.45;
+    --text-xl: 1.40625rem;
+    --text-xl--line-height: 1.35;
+    --text-2xl: 1.65625rem;
+    --text-2xl--line-height: 1.3;
+    --text-3xl: 2.0625rem;
+    --text-3xl--line-height: 1.2;
+  }
+
+  .mobile-text-boost .text-\[9px\] {
+    font-size: 11px;
+  }
+  .mobile-text-boost .text-\[9\.5px\] {
+    font-size: 11.5px;
+  }
+  .mobile-text-boost .text-\[10px\],
+  .mobile-text-boost .text-\[10\.5px\] {
+    font-size: 12.5px;
+  }
+  .mobile-text-boost .text-\[11px\] {
+    font-size: 13.5px;
+  }
+  .mobile-text-boost .text-\[13px\] {
+    font-size: 15.5px;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.text-\[20px\]):not(.text-xl):not(.text-2xl):not(.text-3xl),
   select,
   textarea {
     font-size: 16px;
@@ -158,13 +193,28 @@ h3 {
   letter-spacing: 0.015em;
 }
 
-/* Smooth sheet & modal entrance animations (compatible with mobile slide-up sheets). */
+/* All action buttons across the system render in uppercase. */
+button:not([role="combobox"]):not([role="option"]):not([data-no-uppercase]) {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* Smooth sheet & modal entrance/exit animations (compatible with mobile slide-up & push-down sheets). */
 @keyframes sheetFadeIn {
   from {
     opacity: 0;
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes sheetFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -176,6 +226,17 @@ h3 {
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheetSlideDown {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
   }
 }
 
@@ -201,9 +262,106 @@ h3 {
   }
 }
 
+@keyframes modalZoomOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.95);
+  }
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes coinDropBounce {
+  0% {
+    transform: translate3d(0, -18px, 0) scale(0.85) rotateY(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate3d(0, 7px, 0) scale(1) rotateY(180deg);
+    opacity: 1;
+  }
+  60% {
+    transform: translate3d(0, 1px, 0) scale(0.96) rotateY(240deg);
+    opacity: 1;
+  }
+  80% {
+    transform: translate3d(0, 8px, 0) scale(0.92) rotateY(360deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(0, 12px, 0) scale(0.7) rotateY(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes walletNudge {
+  0%, 36%, 100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  48% {
+    transform: translate3d(0, 2px, 0) scale(1.04, 0.95);
+  }
+  62% {
+    transform: translate3d(0, -1px, 0) scale(0.99, 1.02);
+  }
+}
+
+@keyframes walletShadowPulse {
+  0%, 100% {
+    transform: scaleX(0.92);
+    opacity: 0.35;
+  }
+  48% {
+    transform: scaleX(1.06);
+    opacity: 0.55;
+  }
+}
+
+@keyframes sparkleTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes progressIndeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
 .animate-in {
   animation-duration: 240ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.animate-out {
+  animation-duration: 230ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
   animation-fill-mode: both;
 }
 
@@ -211,9 +369,18 @@ h3 {
   animation-name: sheetFadeIn;
 }
 
+.fade-out {
+  animation-name: sheetFadeOut;
+}
+
 .slide-in-from-bottom {
   animation-name: sheetSlideUp;
   animation-duration: 280ms;
+}
+
+.slide-out-to-bottom {
+  animation-name: sheetSlideDown;
+  animation-duration: 230ms;
 }
 
 .slide-in-from-bottom-4 {
@@ -221,10 +388,27 @@ h3 {
   animation-duration: 260ms;
 }
 
+.page-transition-enter {
+  animation: pageEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
 @media (min-width: 640px) {
   .sm\:zoom-in-95 {
     animation-name: modalZoomIn;
     animation-duration: 220ms;
+  }
+
+  .sm\:zoom-out-95 {
+    animation-name: modalZoomOut;
+    animation-duration: 200ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-in,
+  .animate-out,
+  .page-transition-enter {
+    animation: none !important;
   }
 }
 

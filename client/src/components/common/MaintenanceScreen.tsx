@@ -97,7 +97,7 @@ export default function MaintenanceScreen({
       <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 flex items-center justify-between">
         <Link
           href="/"
-          className="min-h-[38px] inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs transition-all"
+          className="min-h-[38px] inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs transition-all"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{t("back_to_user_app")}</span>
@@ -187,12 +187,14 @@ export default function MaintenanceScreen({
               <span>{t("maintenance_retry")}</span>
             </Button>
 
-            <Link
-              href="/admin/settings"
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center"
-            >
-              <span>{t("admin_nav_settings")}</span>
-            </Link>
+            {isAdmin && (
+              <Link
+                href="/admin/settings"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-xs sm:text-sm font-semibold uppercase tracking-wide transition-colors flex items-center justify-center"
+              >
+                <span>{t("admin_nav_settings")}</span>
+              </Link>
+            )}
 
             {isAuthenticated && !isAdmin ? (
               <Button
@@ -207,7 +209,7 @@ export default function MaintenanceScreen({
             ) : !isAuthenticated ? (
               <Link
                 href="/login"
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-xs sm:text-sm font-semibold uppercase tracking-wide transition-colors flex items-center justify-center gap-2"
               >
                 <LogIn className="w-4 h-4" />
                 <span>{t("login")}</span>

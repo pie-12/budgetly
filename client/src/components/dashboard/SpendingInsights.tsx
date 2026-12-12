@@ -8,7 +8,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { api, ApiInsights, getErrorMessage, toNumber } from "@/services/api";
-import { useLanguage } from "@/context/LanguageContext";
+import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 
 export default function SpendingInsights({ refreshKey = 0 }: { refreshKey?: number }) {
   const { language } = useLanguage();
@@ -81,10 +81,16 @@ export default function SpendingInsights({ refreshKey = 0 }: { refreshKey?: numb
             >
               <div className="min-w-0">
                 <p className="text-xs font-bold text-slate-900 dark:text-white">
-                  {item.category}
+                  {formatCategoryName(item.category, language)}
                 </p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-                  {item.message}
+                  {language === "vi"
+                    ? `Chi tiêu cho ${formatCategoryName(item.category, language)} tháng này là ${toNumber(
+                        item.current_total
+                      ).toLocaleString("vi-VN")} ₫, cao hơn mức trung bình (${toNumber(
+                        item.average
+                      ).toLocaleString("vi-VN")} ₫) ${item.z_score.toFixed(1)} độ lệch chuẩn.`
+                    : item.message}
                 </p>
               </div>
               <div className="shrink-0 text-right">

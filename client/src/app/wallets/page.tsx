@@ -10,6 +10,7 @@ import AmountInput from "@/components/ui/AmountInput";
 import Select from "@/components/ui/Select";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
+import SpendingLoader from "@/components/common/SpendingLoader";
 import {
   api,
   ApiWallet,
@@ -205,16 +206,47 @@ export default function WalletsPage() {
     };
   }, [reloadKey, language]);
 
+  const openAddModal = () => {
+    setFormError(null);
+    setNewWalletName("");
+    setNewWalletBalance("");
+    setShowAddModal(true);
+  };
+
   const handleAddWallet = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newWalletName.trim() || !newWalletBalance) return;
+    const cleanName = newWalletName.trim();
+    if (!cleanName) {
+      setFormError(
+        language === "vi" ? "Vui lòng nhập tên ví." : "Please enter a wallet name."
+      );
+      return;
+    }
+
+    const parsedBalance = newWalletBalance === "" ? 0 : parseFloat(newWalletBalance);
+    if (!Number.isFinite(parsedBalance) || parsedBalance < 0) {
+      setFormError(
+        language === "vi"
+          ? "Số dư ban đầu phải là số hợp lệ lớn hơn hoặc bằng 0."
+          : "Initial balance must be a valid number greater than or equal to 0."
+      );
+      return;
+    }
+    if (parsedBalance > 9_999_999_999_999) {
+      setFormError(
+        language === "vi"
+          ? "Số dư ban đầu vượt quá giới hạn cho phép."
+          : "Initial balance exceeds the maximum allowed amount."
+      );
+      return;
+    }
 
     setIsSaving(true);
     setFormError(null);
     try {
       await api.createWallet({
-        name: newWalletName.trim(),
-        balance: parseFloat(newWalletBalance),
+        name: cleanName,
+        balance: parsedBalance,
         currency: "VND",
       });
       setNewWalletName("");
@@ -403,7 +435,7 @@ export default function WalletsPage() {
               <Button
                 type="button"
                 size="sm"
-                onClick={() => setShowAddModal(true)}
+                onClick={openAddModal}
                 className="sm:min-h-[38px]"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -466,7 +498,17 @@ export default function WalletsPage() {
         )}
 
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+          <div className="space-y-4">
+            <SpendingLoader
+              inline
+              size="sm"
+              label={
+                language === "vi"
+                  ? "Đang tải danh sách ví..."
+                  : "Loading wallets..."
+              }
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
             {[0, 1, 2].map((key) => (
               <div
                 key={key}
@@ -485,6 +527,7 @@ export default function WalletsPage() {
                 </div>
               </div>
             ))}
+            </div>
           </div>
         ) : wallets.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -497,7 +540,7 @@ export default function WalletsPage() {
                   : "Create your first wallet to start tracking balances and transactions."
               }
               action={
-                <Button type="button" onClick={() => setShowAddModal(true)}>
+                <Button type="button" onClick={openAddModal}>
                   <Plus className="w-4 h-4" />
                   {language === "vi" ? "Thêm ví mới" : "Add New Wallet"}
                 </Button>
@@ -692,14 +735,13 @@ export default function WalletsPage() {
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-              {language === "vi" ? "Số dư ban đầu (VNĐ) *" : "Initial Balance (VND) *"}
+              {language === "vi" ? "Số dư ban đầu (VNĐ)" : "Initial Balance (VND)"}
             </label>
             <div className="relative flex items-center">
               <AmountInput
-                required
                 value={newWalletBalance}
                 onValueChange={setNewWalletBalance}
-                placeholder={language === "vi" ? "Ví dụ: 5.000.000" : "e.g. 5.000.000"}
+                placeholder={language === "vi" ? "0 (hoặc VD: 5.000.000)" : "0 (e.g. 5.000.000)"}
                 className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
               />
               <span className="absolute right-3.5 text-xs font-bold text-slate-400 font-mono pointer-events-none">
