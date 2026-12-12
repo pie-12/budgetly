@@ -270,7 +270,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
       {/* Desktop Sidebar (PC layout) */}
       <aside
         data-shell-sidebar
-        className="w-64 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-r border-slate-200/80 dark:border-slate-800 flex-col justify-between hidden md:flex shrink-0 sticky top-0 h-screen overflow-y-auto transition-colors duration-200"
+        className="w-64 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-r border-slate-200/80 dark:border-slate-800 flex-col justify-between hidden md:flex md:z-30 shrink-0 sticky top-0 h-screen overflow-y-auto transition-colors duration-200"
       >
         {renderSidebarContent(false)}
       </aside>

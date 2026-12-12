@@ -176,14 +176,15 @@ export default function SpendingLoader({
 }
 
 /**
- * Centered full-viewport blurred loading overlay shown while page data is loading.
+ * Centered blurred loading overlay scoped strictly to the main page content
+ * area so the topbar, bottom bar, and sidebar remain unblurred and interactive.
  */
 export function PageLoadingOverlay({ show }: { show: boolean }) {
   if (!show) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[90] bg-slate-50/45 dark:bg-slate-950/55 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed z-20 top-16 sm:top-[74px] bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 md:left-64 right-0 bg-slate-50/50 dark:bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
       aria-busy="true"
     >
       <SpendingLoader size="lg" />

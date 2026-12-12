@@ -118,16 +118,30 @@ export default function PageTransitionLoader() {
 
   if (!isNavigating) return null;
 
+  const isStandaloneAuthRoute =
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
+    pathname.startsWith("/forgot-password") ||
+    pathname.startsWith("/maintenance");
+
+  const isAdminRoute = pathname.startsWith("/admin");
+
+  const boundsClass = isStandaloneAuthRoute
+    ? "inset-0 z-[100]"
+    : isAdminRoute
+    ? "z-20 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 md:left-64 right-0"
+    : "z-20 top-16 sm:top-[74px] bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 md:left-64 right-0";
+
   return (
     <div
-      className={`fixed inset-0 z-[100] bg-slate-50/45 dark:bg-slate-950/55 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-200 ${
+      className={`fixed ${boundsClass} bg-slate-50/50 dark:bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-200 ${
         isFadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
       aria-live="polite"
       aria-busy="true"
     >
       {/* Top animated accent bar */}
-      <div className="fixed top-0 inset-x-0 h-1 bg-emerald-500/15 overflow-hidden">
+      <div className="absolute top-0 inset-x-0 h-1 bg-emerald-500/15 overflow-hidden">
         <div
           className="h-full w-1/3 bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500 rounded-full"
           style={{ animation: "progressIndeterminate 1.1s ease-in-out infinite" }}
