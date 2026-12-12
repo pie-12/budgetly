@@ -197,8 +197,8 @@ export function PageLoadingOverlay({
 
   const boundsClass =
     scope === "admin"
-      ? "top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 md:left-64 right-0"
-      : "top-16 sm:top-[74px] bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 md:left-64 right-0";
+      ? "top-0 bottom-[var(--mobile-nav-total)] md:bottom-0 left-0 md:left-64 right-0"
+      : "top-16 sm:top-[74px] bottom-[var(--mobile-nav-total)] md:bottom-0 left-0 md:left-64 right-0";
 
   return (
     <div

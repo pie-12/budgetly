@@ -59,9 +59,13 @@ export default function AdminMobileBottomNav() {
   return (
     <nav
       aria-label={language === "vi" ? "Điều hướng quản trị" : "Admin mobile navigation"}
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(31,31,26,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
+      style={{ paddingBottom: "var(--mobile-nav-safe-bottom)" }}
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-4px_20px_rgba(31,31,26,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
     >
-      <div className="grid grid-cols-5 items-center h-16 px-1">
+      <div
+        style={{ height: "var(--mobile-nav-height)" }}
+        className="grid grid-cols-5 items-center px-1"
+      >
         {items.map((item) => {
           const Icon = item.icon;
           return (

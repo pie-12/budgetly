@@ -467,3 +467,27 @@ html.dark [data-shell-sidebar] {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(124, 142, 100, 0.5);
 }
+
+/* Mobile bottom bar height, iOS safe-area balance, and content clearance across phone aspect ratios. */
+:root {
+  --mobile-nav-height: 58px;
+  --mobile-nav-safe-bottom: max(6px, calc(env(safe-area-inset-bottom, 0px) * 0.55));
+  --mobile-nav-total: calc(var(--mobile-nav-height) + var(--mobile-nav-safe-bottom));
+  --mobile-nav-clearance: calc(var(--mobile-nav-total) + 26px);
+}
+
+/* Tall modern notched/Dynamic-Island phones (e.g. iPhone 11 Pro Max 414x896, iPhone 14/15 390x844). */
+@media (max-width: 767px) and (max-aspect-ratio: 10/19) and (min-height: 740px) {
+  :root {
+    --mobile-nav-height: 56px;
+    --mobile-nav-safe-bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) - 16px));
+  }
+}
+
+/* Compact short phones (e.g. iPhone SE 375x667, 360x640). */
+@media (max-width: 767px) and (max-height: 680px) {
+  :root {
+    --mobile-nav-height: 54px;
+    --mobile-nav-safe-bottom: max(4px, calc(env(safe-area-inset-bottom, 0px) * 0.5));
+  }
+}
