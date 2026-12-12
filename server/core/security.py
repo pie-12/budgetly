@@ -127,3 +127,30 @@ def decode_2fa_challenge_token(token: str) -> Optional[dict[str, Any]]:
     if not isinstance(payload, dict) or payload.get("purpose") != "2fa_challenge":
         return None
     return payload
+
+
+def create_google_oauth_state_token(
+    *,
+    redirect_uri: str,
+    nonce: str,
+    expires_delta: Optional[timedelta] = None,
+) -> str:
+    """Issue a short-lived signed state JWT binding Google OAuth callback to redirect_uri."""
+    delta = expires_delta or timedelta(minutes=10)
+    now = datetime.now(timezone.utc)
+    payload = {
+        "purpose": "google_oauth_state",
+        "redirect_uri": redirect_uri,
+        "nonce": nonce,
+        "exp": now + delta,
+        "iat": now,
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def decode_google_oauth_state_token(token: str) -> Optional[dict[str, Any]]:
+    """Decode and validate a signed Google OAuth state JWT."""
+    payload = decode_access_token(token)
+    if not isinstance(payload, dict) or payload.get("purpose") != "google_oauth_state":
+        return None
+    return payload

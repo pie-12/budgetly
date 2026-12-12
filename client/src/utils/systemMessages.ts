@@ -48,6 +48,42 @@ const EXACT_MESSAGES: Record<string, BilingualEntry> = {
     vi: "Đăng nhập thành công.",
     en: "Signed in successfully.",
   },
+  "signed in with google successfully.": {
+    vi: "Đăng nhập bằng Google thành công.",
+    en: "Signed in with Google successfully.",
+  },
+  "google sign-in is not configured on the server. please set google_client_id and google_client_secret.": {
+    vi: "Đăng nhập Google chưa được cấu hình trên máy chủ (thiếu GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).",
+    en: "Google Sign-In is not configured on the server. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.",
+  },
+  "google sign-in is not configured on the server. please set google_client_id.": {
+    vi: "Đăng nhập Google chưa được cấu hình trên máy chủ (thiếu GOOGLE_CLIENT_ID).",
+    en: "Google Sign-In is not configured on the server. Please set GOOGLE_CLIENT_ID.",
+  },
+  "invalid or expired google login state. please try again.": {
+    vi: "Phiên xác thực Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.",
+    en: "Invalid or expired Google login state. Please try again.",
+  },
+  "google login redirect uri mismatch. please try again.": {
+    vi: "Đường dẫn chuyển hướng Google OAuth không khớp. Vui lòng thử lại.",
+    en: "Google login redirect URI mismatch. Please try again.",
+  },
+  "google authorization failed or expired. please try signing in again.": {
+    vi: "Xác thực Google thất bại hoặc đã hết hạn. Vui lòng đăng nhập lại.",
+    en: "Google authorization failed or expired. Please try signing in again.",
+  },
+  "your google email address must be verified before signing in": {
+    vi: "Email Google của bạn cần được xác minh trước khi đăng nhập.",
+    en: "Your Google email address must be verified before signing in.",
+  },
+  "unable to reach google authentication servers. please try again.": {
+    vi: "Không thể kết nối đến máy chủ xác thực Google. Vui lòng thử lại.",
+    en: "Unable to reach Google authentication servers. Please try again.",
+  },
+  "google sign-in failed. please try again.": {
+    vi: "Đăng nhập bằng Google thất bại. Vui lòng thử lại.",
+    en: "Google sign-in failed. Please try again.",
+  },
   "sign in failed": {
     vi: "Đăng nhập thất bại. Vui lòng thử lại.",
     en: "Sign in failed. Please try again.",

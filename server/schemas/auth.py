@@ -37,6 +37,10 @@ class UserResponse(BaseModel):
     full_name: Optional[str] = None
     role: str = "user"
     totp_enabled: bool = False
+    auth_provider: str = "local"
+    avatar_url: Optional[str] = None
+    has_password: bool = True
+    google_linked: bool = False
     created_at: datetime
 
     class Config:
@@ -51,7 +55,7 @@ class AuthTokenResponse(BaseModel):
     challenge_token: Optional[str] = None
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str = Field(..., min_length=1, description="Current password")
+    current_password: Optional[str] = Field(None, description="Current password (optional if setting initial password for OAuth account)")
     new_password: str = Field(..., min_length=6, description="New password, at least 6 characters")
 
 class UpdateProfileRequest(BaseModel):
@@ -132,3 +136,24 @@ class TwoFactorDisableRequest(BaseModel):
 class TwoFactorStatusResponse(BaseModel):
     totp_enabled: bool
     two_factor_required: bool
+
+
+class GoogleAuthConfigResponse(BaseModel):
+    enabled: bool
+    id_token_enabled: bool = False
+    client_id: Optional[str] = None
+
+
+class GoogleAuthUrlResponse(BaseModel):
+    auth_url: str
+    state: str
+
+
+class GoogleCallbackRequest(BaseModel):
+    code: str = Field(..., min_length=1, description="Google OAuth authorization code")
+    state: str = Field(..., min_length=1, description="Signed OAuth state token")
+    redirect_uri: str = Field(..., min_length=1, description="Frontend redirect URI used in authorization request")
+
+
+class GoogleIdTokenRequest(BaseModel):
+    id_token: str = Field(..., min_length=1, description="Google Identity Services ID token")

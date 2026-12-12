@@ -28,6 +28,9 @@ ADDED_USER_COLUMNS = {
     "ocr_auto_tag": "BOOLEAN NOT NULL DEFAULT true",
     "totp_secret": "VARCHAR(64)",
     "totp_enabled": "BOOLEAN NOT NULL DEFAULT false",
+    "auth_provider": "VARCHAR(20) NOT NULL DEFAULT 'local'",
+    "google_id": "VARCHAR(255)",
+    "avatar_url": "VARCHAR(512)",
 }
 
 ADDED_TRANSACTION_COLUMNS = {
@@ -68,6 +71,13 @@ def ensure_added_columns() -> None:
 
     # Ensure performance indexes also exist on databases initialized before migration 0003.
     with engine.begin() as connection:
+        if "users" in tables:
+            connection.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_google_id "
+                    "ON users (google_id)"
+                )
+            )
         if "transactions" in tables:
             connection.execute(
                 text(

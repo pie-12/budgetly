@@ -28,6 +28,11 @@ class User(Base):
     totp_secret = Column(String(64), nullable=True)
     totp_enabled = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 
+    # Third-party OAuth identity (e.g. Google Sign-In).
+    auth_provider = Column(String(20), nullable=False, default="local", server_default=text("'local'"))
+    google_id = Column(String(255), unique=True, nullable=True, index=True)
+    avatar_url = Column(String(512), nullable=True)
+
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

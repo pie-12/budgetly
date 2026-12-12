@@ -415,8 +415,39 @@ export interface BudgetPayload {
 }
 
 export interface ChangePasswordPayload {
-  current_password: string;
+  current_password?: string;
   new_password: string;
+}
+
+export interface ApiGoogleAuthConfig {
+  enabled: boolean;
+  id_token_enabled: boolean;
+  client_id?: string | null;
+}
+
+export interface ApiGoogleAuthUrl {
+  auth_url: string;
+  state: string;
+}
+
+export interface ApiGoogleAuthResult {
+  access_token?: string | null;
+  token_type: string;
+  user: {
+    id: string;
+    email: string;
+    full_name?: string;
+    role?: string;
+    totp_enabled?: boolean;
+    auth_provider?: string;
+    avatar_url?: string | null;
+    has_password?: boolean;
+    google_linked?: boolean;
+    created_at?: string;
+  };
+  requires_2fa?: boolean;
+  two_factor_setup_required?: boolean;
+  challenge_token?: string | null;
 }
 
 export interface ForgotPasswordPayload {
@@ -823,6 +854,15 @@ export const api = {
   },
 
   // --- Auth & User Profile ---
+  getGoogleAuthConfig: () => request<ApiGoogleAuthConfig>("/auth/google/config"),
+  getGoogleAuthUrl: (redirectUri: string) =>
+    request<ApiGoogleAuthUrl>(
+      `/auth/google/url?redirect_uri=${encodeURIComponent(redirectUri)}`
+    ),
+  googleAuthCallback: (payload: { code: string; state: string; redirect_uri: string }) =>
+    request<ApiGoogleAuthResult>("/auth/google/callback", jsonInit("POST", payload)),
+  googleIdTokenAuth: (idToken: string) =>
+    request<ApiGoogleAuthResult>("/auth/google", jsonInit("POST", { id_token: idToken })),
   changePassword: (payload: ChangePasswordPayload) =>
     request<{ user_id: string }>("/auth/change-password", jsonInit("POST", payload)),
   forgotPassword: (payload: ForgotPasswordPayload) =>

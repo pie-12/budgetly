@@ -10,5 +10,5 @@ python-multipart
 bcrypt
 pyjwt
 
-# Test-only: Starlette's TestClient needs httpx for the endpoint smoke tests.
+# HTTP client for Google OAuth2 token exchange & Starlette TestClient in tests.
 httpx

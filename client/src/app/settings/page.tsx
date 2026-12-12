@@ -210,7 +210,8 @@ export default function SettingsPage() {
     setPasswordError(null);
     setPasswordSuccess(null);
 
-    if (!currentPassword) {
+    const requiresCurrentPassword = user?.has_password !== false;
+    if (requiresCurrentPassword && !currentPassword) {
       setPasswordError(language === "vi" ? "Vui lòng nhập mật khẩu hiện tại." : "Please enter your current password.");
       return;
     }
@@ -228,10 +229,11 @@ export default function SettingsPage() {
     setIsSavingPassword(true);
     try {
       await api.changePassword({
-        current_password: currentPassword,
+        current_password: requiresCurrentPassword ? currentPassword : undefined,
         new_password: newPassword,
       });
 
+      await refreshUser();
       setPasswordSuccess(t("change_password_success"));
       setCurrentPassword("");
       setNewPassword("");
@@ -379,9 +381,14 @@ export default function SettingsPage() {
                           </p>
                         </div>
                       </div>
-                      <StatusBadge tone={user?.role === "admin" ? "info" : "neutral"}>
-                        {(user?.role || "user").toUpperCase()}
-                      </StatusBadge>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {user?.google_linked && (
+                          <StatusBadge tone="success">GOOGLE</StatusBadge>
+                        )}
+                        <StatusBadge tone={user?.role === "admin" ? "info" : "neutral"}>
+                          {(user?.role || "user").toUpperCase()}
+                        </StatusBadge>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
@@ -505,7 +512,14 @@ export default function SettingsPage() {
                   )}
 
                   <div className="space-y-3.5">
-                    {/* Current Password */}
+                    {user?.has_password === false ? (
+                      <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-500/25 text-xs text-emerald-800 dark:text-emerald-200 leading-relaxed">
+                        {language === "vi"
+                          ? "Tài khoản này đăng nhập bằng Google và chưa có mật khẩu riêng. Bạn có thể đặt mật khẩu bên dưới để đăng nhập thêm bằng email."
+                          : "This account signs in via Google without a local password yet. Set one below if you also want email/password login."}
+                      </div>
+                    ) : (
+                    /* Current Password */
                     <div className="space-y-1.5">
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                         {t("current_password")}
@@ -528,6 +542,7 @@ export default function SettingsPage() {
                         </button>
                       </div>
                     </div>
+                    )}
 
                     {/* New Password & Confirm */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -585,7 +600,11 @@ export default function SettingsPage() {
                     type="button"
                     variant="secondary"
                     onClick={handleChangePassword}
-                    disabled={isSavingPassword || !currentPassword || !newPassword}
+                    disabled={
+                      isSavingPassword ||
+                      (user?.has_password !== false && !currentPassword) ||
+                      !newPassword
+                    }
                     className="w-full sm:w-auto min-h-[42px] border-amber-300 dark:border-amber-500/30 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
                   >
                     {isSavingPassword ? (

@@ -1,7 +1,8 @@
+import secrets
 import uuid
 from decimal import Decimal
 from typing import Optional
-from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
@@ -14,9 +15,11 @@ from server.core.security import (
     PASSWORD_RESET_EXPIRE_MINUTES,
     create_2fa_challenge_token,
     create_access_token,
+    create_google_oauth_state_token,
     create_password_reset_token,
     decode_2fa_challenge_token,
     decode_access_token,
+    decode_google_oauth_state_token,
     decode_password_reset_token,
     hash_password,
     password_fingerprint,
@@ -24,6 +27,17 @@ from server.core.security import (
 )
 from server.core.deps import ADMIN_EMAILS, get_current_user, security_bearer
 from server.services.email import send_password_reset_email
+from server.services.google_auth import (
+    GoogleAuthError,
+    GoogleUserProfile,
+    build_google_authorize_url,
+    exchange_google_code,
+    get_google_client_id,
+    is_google_id_token_configured,
+    is_google_oauth_configured,
+    validate_redirect_uri,
+    verify_google_id_token,
+)
 from server.services.preferences import apply_preferences, read_preferences
 from server.services.rbac import is_admin_role
 from server.services.system_settings import DEFAULT_SETTINGS, parse_bool
@@ -46,6 +60,10 @@ from server.schemas.auth import (
     TwoFactorVerifyResponse,
     TwoFactorDisableRequest,
     TwoFactorStatusResponse,
+    GoogleAuthConfigResponse,
+    GoogleAuthUrlResponse,
+    GoogleCallbackRequest,
+    GoogleIdTokenRequest,
 )
 from server.schemas.common import APIResponse
 
@@ -62,6 +80,11 @@ DEFAULT_CATEGORIES = [
 ]
 
 
+def _user_has_password(user: User) -> bool:
+    stored = getattr(user, "password_hash", "") or ""
+    return bool(stored) and not stored.startswith("!oauth!")
+
+
 def _build_user_response(user: User) -> UserResponse:
     return UserResponse(
         id=str(user.id),
@@ -69,8 +92,142 @@ def _build_user_response(user: User) -> UserResponse:
         full_name=user.full_name,
         role=getattr(user, "role", "user") or "user",
         totp_enabled=bool(getattr(user, "totp_enabled", False)),
+        auth_provider=getattr(user, "auth_provider", "local") or "local",
+        avatar_url=getattr(user, "avatar_url", None),
+        has_password=_user_has_password(user),
+        google_linked=bool(getattr(user, "google_id", None)),
         created_at=user.created_at,
     )
+
+
+def _seed_starter_user_data(db: Session, user: User) -> None:
+    """Seed starter categories and a cash wallet for newly provisioned accounts."""
+    for cat in DEFAULT_CATEGORIES:
+        db.add(Category(
+            id=uuid.uuid4(),
+            user_id=user.id,
+            name=cat["name"],
+            type=cat["type"],
+            icon=cat["icon"],
+            color=cat["color"],
+            is_default=True,
+        ))
+
+    db.add(Wallet(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        name="Ví tiền mặt",
+        balance=Decimal("0"),
+        currency="VND",
+    ))
+
+
+def _finalize_login_response(
+    db: Session,
+    user: User,
+    *,
+    otp_code: Optional[str] = None,
+    success_message: str = "Signed in successfully.",
+) -> APIResponse[AuthTokenResponse]:
+    """Enforce active status + 2FA rules and return an authenticated session or challenge."""
+    if not getattr(user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been disabled by an administrator",
+        )
+
+    user_resp = _build_user_response(user)
+    admin_policy_required = _is_two_factor_required_globally(db) and _is_admin_account(user)
+    requires_2fa = bool(getattr(user, "totp_enabled", False)) or admin_policy_required
+
+    if requires_2fa:
+        is_enrolled = bool(getattr(user, "totp_enabled", False) and getattr(user, "totp_secret", None))
+        if otp_code is not None:
+            if not is_enrolled or not verify_totp_code(user.totp_secret, otp_code):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid or expired two-factor authentication code",
+                )
+        else:
+            challenge = create_2fa_challenge_token(user_id=str(user.id), email=user.email)
+            return APIResponse(
+                data=AuthTokenResponse(
+                    access_token=None,
+                    token_type="bearer",
+                    user=user_resp,
+                    requires_2fa=True,
+                    two_factor_setup_required=not is_enrolled,
+                    challenge_token=challenge,
+                ),
+                message=(
+                    "Two-factor authentication enrollment required."
+                    if not is_enrolled
+                    else "Two-factor authentication code required."
+                ),
+            )
+
+    token = create_access_token(data={"sub": str(user.id), "email": user.email})
+    return APIResponse(
+        data=AuthTokenResponse(
+            access_token=token,
+            token_type="bearer",
+            user=user_resp,
+            requires_2fa=False,
+        ),
+        message=success_message,
+    )
+
+
+def _find_or_provision_google_user(db: Session, profile: GoogleUserProfile) -> User:
+    """Resolve an existing user by google_id/email or provision a new Google account."""
+    user = db.query(User).filter(User.google_id == profile.sub).first()
+    if user is None:
+        user = db.query(User).filter(User.email == profile.email).first()
+
+    if user is not None:
+        # Block disabled accounts before mutating profile linkage.
+        if not getattr(user, "is_active", True):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This account has been disabled by an administrator",
+            )
+
+        changed = False
+        if getattr(user, "google_id", None) != profile.sub:
+            user.google_id = profile.sub
+            changed = True
+        if profile.full_name and not (user.full_name or "").strip():
+            user.full_name = profile.full_name
+            changed = True
+        if profile.avatar_url and getattr(user, "avatar_url", None) != profile.avatar_url:
+            user.avatar_url = profile.avatar_url
+            changed = True
+        current_provider = getattr(user, "auth_provider", "local") or "local"
+        if current_provider == "local":
+            user.auth_provider = "both"
+            changed = True
+        if changed:
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+        return user
+
+    new_user = User(
+        id=uuid.uuid4(),
+        email=profile.email,
+        # Sentinel hash prevents password login while preserving non-null constraint.
+        password_hash=f"!oauth!{secrets.token_urlsafe(32)}",
+        full_name=profile.full_name or profile.email.split("@")[0],
+        auth_provider="google",
+        google_id=profile.sub,
+        avatar_url=profile.avatar_url,
+    )
+    db.add(new_user)
+    db.flush()
+    _seed_starter_user_data(db, new_user)
+    db.commit()
+    db.refresh(new_user)
+    return new_user
 
 
 def _is_two_factor_required_globally(db: Session) -> bool:
@@ -145,30 +302,14 @@ def register(req: RegisterRequest, db: Session = Depends(get_db)):
         id=uuid.uuid4(),
         email=email_clean,
         password_hash=hash_password(req.password),
-        full_name=req.full_name.strip() if req.full_name else email_clean.split("@")[0]
+        full_name=req.full_name.strip() if req.full_name else email_clean.split("@")[0],
+        auth_provider="local",
     )
     db.add(new_user)
     db.flush()
 
     # Seed a starter catalog so the dashboard is usable right after sign-up.
-    for cat in DEFAULT_CATEGORIES:
-        db.add(Category(
-            id=uuid.uuid4(),
-            user_id=new_user.id,
-            name=cat["name"],
-            type=cat["type"],
-            icon=cat["icon"],
-            color=cat["color"],
-            is_default=True
-        ))
-
-    db.add(Wallet(
-        id=uuid.uuid4(),
-        user_id=new_user.id,
-        name="Ví tiền mặt",
-        balance=Decimal("0"),
-        currency="VND"
-    ))
+    _seed_starter_user_data(db, new_user)
 
     db.commit()
     db.refresh(new_user)
@@ -199,53 +340,105 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
             detail="Incorrect email or password. Please try again."
         )
 
-    # A disabled account must not receive a fresh token even with valid credentials.
-    if not getattr(user, "is_active", True):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="This account has been disabled by an administrator",
+    return _finalize_login_response(
+        db,
+        user,
+        otp_code=req.otp_code,
+        success_message="Signed in successfully.",
+    )
+
+
+@router.get("/google/config", response_model=APIResponse[GoogleAuthConfigResponse])
+def get_google_auth_config():
+    """Return public Google Sign-In availability flags without exposing secrets."""
+    client_id = get_google_client_id()
+    return APIResponse(
+        data=GoogleAuthConfigResponse(
+            enabled=is_google_oauth_configured(),
+            id_token_enabled=is_google_id_token_configured(),
+            client_id=client_id or None,
+        ),
+        message="Google Sign-In configuration retrieved",
+    )
+
+
+@router.get("/google/url", response_model=APIResponse[GoogleAuthUrlResponse])
+def get_google_auth_url(
+    redirect_uri: str = Query(..., min_length=1, description="Frontend OAuth callback URL"),
+):
+    """Build a CSRF-protected Google OAuth 2.0 consent URL."""
+    try:
+        validated_uri = validate_redirect_uri(redirect_uri)
+        state = create_google_oauth_state_token(
+            redirect_uri=validated_uri,
+            nonce=secrets.token_urlsafe(16),
         )
-
-    user_resp = _build_user_response(user)
-    admin_policy_required = _is_two_factor_required_globally(db) and _is_admin_account(user)
-    requires_2fa = bool(getattr(user, "totp_enabled", False)) or admin_policy_required
-
-    if requires_2fa:
-        is_enrolled = bool(getattr(user, "totp_enabled", False) and getattr(user, "totp_secret", None))
-        if req.otp_code is not None:
-            if not is_enrolled or not verify_totp_code(user.totp_secret, req.otp_code):
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Invalid or expired two-factor authentication code",
-                )
-        else:
-            challenge = create_2fa_challenge_token(user_id=str(user.id), email=user.email)
-            return APIResponse(
-                data=AuthTokenResponse(
-                    access_token=None,
-                    token_type="bearer",
-                    user=user_resp,
-                    requires_2fa=True,
-                    two_factor_setup_required=not is_enrolled,
-                    challenge_token=challenge,
-                ),
-                message=(
-                    "Two-factor authentication enrollment required."
-                    if not is_enrolled
-                    else "Two-factor authentication code required."
-                ),
-            )
-
-    token = create_access_token(data={"sub": str(user.id), "email": user.email})
+        auth_url = build_google_authorize_url(
+            redirect_uri=validated_uri,
+            state=state,
+        )
+    except GoogleAuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
     return APIResponse(
-        data=AuthTokenResponse(
-            access_token=token,
-            token_type="bearer",
-            user=user_resp,
-            requires_2fa=False,
-        ),
-        message="Signed in successfully."
+        data=GoogleAuthUrlResponse(auth_url=auth_url, state=state),
+        message="Google OAuth URL generated successfully",
+    )
+
+
+@router.post("/google/callback", response_model=APIResponse[AuthTokenResponse])
+def google_oauth_callback(
+    req: GoogleCallbackRequest,
+    db: Session = Depends(get_db),
+):
+    """Verify OAuth state, exchange Google authorization code, and issue Budgetly JWT."""
+    state_payload = decode_google_oauth_state_token(req.state)
+    if not state_payload:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired Google login state. Please try again.",
+        )
+
+    try:
+        validated_uri = validate_redirect_uri(req.redirect_uri)
+    except GoogleAuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+    if state_payload.get("redirect_uri") != validated_uri:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Google login redirect URI mismatch. Please try again.",
+        )
+
+    try:
+        profile = exchange_google_code(code=req.code, redirect_uri=validated_uri)
+    except GoogleAuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+    user = _find_or_provision_google_user(db, profile)
+    return _finalize_login_response(
+        db,
+        user,
+        success_message="Signed in with Google successfully.",
+    )
+
+
+@router.post("/google", response_model=APIResponse[AuthTokenResponse])
+def google_id_token_login(
+    req: GoogleIdTokenRequest,
+    db: Session = Depends(get_db),
+):
+    """Verify a Google Identity Services ID token and sign in or create the user."""
+    try:
+        profile = verify_google_id_token(req.id_token)
+    except GoogleAuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+    user = _find_or_provision_google_user(db, profile)
+    return _finalize_login_response(
+        db,
+        user,
+        success_message="Signed in with Google successfully.",
     )
 
 
@@ -288,23 +481,25 @@ def change_password(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Securely verify current password and update to new password in PostgreSQL."""
-    # 1. Verify current password
-    if not verify_password(req.current_password, current_user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The current password is incorrect. Please try again."
-        )
+    """Securely verify current password (if any) and update to new password in PostgreSQL."""
+    has_existing_password = _user_has_password(current_user)
 
-    # 2. Check that new password is not identical to current
-    if req.new_password == req.current_password:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The new password must be different from the current one."
-        )
+    if has_existing_password:
+        if not req.current_password or not verify_password(req.current_password, current_user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The current password is incorrect. Please try again."
+            )
 
-    # 3. Hash and persist in PostgreSQL
+        if req.new_password == req.current_password:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The new password must be different from the current one."
+            )
+
     current_user.password_hash = hash_password(req.new_password)
+    if getattr(current_user, "auth_provider", "local") == "google":
+        current_user.auth_provider = "both"
     db.commit()
 
     return APIResponse(
@@ -430,6 +625,8 @@ def reset_password(
         )
 
     user.password_hash = hash_password(req.new_password)
+    if getattr(user, "auth_provider", "local") == "google":
+        user.auth_provider = "both"
     db.commit()
 
     return APIResponse(

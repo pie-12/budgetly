@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
+import { api, ApiGoogleAuthResult, getErrorMessage } from "@/services/api";
 import { extractApiErrorDetail, localizeSystemMessage } from "@/utils/systemMessages";
 
 export interface User {
@@ -11,6 +12,10 @@ export interface User {
   full_name?: string;
   role?: string;
   totp_enabled?: boolean;
+  auth_provider?: string;
+  avatar_url?: string | null;
+  has_password?: boolean;
+  google_linked?: boolean;
   created_at?: string;
 }
 
@@ -36,6 +41,12 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<LoginResult>;
+  loginWithGoogleCallback: (
+    code: string,
+    state: string,
+    redirectUri: string
+  ) => Promise<LoginResult>;
+  loginWithGoogleIdToken: (idToken: string) => Promise<LoginResult>;
   completeTwoFactorLogin: (code: string, challengeToken: string) => Promise<{ success: boolean; message?: string }>;
   register: (email: string, password: string, fullName?: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
@@ -192,6 +203,91 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         message: localizeSystemMessage(
           "Could not reach the server. Please check your connection.",
           language
+        ),
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const applyAuthSessionPayload = (
+    payload: ApiGoogleAuthResult,
+    rawMessage?: string
+  ): LoginResult => {
+    if (payload.requires_2fa) {
+      return {
+        success: false,
+        requires2FA: true,
+        twoFactorSetupRequired: Boolean(payload.two_factor_setup_required),
+        challengeToken: payload.challenge_token || undefined,
+        message: localizeSystemMessage(
+          rawMessage || "Two-factor authentication required",
+          language
+        ),
+      };
+    }
+
+    if (payload.access_token) {
+      const accessToken = payload.access_token;
+      const userData = payload.user;
+
+      localStorage.setItem(STORAGE_TOKEN_KEY, accessToken);
+      localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(userData));
+
+      setToken(accessToken);
+      setUser(userData);
+
+      return {
+        success: true,
+        message: localizeSystemMessage(rawMessage || "Signed in successfully", language),
+      };
+    }
+
+    return {
+      success: false,
+      message: localizeSystemMessage("Invalid response from the server", language),
+    };
+  };
+
+  // Sign in with Google OAuth authorization code callback
+  const loginWithGoogleCallback = async (
+    code: string,
+    state: string,
+    redirectUri: string
+  ): Promise<LoginResult> => {
+    try {
+      setIsLoading(true);
+      const res = await api.googleAuthCallback({
+        code,
+        state,
+        redirect_uri: redirectUri,
+      });
+      return applyAuthSessionPayload(res.data, res.message);
+    } catch (err) {
+      return {
+        success: false,
+        message: getErrorMessage(
+          err,
+          localizeSystemMessage("Google sign-in failed. Please try again.", language)
+        ),
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Sign in with Google Identity Services ID token
+  const loginWithGoogleIdToken = async (idToken: string): Promise<LoginResult> => {
+    try {
+      setIsLoading(true);
+      const res = await api.googleIdTokenAuth(idToken);
+      return applyAuthSessionPayload(res.data, res.message);
+    } catch (err) {
+      return {
+        success: false,
+        message: getErrorMessage(
+          err,
+          localizeSystemMessage("Google sign-in failed. Please try again.", language)
         ),
       };
     } finally {
@@ -362,6 +458,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: !!token && !!user,
         isAdmin,
         login,
+        loginWithGoogleCallback,
+        loginWithGoogleIdToken,
         completeTwoFactorLogin,
         register,
         logout,
