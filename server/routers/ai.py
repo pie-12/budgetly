@@ -337,6 +337,7 @@ def get_ai_forecast(
 
 
 TRAILING_WEEKS = 4
+WEEKLY_DAILY_CACHE_TYPE = "WEEKLY_INSIGHTS_DAILY_CACHE"
 
 
 @router.get("/insights", response_model=APIResponse[InsightsResponse])
@@ -348,11 +349,34 @@ def get_ai_insights(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Weekly spending anomaly detection: analyzes all transactions in the current week
-    and compares against the previous week and trailing weekly baseline via Gemini AI
-    (with deterministic statistical fallback)."""
+    """Weekly spending anomaly detection: runs at most once per day per user and
+    persists the daily snapshot in AIInsightsLog so subsequent Home/Analytics
+    visits during the same day load from DB without spending extra AI tokens."""
     now = datetime.utcnow() + timedelta(hours=7)
     today = anchor_date or now.date()
+    today_key = today.isoformat()
+
+    cached_row = (
+        db.query(AIInsightsLog)
+        .filter(
+            AIInsightsLog.user_id == current_user.id,
+            AIInsightsLog.insight_type == WEEKLY_DAILY_CACHE_TYPE,
+            AIInsightsLog.message == today_key,
+        )
+        .order_by(AIInsightsLog.created_at.desc())
+        .first()
+    )
+    if cached_row and isinstance(cached_row.metrics_data, dict):
+        try:
+            cached_insights = InsightsResponse(**cached_row.metrics_data)
+            return APIResponse(
+                data=cached_insights,
+                message=f"Loaded daily weekly spending insights from DB cache ({today_key})",
+            )
+        except Exception:
+            # Invalid or legacy cache payload: fall through and refresh cleanly.
+            pass
+
     cur_start, cur_end = anomaly.week_bounds(today)
     prev_start = cur_start - timedelta(days=7)
     prev_end = cur_start - timedelta(days=1)
@@ -465,6 +489,7 @@ def get_ai_insights(
             row.message
             for row in db.query(AIInsightsLog).filter(
                 AIInsightsLog.user_id == current_user.id,
+                AIInsightsLog.insight_type == "WEEKLY_ANOMALY_DETECTED",
                 AIInsightsLog.created_at >= cur_start_dt,
             ).all()
         }
@@ -484,25 +509,45 @@ def get_ai_insights(
             db.commit()
 
     week_label = f"{cur_start.isoformat()}..{cur_end.isoformat()}"
+    insights_data = InsightsResponse(
+        period_type="weekly",
+        month=week_label,
+        months_analysed=TRAILING_WEEKS,
+        week_start=cur_start.isoformat(),
+        week_end=cur_end.isoformat(),
+        previous_week_start=prev_start.isoformat(),
+        previous_week_end=prev_end.isoformat(),
+        current_week_total=round(current_week_total, 2),
+        previous_week_total=round(previous_week_total, 2),
+        change_percentage=change_pct,
+        transactions_analysed=len(current_transactions),
+        summary_vi=summary_vi,
+        summary_en=summary_en,
+        source=source,
+        anomalies=[AnomalyItem(**item) for item in found],
+        generated_at=now,
+    )
+
+    if current_transactions:
+        snapshot = insights_data.model_dump(mode="json")
+        if cached_row:
+            cached_row.metrics_data = snapshot
+            cached_row.created_at = now
+        else:
+            db.add(
+                AIInsightsLog(
+                    id=uuid.uuid4(),
+                    user_id=current_user.id,
+                    insight_type=WEEKLY_DAILY_CACHE_TYPE,
+                    message=today_key,
+                    metrics_data=snapshot,
+                    is_read=True,
+                )
+            )
+        db.commit()
+
     return APIResponse(
-        data=InsightsResponse(
-            period_type="weekly",
-            month=week_label,
-            months_analysed=TRAILING_WEEKS,
-            week_start=cur_start.isoformat(),
-            week_end=cur_end.isoformat(),
-            previous_week_start=prev_start.isoformat(),
-            previous_week_end=prev_end.isoformat(),
-            current_week_total=round(current_week_total, 2),
-            previous_week_total=round(previous_week_total, 2),
-            change_percentage=change_pct,
-            transactions_analysed=len(current_transactions),
-            summary_vi=summary_vi,
-            summary_en=summary_en,
-            source=source,
-            anomalies=[AnomalyItem(**item) for item in found],
-            generated_at=now,
-        ),
+        data=insights_data,
         message=(
             f"Detected {len(found)} weekly spending anomaly(ies) ({week_label})"
             if found
