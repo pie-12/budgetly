@@ -356,384 +356,274 @@ export default function SettingsPage() {
             subtitle={t("settings_subtitle")}
           />
 
-          <div className="w-full">
-            <form onSubmit={handleSave} className="space-y-5 sm:space-y-6">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start">
-              {/* User Profile Card */}
-              <Card className="space-y-5">
-                <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                  <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                    <User className="w-4 h-4" strokeWidth={2} />
-                  </div>
-                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
-                    {t("profile_info")}
-                  </h3>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      {t("full_name")}
-                    </label>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={fullName}
-                        onChange={(e) => setFullNameOverride(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
-                        placeholder={language === "vi" ? "Nhập họ và tên..." : "Enter full name..."}
-                      />
+          <div className="w-full space-y-5 sm:space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-stretch">
+              {/* Row 1 Left: User Profile Card */}
+              <form onSubmit={handleSave} className="h-full">
+                <Card className="h-full flex flex-col justify-between gap-5">
+                  <div className="space-y-5">
+                    <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                          <User className="w-4 h-4" strokeWidth={2} />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                            {t("profile_info")}
+                          </h3>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {language === "vi"
+                              ? "Cập nhật tên hiển thị và thông tin tài khoản cá nhân"
+                              : "Update your display name and account details"}
+                          </p>
+                        </div>
+                      </div>
+                      <StatusBadge tone={user?.role === "admin" ? "info" : "neutral"}>
+                        {(user?.role || "user").toUpperCase()}
+                      </StatusBadge>
                     </div>
-                  </div>
 
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      {t("email")}
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="email"
-                        value={email}
-                        disabled
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400 cursor-not-allowed"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {profileError && (
-                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{profileError}</span>
-                  </div>
-                )}
-
-                {isSaved && (
-                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
-                    <Check className="w-4 h-4 shrink-0" />
-                    <span>{t("profile_updated_success")}</span>
-                  </div>
-                )}
-              </Card>
-
-              {/* Security & Change Password Card */}
-              <Card className="space-y-5">
-                <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                  <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200/60 dark:border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400">
-                    <KeyRound className="w-4 h-4" strokeWidth={2} />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
-                      {t("security_settings")}
-                    </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {t("security_desc")}
-                    </p>
-                  </div>
-                </div>
-
-                {passwordError && (
-                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{passwordError}</span>
-                  </div>
-                )}
-
-                {passwordSuccess && (
-                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
-                    <Check className="w-4 h-4 shrink-0" />
-                    <span>{passwordSuccess}</span>
-                  </div>
-                )}
-
-                <div className="space-y-3.5">
-                  {/* Current Password */}
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      {t("current_password")}
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type={showCurrentPassword ? "text" : "password"}
-                        value={currentPassword}
-                        onChange={(e) => setCurrentPassword(e.target.value)}
-                        className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
-                        placeholder="••••••••"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                      >
-                        {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* New Password & Confirm */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        {t("new_password")}
-                      </label>
-                      <div className="relative">
-                        <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type={showNewPassword ? "text" : "password"}
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
-                          placeholder={language === "vi" ? "Tối thiểu 6 ký tự..." : "Minimum 6 characters..."}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowNewPassword(!showNewPassword)}
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                        >
-                          {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
+                    <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-600 dark:bg-emerald-500 text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
+                        {(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                          {fullName.trim() || user?.email || "Budgetly User"}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {email || "—"}
+                        </p>
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        {t("confirm_new_password")}
-                      </label>
-                      <div className="relative">
-                        <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type={showConfirmPassword ? "text" : "password"}
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
-                          placeholder={language === "vi" ? "Nhập lại mật khẩu mới..." : "Re-enter new password..."}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                        >
-                          {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {t("full_name")}
+                        </label>
+                        <div className="relative">
+                          <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={fullName}
+                            onChange={(e) => setFullNameOverride(e.target.value)}
+                            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
+                            placeholder={language === "vi" ? "Nhập họ và tên..." : "Enter full name..."}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {t("email")}
+                        </label>
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="email"
+                            value={email}
+                            disabled
+                            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                          />
+                        </div>
                       </div>
                     </div>
+
+                    {profileError && (
+                      <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{profileError}</span>
+                      </div>
+                    )}
+
+                    {isSaved && (
+                      <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
+                        <Check className="w-4 h-4 shrink-0" />
+                        <span>{t("profile_updated_success")}</span>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="flex justify-end pt-2">
+                  <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800/80">
                     <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={handleChangePassword}
-                      disabled={isSavingPassword || !currentPassword || !newPassword}
-                      className="w-full sm:w-auto min-h-[42px] border-amber-300 dark:border-amber-500/30 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+                      type="submit"
+                      disabled={isSavingProfile}
+                      className="w-full sm:w-auto min-h-[42px]"
                     >
-                      {isSavingPassword ? (
+                      {isSavingProfile ? (
                         <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>{language === "vi" ? "Đang xử lý..." : "Updating..."}</span>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>{language === "vi" ? "Đang lưu..." : "Saving..."}</span>
+                        </>
+                      ) : isSaved ? (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>{language === "vi" ? "Đã lưu thay đổi" : "Profile saved"}</span>
                         </>
                       ) : (
                         <>
-                          <KeyRound className="w-3.5 h-3.5" />
-                          <span>{t("change_password_btn")}</span>
+                          <Save className="w-4 h-4" />
+                          <span>{t("save_settings")}</span>
                         </>
                       )}
                     </Button>
                   </div>
-                </div>
-              </Card>
+                </Card>
+              </form>
 
-              {/* Two-Factor Authentication (2FA) Card */}
-              <Card className="lg:col-span-2 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                      <ShieldCheck className="w-4 h-4" strokeWidth={2} />
+              {/* Row 1 Right: Security & Change Password Card */}
+              <Card className="h-full flex flex-col justify-between gap-5">
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200/60 dark:border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                      <KeyRound className="w-4 h-4" strokeWidth={2} />
                     </div>
                     <div className="min-w-0">
                       <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
-                        {language === "vi" ? "Xác thực Hai Yếu Tố (2FA / TOTP)" : "Two-Factor Authentication (2FA / TOTP)"}
+                        {t("security_settings")}
                       </h3>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {language === "vi"
-                          ? "Bảo vệ tài khoản bằng mã OTP 6 chữ số thay đổi mỗi 30 giây"
-                          : "Protect your account with a time-based 6-digit authenticator code"}
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {t("security_desc")}
                       </p>
                     </div>
                   </div>
-                  <StatusBadge tone={totpEnabled ? "success" : "neutral"}>
-                    {isLoading2FA
-                      ? "..."
-                      : totpEnabled
-                      ? language === "vi"
-                        ? "Đã bật 2FA"
-                        : "2FA Enabled"
-                      : language === "vi"
-                      ? "Chưa bật"
-                      : "Not Enabled"}
-                  </StatusBadge>
-                </div>
 
-                {twoFactorRequiredPolicy && (
-                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 text-[11px] leading-relaxed">
-                    {language === "vi"
-                      ? "Chính sách hệ thống đang bật bắt buộc 2FA (`two_factor_required = true`) cho tài khoản Quản trị viên khi đăng nhập."
-                      : "System policy currently enforces 2FA (`two_factor_required = true`) on Administrator sign-ins."}
-                  </div>
-                )}
+                  {passwordError && (
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{passwordError}</span>
+                    </div>
+                  )}
 
-                {twoFactorError && (
-                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{twoFactorError}</span>
-                  </div>
-                )}
+                  {passwordSuccess && (
+                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span>{passwordSuccess}</span>
+                    </div>
+                  )}
 
-                {twoFactorSuccess && (
-                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
-                    <Check className="w-4 h-4 shrink-0" />
-                    <span>{twoFactorSuccess}</span>
-                  </div>
-                )}
-
-                {!totpEnabled && !twoFactorSecret && (
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      onClick={handleSetupTwoFactor}
-                      disabled={isLoading2FA || isProcessing2FA}
-                      className="w-full sm:w-auto min-h-[42px]"
-                    >
-                      {isProcessing2FA ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
-                      <span>{language === "vi" ? "Thiết lập 2FA ngay" : "Set up 2FA"}</span>
-                    </Button>
-                  </div>
-                )}
-
-                {!totpEnabled && twoFactorSecret && (
-                  <div className="flex flex-col md:flex-row gap-5 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/80">
-                    {twoFactorUri && (
-                      <div className="flex flex-col items-center justify-center gap-2 shrink-0">
-                        <QrCodeSvg
-                          value={twoFactorUri}
-                          size={168}
-                          label={language === "vi" ? "Mã QR thiết lập 2FA" : "2FA Setup QR Code"}
+                  <div className="space-y-3.5">
+                    {/* Current Password */}
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        {t("current_password")}
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type={showCurrentPassword ? "text" : "password"}
+                          value={currentPassword}
+                          onChange={(e) => setCurrentPassword(e.target.value)}
+                          className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
+                          placeholder="••••••••"
                         />
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
-                          {language === "vi"
-                            ? "Quét bằng Google Authenticator / Authy"
-                            : "Scan with Google Authenticator / Authy"}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="flex-1 min-w-0 space-y-3">
-                      <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        {language === "vi"
-                          ? "Bước 1: Quét mã QR bên cạnh hoặc sao chép khóa bí mật vào Google Authenticator / Authy:"
-                          : "Step 1: Scan the QR code or add this secret key to Google Authenticator / Authy:"}
-                      </p>
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                        <code className="text-xs font-mono font-bold text-slate-900 dark:text-slate-100 break-all">
-                          {twoFactorSecret}
-                        </code>
-                        <Button
+                        <button
                           type="button"
-                          size="sm"
-                          onClick={handleCopyTwoFactorSecret}
-                          className="shrink-0"
+                          onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                         >
-                          <Copy className="w-3 h-3" />
-                          <span>{copiedTwoFactorSecret ? (language === "vi" ? "Đã chép" : "Copied") : (language === "vi" ? "Sao chép" : "Copy")}</span>
-                        </Button>
+                          {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* New Password & Confirm */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {t("new_password")}
+                        </label>
+                        <div className="relative">
+                          <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type={showNewPassword ? "text" : "password"}
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
+                            placeholder={language === "vi" ? "Tối thiểu 6 ký tự..." : "Minimum 6 characters..."}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowNewPassword(!showNewPassword)}
+                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                          >
+                            {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="pt-1 space-y-2">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                          {language === "vi"
-                            ? "Bước 2: Nhập mã OTP 6 chữ số để kích hoạt:"
-                            : "Step 2: Enter the 6-digit OTP code to activate:"}
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {t("confirm_new_password")}
                         </label>
-                        <div className="flex flex-col sm:flex-row gap-2.5">
+                        <div className="relative">
+                          <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                           <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={6}
-                            value={twoFactorOtp}
-                            onChange={(e) => setTwoFactorOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                            placeholder="123456"
-                            className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono tracking-widest text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                            type={showConfirmPassword ? "text" : "password"}
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors"
+                            placeholder={language === "vi" ? "Nhập lại mật khẩu mới..." : "Re-enter new password..."}
                           />
-                          <Button
+                          <button
                             type="button"
-                            onClick={handleVerifyTwoFactorSetup}
-                            disabled={isProcessing2FA}
-                            className="min-h-[42px]"
+                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                           >
-                            {language === "vi" ? "Xác nhận & Bật 2FA" : "Verify & Enable 2FA"}
-                          </Button>
+                            {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
                         </div>
                       </div>
                     </div>
                   </div>
-                )}
+                </div>
 
-                {totpEnabled && (
-                  <div className="space-y-2.5 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/80">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      {language === "vi"
-                        ? "Nhập mã OTP hiện tại nếu bạn muốn tắt 2FA:"
-                        : "Enter a current OTP code if you wish to disable 2FA:"}
-                    </label>
-                    <div className="flex flex-col sm:flex-row gap-2.5">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        value={twoFactorOtp}
-                        onChange={(e) => setTwoFactorOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                        placeholder="123456"
-                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono tracking-widest text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-                      />
-                      <Button
-                        type="button"
-                        variant="danger"
-                        onClick={handleDisableTwoFactor}
-                        disabled={isProcessing2FA}
-                        className="min-h-[42px]"
-                      >
-                        {language === "vi" ? "Tắt 2FA" : "Disable 2FA"}
-                      </Button>
-                    </div>
-                  </div>
-                )}
+                <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handleChangePassword}
+                    disabled={isSavingPassword || !currentPassword || !newPassword}
+                    className="w-full sm:w-auto min-h-[42px] border-amber-300 dark:border-amber-500/30 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+                  >
+                    {isSavingPassword ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>{language === "vi" ? "Đang xử lý..." : "Updating..."}</span>
+                      </>
+                    ) : (
+                      <>
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>{t("change_password_btn")}</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
               </Card>
 
-              {/* Theme & Appearance Card */}
-              <Card className="space-y-5">
+              {/* Row 2 Left: Theme & Appearance Card */}
+              <Card className="h-full flex flex-col justify-between gap-5">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                  <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200/60 dark:border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                  <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200/60 dark:border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
                     <Palette className="w-4 h-4" strokeWidth={2} />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
                       {t("appearance_mode")}
                     </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                       {language === "vi" ? "Tùy chọn phong cách hiển thị ứng dụng phù hợp với môi trường làm việc" : "Display styling and color scheme preferences"}
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
                   {/* Light Mode Button */}
                   <button
                     type="button"
                     onClick={() => setTheme("light")}
-                    className={`p-4 rounded-xl border flex flex-col items-center gap-3 transition-all cursor-pointer ${
+                    className={`p-4 min-h-[116px] rounded-xl border flex flex-col items-center justify-center gap-3 transition-all cursor-pointer ${
                       theme === "light"
                         ? "bg-emerald-50/80 dark:bg-emerald-950/70 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/20 shadow-xs"
                         : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700"
@@ -754,7 +644,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => setTheme("dark")}
-                    className={`p-4 rounded-xl border flex flex-col items-center gap-3 transition-all cursor-pointer ${
+                    className={`p-4 min-h-[116px] rounded-xl border flex flex-col items-center justify-center gap-3 transition-all cursor-pointer ${
                       theme === "dark"
                         ? "bg-emerald-50/80 dark:bg-emerald-950/70 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/20 shadow-xs"
                         : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700"
@@ -773,39 +663,39 @@ export default function SettingsPage() {
                 </div>
               </Card>
 
-              {/* Language Selection Card */}
-              <Card className="space-y-5">
+              {/* Row 2 Right: Language Selection Card */}
+              <Card className="h-full flex flex-col justify-between gap-5">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                  <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                  <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                     <Globe className="w-4 h-4" strokeWidth={2} />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
                       {language === "vi" ? "Ngôn ngữ hệ thống (Language)" : "System Language"}
                     </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                       {language === "vi" ? "Đồng bộ ngôn ngữ hiển thị trên toàn bộ trang người dùng và trang quản trị" : "Synchronize language across both user portal and admin side"}
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
                   {/* Vietnamese */}
                   <button
                     type="button"
                     onClick={() => setLanguage("vi")}
-                    className={`p-4 rounded-xl border flex items-center gap-3 transition-all cursor-pointer ${
+                    className={`p-4 min-h-[116px] rounded-xl border flex flex-col items-center justify-center gap-3 transition-all cursor-pointer ${
                       language === "vi"
                         ? "bg-emerald-50/80 dark:bg-emerald-950/70 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/20 shadow-xs"
                         : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700"
                     }`}
                   >
-                    <div className="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 font-extrabold text-sm flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 font-extrabold text-xs flex items-center justify-center shrink-0">
                       VN
                     </div>
-                    <div className="text-left">
+                    <div className="text-center">
                       <div className="text-xs font-bold text-slate-900 dark:text-slate-100">Tiếng Việt</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Mặc định hệ thống</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Mặc định hệ thống</div>
                     </div>
                   </button>
 
@@ -813,42 +703,41 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => setLanguage("en")}
-                    className={`p-4 rounded-xl border flex items-center gap-3 transition-all cursor-pointer ${
+                    className={`p-4 min-h-[116px] rounded-xl border flex flex-col items-center justify-center gap-3 transition-all cursor-pointer ${
                       language === "en"
                         ? "bg-emerald-50/80 dark:bg-emerald-950/70 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/20 shadow-xs"
                         : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700"
                     }`}
                   >
-                    <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-extrabold text-sm flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-extrabold text-xs flex items-center justify-center shrink-0">
                       EN
                     </div>
-                    <div className="text-left">
+                    <div className="text-center">
                       <div className="text-xs font-bold text-slate-900 dark:text-slate-100">English</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Global language</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Global language</div>
                     </div>
                   </button>
                 </div>
               </Card>
-              </div>
 
-              {/* AI & Automation Configuration */}
-              <Card className="space-y-5">
+              {/* Row 3 Left: AI & Automation Configuration */}
+              <Card className="h-full flex flex-col gap-5">
                 <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                       <Bot className="w-4 h-4" strokeWidth={2} />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
                         {t("ai_config")}
                       </h3>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {language === "vi" ? "Thiết lập các tính năng xử lý ngôn ngữ tự nhiên và phát hiện rủi ro chi tiêu" : "NLP transaction parsing and smart budget anomaly rules"}
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {language === "vi" ? "Thiết lập xử lý ngôn ngữ tự nhiên và cảnh báo chi tiêu" : "NLP transaction parsing and smart budget anomaly rules"}
                       </p>
                     </div>
                   </div>
                   {(isLoadingPrefs || savingPrefKey) && (
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
                       <span>{language === "vi" ? "Đang đồng bộ..." : "Syncing..."}</span>
                     </span>
@@ -882,7 +771,7 @@ export default function SettingsPage() {
                   </div>
                 )}
 
-                <div className="space-y-3.5">
+                <div className="flex-1 flex flex-col justify-between gap-3.5">
                   <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2">
@@ -978,42 +867,228 @@ export default function SettingsPage() {
                 </div>
               </Card>
 
-              {/* Action Buttons */}
-              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
-                <Button
-                  type="button"
-                  variant="danger"
-                  onClick={logout}
-                  className="min-h-[42px]"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>{t("logout")}</span>
-                </Button>
+              {/* Row 3 Right: Two-Factor Authentication (2FA) Card */}
+              <Card className="h-full flex flex-col justify-between gap-4">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <ShieldCheck className="w-4 h-4" strokeWidth={2} />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                          {language === "vi" ? "Xác thực Hai Yếu Tố (2FA / TOTP)" : "Two-Factor Authentication (2FA / TOTP)"}
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {language === "vi"
+                            ? "Bảo vệ tài khoản bằng mã OTP 6 chữ số thay đổi mỗi 30 giây"
+                            : "Protect your account with a time-based 6-digit authenticator code"}
+                        </p>
+                      </div>
+                    </div>
+                    <StatusBadge tone={totpEnabled ? "success" : "neutral"}>
+                      {isLoading2FA
+                        ? "..."
+                        : totpEnabled
+                        ? language === "vi"
+                          ? "Đã bật 2FA"
+                          : "2FA Enabled"
+                        : language === "vi"
+                        ? "Chưa bật"
+                        : "Not Enabled"}
+                    </StatusBadge>
+                  </div>
 
-                <Button
-                  type="submit"
-                  disabled={isSavingProfile}
-                  className="min-h-[44px]"
-                >
-                  {isSavingProfile ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>{language === "vi" ? "Đang lưu..." : "Saving..."}</span>
-                    </>
-                  ) : isSaved ? (
-                    <>
-                      <Check className="w-4 h-4" />
-                      <span>{language === "vi" ? "Đã lưu thay đổi" : "Preferences saved"}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-4 h-4" />
-                      <span>{t("save_settings")}</span>
-                    </>
+                  {twoFactorRequiredPolicy && (
+                    <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 text-[11px] leading-relaxed">
+                      {language === "vi"
+                        ? "Chính sách hệ thống đang bật bắt buộc 2FA (`two_factor_required = true`) cho tài khoản Quản trị viên khi đăng nhập."
+                        : "System policy currently enforces 2FA (`two_factor_required = true`) on Administrator sign-ins."}
+                    </div>
                   )}
-                </Button>
+
+                  {twoFactorError && (
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{twoFactorError}</span>
+                    </div>
+                  )}
+
+                  {twoFactorSuccess && (
+                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span>{twoFactorSuccess}</span>
+                    </div>
+                  )}
+
+                  {!totpEnabled && !twoFactorSecret && (
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70 space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
+                      <p className="font-semibold text-slate-800 dark:text-slate-100">
+                        {language === "vi"
+                          ? "Tăng cường lớp bảo vệ đăng nhập:"
+                          : "Add an extra layer of sign-in security:"}
+                      </p>
+                      <ul className="space-y-1.5 text-[11px] text-slate-500 dark:text-slate-400 list-disc pl-4">
+                        <li>
+                          {language === "vi"
+                            ? "Sinh mã QR nội bộ chuẩn TOTP để quét bằng Google Authenticator hoặc Authy."
+                            : "Generates an offline TOTP QR code compatible with Google Authenticator or Authy."}
+                        </li>
+                        <li>
+                          {language === "vi"
+                            ? "Khóa bí mật được lưu an toàn và không gửi qua dịch vụ tạo QR bên ngoài."
+                            : "Secret key is rendered locally without calling third-party QR endpoints."}
+                        </li>
+                      </ul>
+                    </div>
+                  )}
+
+                  {!totpEnabled && twoFactorSecret && (
+                    <div className="flex flex-col gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/80">
+                      {twoFactorUri && (
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <QrCodeSvg
+                            value={twoFactorUri}
+                            size={160}
+                            label={language === "vi" ? "Mã QR thiết lập 2FA" : "2FA Setup QR Code"}
+                          />
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                            {language === "vi"
+                              ? "Quét bằng Google Authenticator / Authy"
+                              : "Scan with Google Authenticator / Authy"}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="min-w-0 space-y-3">
+                        <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          {language === "vi"
+                            ? "Bước 1: Quét mã QR bên trên hoặc sao chép khóa bí mật:"
+                            : "Step 1: Scan the QR code above or copy this secret key:"}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                          <code className="text-xs font-mono font-bold text-slate-900 dark:text-slate-100 break-all">
+                            {twoFactorSecret}
+                          </code>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={handleCopyTwoFactorSecret}
+                            className="shrink-0"
+                          >
+                            <Copy className="w-3 h-3" />
+                            <span>{copiedTwoFactorSecret ? (language === "vi" ? "Đã chép" : "Copied") : (language === "vi" ? "Sao chép" : "Copy")}</span>
+                          </Button>
+                        </div>
+
+                        <div className="pt-1 space-y-2">
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            {language === "vi"
+                              ? "Bước 2: Nhập mã OTP 6 chữ số để kích hoạt:"
+                              : "Step 2: Enter the 6-digit OTP code to activate:"}
+                          </label>
+                          <div className="flex flex-col sm:flex-row gap-2.5">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={6}
+                              value={twoFactorOtp}
+                              onChange={(e) => setTwoFactorOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                              placeholder="123456"
+                              className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono tracking-widest text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                            />
+                            <Button
+                              type="button"
+                              onClick={handleVerifyTwoFactorSetup}
+                              disabled={isProcessing2FA}
+                              className="min-h-[42px]"
+                            >
+                              {language === "vi" ? "Xác nhận & Bật 2FA" : "Verify & Enable 2FA"}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {totpEnabled && (
+                    <div className="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/80">
+                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                        {language === "vi"
+                          ? "Tài khoản đang được bảo vệ bởi xác thực hai yếu tố (TOTP)."
+                          : "Your account is protected with two-factor authentication (TOTP)."}
+                      </p>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        {language === "vi"
+                          ? "Nhập mã OTP hiện tại nếu bạn muốn tắt 2FA:"
+                          : "Enter a current OTP code if you wish to disable 2FA:"}
+                      </label>
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={twoFactorOtp}
+                          onChange={(e) => setTwoFactorOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          placeholder="123456"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono tracking-widest text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                        />
+                        <Button
+                          type="button"
+                          variant="danger"
+                          onClick={handleDisableTwoFactor}
+                          disabled={isProcessing2FA}
+                          className="min-h-[42px]"
+                        >
+                          {language === "vi" ? "Tắt 2FA" : "Disable 2FA"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {!totpEnabled && !twoFactorSecret && (
+                  <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                    <Button
+                      type="button"
+                      onClick={handleSetupTwoFactor}
+                      disabled={isLoading2FA || isProcessing2FA}
+                      className="w-full sm:w-auto min-h-[42px]"
+                    >
+                      {isProcessing2FA ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                      <span>{language === "vi" ? "Thiết lập 2FA ngay" : "Set up 2FA"}</span>
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            </div>
+
+            {/* Session / Logout Strip */}
+            <Card className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                  {language === "vi" ? "Phiên đăng nhập hiện tại" : "Current Sign-in Session"}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {email
+                    ? language === "vi"
+                      ? `Đang hoạt động với tài khoản ${email}`
+                      : `Signed in as ${email}`
+                    : language === "vi"
+                    ? "Phiên làm việc cục bộ"
+                    : "Local session"}
+                </p>
               </div>
-            </form>
+              <Button
+                type="button"
+                variant="danger"
+                onClick={logout}
+                className="w-full sm:w-auto min-h-[42px]"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>{t("logout")}</span>
+              </Button>
+            </Card>
           </div>
         </div>
       </main>

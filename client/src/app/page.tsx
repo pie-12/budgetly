@@ -119,7 +119,7 @@ export default function Home() {
     [summary]
   );
 
-  const firstName = (user?.full_name || user?.email || "").split(" ")[0] || "";
+  const displayName = user?.full_name?.trim() || user?.email?.split("@")[0] || "";
   const today = new Date().toLocaleDateString(language === "vi" ? "vi-VN" : "en-GB", {
     weekday: "long",
     day: "2-digit",
@@ -151,7 +151,7 @@ export default function Home() {
             <div className="min-w-0">
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                 {greeting(language)}
-                {firstName ? `, ${firstName}` : ""}!
+                {displayName ? `, ${displayName}` : ""}!
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
                 {language === "vi"
