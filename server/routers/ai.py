@@ -2,7 +2,8 @@ import re
 import uuid
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime, time, timedelta
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from server.db.session import get_db
@@ -340,14 +341,18 @@ TRAILING_WEEKS = 4
 
 @router.get("/insights", response_model=APIResponse[InsightsResponse])
 def get_ai_insights(
+    anchor_date: Optional[date] = Query(
+        default=None,
+        description="Optional client local date (YYYY-MM-DD) for weekly bounds.",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Weekly spending anomaly detection: analyzes all transactions in the current week
     and compares against the previous week and trailing weekly baseline via Gemini AI
     (with deterministic statistical fallback)."""
-    now = datetime.utcnow()
-    today = now.date()
+    now = datetime.utcnow() + timedelta(hours=7)
+    today = anchor_date or now.date()
     cur_start, cur_end = anomaly.week_bounds(today)
     prev_start = cur_start - timedelta(days=7)
     prev_end = cur_start - timedelta(days=1)
@@ -434,21 +439,22 @@ def get_ai_insights(
         "transactions": current_transactions,
     }
 
+    local_result = anomaly.detect_weekly_anomalies(
+        current_transactions=current_transactions,
+        current_by_category=current_by_category,
+        previous_by_category=previous_by_category,
+        trailing_series_by_category=trailing_buckets,
+        current_week_total=current_week_total,
+        previous_week_total=previous_week_total,
+    )
+
     ai_result = ai_engine.analyze_weekly_insights(ai_payload) if current_transactions else None
     if ai_result and isinstance(ai_result.get("anomalies"), list):
         found = ai_result["anomalies"]
-        summary_vi = ai_result.get("summary_vi")
-        summary_en = ai_result.get("summary_en")
+        summary_vi = ai_result.get("summary_vi") or local_result["summary_vi"]
+        summary_en = ai_result.get("summary_en") or local_result["summary_en"]
         source = "ai_engine"
     else:
-        local_result = anomaly.detect_weekly_anomalies(
-            current_transactions=current_transactions,
-            current_by_category=current_by_category,
-            previous_by_category=previous_by_category,
-            trailing_series_by_category=trailing_buckets,
-            current_week_total=current_week_total,
-            previous_week_total=previous_week_total,
-        )
         found = local_result["anomalies"]
         summary_vi = local_result["summary_vi"]
         summary_en = local_result["summary_en"]

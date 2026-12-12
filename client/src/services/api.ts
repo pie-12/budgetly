@@ -661,7 +661,166 @@ export const api = {
     return request<ApiOcrResult>("/ai/scan-receipt", { method: "POST", body: form });
   },
   getForecast: () => request<ApiForecast>("/ai/forecast"),
-  getInsights: () => request<ApiInsights>("/ai/insights"),
+  getInsights: async (): Promise<ApiEnvelope<ApiInsights>> => {
+    const now = new Date();
+    const formatYmd = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate()
+      ).padStart(2, "0")}`;
+
+    const localDate = formatYmd(now);
+    const res = await request<ApiInsights>(
+      `/ai/insights?anchor_date=${encodeURIComponent(localDate)}`
+    );
+
+    const data = res.data;
+    if (data && data.week_start && data.week_end && data.summary_vi !== undefined) {
+      return res;
+    }
+
+    // Backwards-compatible weekly aggregation fallback when the Core API deployment
+    // has not yet picked up the weekly insights schema fields.
+    const dayOffset = (now.getDay() + 6) % 7; // Monday = 0
+    const curStartDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOffset);
+    const curEndDate = new Date(curStartDate.getFullYear(), curStartDate.getMonth(), curStartDate.getDate() + 6);
+    const prevStartDate = new Date(curStartDate.getFullYear(), curStartDate.getMonth(), curStartDate.getDate() - 7);
+    const prevEndDate = new Date(curStartDate.getFullYear(), curStartDate.getMonth(), curStartDate.getDate() - 1);
+
+    const curStart = formatYmd(curStartDate);
+    const curEnd = formatYmd(curEndDate);
+    const prevStart = formatYmd(prevStartDate);
+    const prevEnd = formatYmd(prevEndDate);
+
+    try {
+      const txRes = await api.getTransactions({
+        type: "EXPENSE",
+        from_date: prevStart,
+        to_date: curEnd,
+        page_size: 200,
+      });
+
+      let curTotal = 0;
+      let prevTotal = 0;
+      let curCount = 0;
+      const curByCat: Record<string, number> = {};
+      const prevByCat: Record<string, number> = {};
+      const curTxList: Array<{ desc: string; amount: number; category: string; date: string }> = [];
+
+      for (const tx of txRes.data || []) {
+        const dStr = (tx.transaction_date || "").slice(0, 10);
+        const amt = toNumber(tx.amount);
+        const cat = tx.category_name || "Miscellaneous";
+        if (dStr >= curStart && dStr <= curEnd) {
+          curTotal += amt;
+          curCount += 1;
+          curByCat[cat] = (curByCat[cat] || 0) + amt;
+          curTxList.push({ desc: tx.description || cat, amount: amt, category: cat, date: dStr });
+        } else if (dStr >= prevStart && dStr <= prevEnd) {
+          prevTotal += amt;
+          prevByCat[cat] = (prevByCat[cat] || 0) + amt;
+        }
+      }
+
+      const changePct =
+        prevTotal > 0 ? Math.round(((curTotal - prevTotal) / prevTotal) * 1000) / 10 : null;
+
+      let summaryVi: string;
+      let summaryEn: string;
+      if (prevTotal > 0) {
+        const pctVal = Math.abs(((curTotal - prevTotal) / prevTotal) * 100).toFixed(1);
+        const dirVi = curTotal >= prevTotal ? "tăng" : "giảm";
+        const dirEn = curTotal >= prevTotal ? "up" : "down";
+        summaryVi = `Tổng chi tuần này là ${Math.round(curTotal).toLocaleString("vi-VN")} ₫, ${dirVi} ${pctVal}% so với tuần trước (${Math.round(prevTotal).toLocaleString("vi-VN")} ₫).`;
+        summaryEn = `Total spending this week is ${Math.round(curTotal).toLocaleString("en-US")} VND, ${dirEn} ${pctVal}% compared to last week (${Math.round(prevTotal).toLocaleString("en-US")} VND).`;
+      } else if (curTotal > 0) {
+        summaryVi = `Tổng chi tuần này là ${Math.round(curTotal).toLocaleString("vi-VN")} ₫ (tuần trước chưa ghi nhận chi tiêu).`;
+        summaryEn = `Total spending this week is ${Math.round(curTotal).toLocaleString("en-US")} VND (no expenses recorded last week).`;
+      } else {
+        summaryVi = "Chưa ghi nhận khoản chi tiêu nào trong tuần này.";
+        summaryEn = "No expenses recorded so far this week.";
+      }
+
+      const fallbackAnomalies: ApiAnomaly[] = [...(data?.anomalies ?? [])];
+      if (fallbackAnomalies.length === 0) {
+        for (const [cat, val] of Object.entries(curByCat)) {
+          const prevVal = prevByCat[cat] || 0;
+          if (prevVal > 0 && val >= prevVal * 1.5 && val - prevVal >= 100_000) {
+            const pct = Math.round(((val - prevVal) / prevVal) * 100);
+            fallbackAnomalies.push({
+              category: cat,
+              kind: "category_spike",
+              current_total: Math.round(val),
+              average: Math.round(prevVal),
+              z_score: 2.0,
+              message: `${cat} spending reached ${Math.round(val).toLocaleString("en-US")} VND this week, up ${pct}% vs last week.`,
+              message_vi: `Chi tiêu ${cat} tuần này đạt ${Math.round(val).toLocaleString("vi-VN")} ₫, tăng ${pct}% so với tuần trước (${Math.round(prevVal).toLocaleString("vi-VN")} ₫).`,
+            });
+          } else if (prevVal === 0 && val >= 500_000) {
+            fallbackAnomalies.push({
+              category: cat,
+              kind: "category_spike",
+              current_total: Math.round(val),
+              average: 0,
+              z_score: 2.0,
+              message: `${cat} surged to ${Math.round(val).toLocaleString("en-US")} VND this week (0 VND last week).`,
+              message_vi: `Phát sinh khoản chi ${cat} đột biến ${Math.round(val).toLocaleString("vi-VN")} ₫ trong tuần này (tuần trước không chi).`,
+            });
+          }
+        }
+
+        if (curTxList.length >= 3) {
+          const sortedAmounts = curTxList
+            .map((t) => t.amount)
+            .filter((a) => a > 0)
+            .sort((a, b) => a - b);
+          const mid = Math.floor(sortedAmounts.length / 2);
+          const medianTx =
+            sortedAmounts.length % 2 !== 0
+              ? sortedAmounts[mid]
+              : (sortedAmounts[mid - 1] + sortedAmounts[mid]) / 2;
+          const threshold = Math.max(250_000, medianTx * 2.5);
+          for (const tx of curTxList.sort((a, b) => b.amount - a.amount)) {
+            if (tx.amount >= threshold) {
+              const ratio = (tx.amount / Math.max(medianTx, 1)).toFixed(1);
+              fallbackAnomalies.push({
+                category: tx.category,
+                kind: "unusual_transaction",
+                current_total: Math.round(tx.amount),
+                average: Math.round(medianTx),
+                z_score: Number(ratio),
+                transaction_description: tx.desc,
+                transaction_date: tx.date,
+                message: `Unusual transaction "${tx.desc}" (${Math.round(tx.amount).toLocaleString("en-US")} VND) is ${ratio}x your typical weekly transaction.`,
+                message_vi: `Giao dịch bất thường "${tx.desc}" (${Math.round(tx.amount).toLocaleString("vi-VN")} ₫) gấp ${ratio} lần mức chi trung vị trong tuần.`,
+              });
+              if (fallbackAnomalies.length >= 5) break;
+            }
+          }
+        }
+      }
+
+      return {
+        ...res,
+        data: {
+          ...data,
+          period_type: "weekly",
+          week_start: curStart,
+          week_end: curEnd,
+          previous_week_start: prevStart,
+          previous_week_end: prevEnd,
+          current_week_total: Math.round(curTotal),
+          previous_week_total: Math.round(prevTotal),
+          change_percentage: changePct,
+          transactions_analysed: curCount,
+          summary_vi: data?.summary_vi || summaryVi,
+          summary_en: data?.summary_en || summaryEn,
+          anomalies: fallbackAnomalies,
+        },
+      };
+    } catch {
+      return res;
+    }
+  },
 
   // --- Auth & User Profile ---
   changePassword: (payload: ChangePasswordPayload) =>
