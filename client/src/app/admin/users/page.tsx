@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import UserAvatar from "@/components/common/UserAvatar";
 import Card from "@/components/ui/Card";
 import StatCard from "@/components/ui/StatCard";
 import StatusBadge from "@/components/ui/StatusBadge";
@@ -43,6 +44,7 @@ interface UserViewModel {
   wallets_count: number;
   transactions_count: number;
   joinedDate: string;
+  avatarUrl?: string | null;
   avatarColor: string;
 }
 
@@ -163,6 +165,7 @@ export default function AdminUsersPage() {
           wallets_count: u.wallets_count || 0,
           transactions_count: u.transactions_count || 0,
           joinedDate: u.joined_date || u.created_at?.slice(0, 10) || "2026-01-01",
+          avatarUrl: u.avatar_url ?? null,
           avatarColor: AVATAR_COLORS[idx % AVATAR_COLORS.length],
         }));
         setUsers(mapped);
@@ -323,6 +326,7 @@ export default function AdminUsersPage() {
         wallets_count: res.data.wallets_count || 1,
         transactions_count: 0,
         joinedDate: res.data.joined_date || new Date().toISOString().slice(0, 10),
+        avatarUrl: res.data.avatar_url ?? null,
         avatarColor: AVATAR_COLORS[users.length % AVATAR_COLORS.length],
       };
 
@@ -553,11 +557,15 @@ export default function AdminUsersPage() {
               <Card key={u.id} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-10 h-10 rounded-full ${u.avatarColor} text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0`}
-                    >
-                      {u.name.charAt(0).toUpperCase()}
-                    </div>
+                    <UserAvatar
+                      src={u.avatarUrl}
+                      name={u.name}
+                      email={u.email}
+                      sizeClass="w-10 h-10"
+                      roundedClass="rounded-full"
+                      fallbackClassName={`${u.avatarColor} text-white`}
+                      textClassName="font-bold text-sm"
+                    />
                     <div className="min-w-0">
                       <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
                         {u.name}
@@ -710,11 +718,15 @@ export default function AdminUsersPage() {
                     >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div
-                            className={`w-9 h-9 rounded-full ${u.avatarColor} text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0`}
-                          >
-                            {u.name.charAt(0).toUpperCase()}
-                          </div>
+                          <UserAvatar
+                            src={u.avatarUrl}
+                            name={u.name}
+                            email={u.email}
+                            sizeClass="w-9 h-9"
+                            roundedClass="rounded-full"
+                            fallbackClassName={`${u.avatarColor} text-white`}
+                            textClassName="font-bold text-xs"
+                          />
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-slate-900 dark:text-slate-100 truncate">{u.name}</span>
@@ -1122,11 +1134,15 @@ export default function AdminUsersPage() {
         {selectedUser && (
           <div className="space-y-4">
             <div className="flex items-center gap-4">
-              <div
-                className={`w-12 h-12 rounded-2xl ${selectedUser.avatarColor} text-white flex items-center justify-center font-bold text-lg shadow-xs shrink-0`}
-              >
-                {selectedUser.name.charAt(0).toUpperCase()}
-              </div>
+              <UserAvatar
+                src={selectedUser.avatarUrl}
+                name={selectedUser.name}
+                email={selectedUser.email}
+                sizeClass="w-12 h-12"
+                roundedClass="rounded-2xl"
+                fallbackClassName={`${selectedUser.avatarColor} text-white`}
+                textClassName="font-bold text-lg"
+              />
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
                   {selectedUser.role}

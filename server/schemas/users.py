@@ -9,6 +9,7 @@ class AdminUserItem(BaseModel):
     id: str
     email: str
     full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
     role: str
     status: str
     balance: float

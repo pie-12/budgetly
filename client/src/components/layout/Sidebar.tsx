@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import BrandLogo from "@/components/common/BrandLogo";
+import UserAvatar from "@/components/common/UserAvatar";
 import {
   LayoutDashboard,
   Wallet,
@@ -217,9 +218,12 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
         {isAuthenticated && user ? (
           <div className="flex items-center justify-between gap-3 p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10 shadow-xs">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                {userInitial}
-              </div>
+              <UserAvatar
+                src={user.avatar_url}
+                name={user.full_name}
+                email={user.email}
+                fallbackText={userInitial}
+              />
               <div className="min-w-0">
                 <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                   {user.full_name || "User"}
@@ -375,9 +379,12 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
               {isAuthenticated && user ? (
                 <div className="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                      {userInitial}
-                    </div>
+                    <UserAvatar
+                      src={user.avatar_url}
+                      name={user.full_name}
+                      email={user.email}
+                      fallbackText={userInitial}
+                    />
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                         {user.full_name || "User"}

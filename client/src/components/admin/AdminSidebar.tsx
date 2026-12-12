@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAdminShell } from "@/components/admin/AdminShellContext";
 import { api } from "@/services/api";
+import UserAvatar from "@/components/common/UserAvatar";
 import {
   LayoutDashboard,
   Users,
@@ -239,9 +240,13 @@ export default function AdminSidebar() {
         </Link>
 
         <div className="flex items-center gap-3 p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10 shadow-xs">
-          <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200 flex items-center justify-center font-bold text-xs dark:border-white/10 shrink-0">
-            {user?.email?.charAt(0).toUpperCase() || "A"}
-          </div>
+          <UserAvatar
+            src={user?.avatar_url}
+            name={user?.full_name}
+            email={user?.email}
+            fallbackText={user?.email?.charAt(0).toUpperCase() || "A"}
+            fallbackClassName="bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-white/10"
+          />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1">
               <p className="text-xs font-bold text-slate-900 dark:text-white truncate">

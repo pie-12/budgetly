@@ -12,6 +12,7 @@ import Button from "@/components/ui/Button";
 import StatusBadge from "@/components/ui/StatusBadge";
 import QrCodeSvg from "@/components/ui/QrCodeSvg";
 import { PageLoadingOverlay } from "@/components/common/SpendingLoader";
+import UserAvatar from "@/components/common/UserAvatar";
 import {
   User,
   Moon,
@@ -392,9 +393,14 @@ export default function SettingsPage() {
                     </div>
 
                     <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/70">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-600 dark:bg-emerald-500 text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
-                        {(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}
-                      </div>
+                      <UserAvatar
+                        src={user?.avatar_url}
+                        name={user?.full_name}
+                        email={user?.email}
+                        sizeClass="w-10 h-10"
+                        roundedClass="rounded-xl"
+                        textClassName="text-sm font-extrabold"
+                      />
                       <div className="min-w-0">
                         <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
                           {fullName.trim() || user?.email || "Budgetly User"}
