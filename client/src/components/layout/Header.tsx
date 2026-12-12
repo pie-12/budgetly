@@ -52,7 +52,7 @@ export default function Header({
             onClick={onOpenAIModal}
             title={language === "vi" ? "Nhập liệu thông minh (NLP)" : "Smart NLP Input"}
             aria-label={language === "vi" ? "Nhập liệu thông minh NLP" : "Smart NLP Input"}
-            className="min-h-[36px] sm:min-h-[38px] flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wide bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-700 shadow-sm shadow-emerald-900/15 transition-all active:scale-95 cursor-pointer"
+            className="min-h-[36px] sm:min-h-[38px] flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-extrabold uppercase tracking-wide bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-700 shadow-sm shadow-emerald-900/15 transition-all active:scale-95 cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
             <span className="hidden lg:inline">
@@ -68,7 +68,7 @@ export default function Header({
           onClick={onOpenOCRModal}
           title={t("ocr_scan_btn")}
           aria-label={language === "vi" ? "Quét hóa đơn OCR" : "Scan Receipt OCR"}
-          className="min-h-[36px] sm:min-h-[38px] flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wide text-emerald-800 dark:text-emerald-200 bg-white hover:bg-emerald-50 dark:bg-slate-900 dark:hover:bg-emerald-500/15 border-2 border-emerald-600/70 dark:border-emerald-500/50 shadow-sm transition-all active:scale-95 cursor-pointer"
+          className="min-h-[36px] sm:min-h-[38px] flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-extrabold uppercase tracking-wide text-emerald-800 dark:text-emerald-200 bg-white hover:bg-emerald-50 dark:bg-slate-900 dark:hover:bg-emerald-500/15 border-2 border-emerald-600/70 dark:border-emerald-500/50 shadow-sm transition-all active:scale-95 cursor-pointer"
         >
           <ScanLine className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={2.2} />
           <span className="hidden lg:inline">
@@ -82,7 +82,7 @@ export default function Header({
           type="button"
           onClick={onOpenAddModal}
           aria-label={t("add_tx_btn")}
-          className="hidden sm:flex min-h-[38px] items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-sm shadow-emerald-600/25 active:scale-95 cursor-pointer"
+          className="hidden sm:flex min-h-[38px] items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wide bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-sm shadow-emerald-600/25 active:scale-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" strokeWidth={2} />
           <span className="hidden md:inline">{t("add_tx_btn")}</span>

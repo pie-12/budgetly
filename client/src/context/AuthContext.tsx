@@ -117,6 +117,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void Promise.resolve().then(() => initializeAuth());
   }, [initializeAuth]);
 
+  useEffect(() => {
+    const handleApiNavigate = (event: Event) => {
+      const detail = (event as CustomEvent<{ path?: string; clearAuth?: boolean }>).detail;
+      if (detail?.clearAuth) {
+        setUser(null);
+        setToken(null);
+      }
+      if (detail?.path) {
+        router.replace(detail.path);
+      }
+    };
+    window.addEventListener("budgetly:navigate", handleApiNavigate);
+    return () => window.removeEventListener("budgetly:navigate", handleApiNavigate);
+  }, [router]);
+
   // Sign in
   const login = async (email: string, password: string): Promise<LoginResult> => {
     try {

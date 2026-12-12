@@ -13,8 +13,6 @@ import {
   HeartPulse,
   LineChart,
   Layers,
-  ArrowDownRight,
-  ArrowUpRight,
   LucideIcon,
 } from "lucide-react";
 

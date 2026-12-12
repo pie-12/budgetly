@@ -60,11 +60,11 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
 
   if (isLoading) {
     return (
-      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 shadow-xs flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
         <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
         <span>
           {language === "vi"
-            ? "Đang tải dự báo chi tiêu AI..."
+            ? "Đang phân tích dữ liệu và dự báo chi tiêu AI..."
             : "Loading AI spending forecast..."}
         </span>
       </div>
@@ -73,7 +73,7 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
 
   if (error) {
     return (
-      <div className="p-5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-500/30 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-5 sm:p-6 rounded-3xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-500/30 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 text-xs text-rose-700 dark:text-rose-300">
           <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={2} />
           <span>{error}</span>
@@ -92,9 +92,9 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
 
   if (!forecast) {
     return (
-      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 shadow-xs text-xs text-slate-500 dark:text-slate-400">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm text-xs text-slate-500 dark:text-slate-400">
         {language === "vi"
-          ? "Chưa có dữ liệu dự báo chi tiêu."
+          ? "Chưa có đủ dữ liệu để AI dự báo chi tiêu trong tháng này."
           : "No forecast data available."}
       </div>
     );
@@ -107,12 +107,33 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
   const isOverBudgetRisk = hasBudget && forecast.is_at_risk;
   const overAmount = Math.max(forecastTotal - budgetLimit, 0);
 
+  const formattedForecast = forecastTotal.toLocaleString("vi-VN", { maximumFractionDigits: 0 });
+  const formattedBudget = budgetLimit.toLocaleString("vi-VN", { maximumFractionDigits: 0 });
+  const formattedOver = overAmount.toLocaleString("vi-VN", { maximumFractionDigits: 0 });
+
+  const localizedMessage =
+    language === "vi"
+      ? !hasBudget
+        ? `Dự kiến tổng chi tiêu cuối tháng đạt ${formattedForecast} ₫. Hãy thiết lập hạn mức ngân sách để nhận cảnh báo sớm khi có nguy cơ vượt chi.`
+        : isOverBudgetRisk
+        ? overAmount > 0
+          ? `Cảnh báo: Với tốc độ chi tiêu hiện tại, cuối tháng dự kiến vượt ngân sách ${formattedOver} ₫ (${riskPercentage.toFixed(1)}% hạn mức). Bạn nên cân nhắc cắt giảm các khoản chi không thiết yếu.`
+          : `Cảnh báo sớm: Chi tiêu dự kiến cuối tháng đạt ${riskPercentage.toFixed(1)}% tổng ngân sách (${formattedForecast} ₫ / ${formattedBudget} ₫). Hãy theo dõi sát các khoản chi sắp tới.`
+        : `Chi tiêu dự kiến cuối tháng đạt ${formattedForecast} ₫ (${riskPercentage.toFixed(1)}% ngân sách). Tốc độ chi tiêu hiện tại đang nằm trong tầm kiểm soát.`
+      : !hasBudget
+      ? `Projected month-end spending is ${formattedForecast} ₫. Set a monthly budget to unlock overspending alerts.`
+      : isOverBudgetRisk
+      ? overAmount > 0
+        ? `Warning: Projected month-end spending exceeds your budget by ${formattedOver} ₫ (${riskPercentage.toFixed(1)}% of limit). Consider trimming discretionary expenses.`
+        : `Heads up: Projected month-end spending is nearing your budget cap at ${riskPercentage.toFixed(1)}% (${formattedForecast} ₫ of ${formattedBudget} ₫).`
+      : `Projected month-end spending is ${formattedForecast} ₫ (${riskPercentage.toFixed(1)}% of budget). Your spending pace is currently on track.`;
+
   return (
     <div
-      className={`p-5 rounded-2xl border backdrop-blur-md transition-all duration-200 ${
+      className={`p-5 sm:p-6 rounded-3xl border shadow-sm shadow-black/[0.03] transition-all duration-200 ${
         isOverBudgetRisk
-          ? "bg-gradient-to-r from-rose-50/70 via-white to-white dark:from-rose-950/30 dark:via-slate-900 dark:to-slate-900 border-rose-200 dark:border-rose-500/30 shadow-xs hover:border-rose-300 dark:hover:border-rose-500/50"
-          : "bg-white dark:bg-slate-900/90 border-slate-200/90 dark:border-slate-800 shadow-xs hover:border-slate-300 dark:hover:border-slate-700"
+          ? "bg-gradient-to-r from-rose-50/70 via-white to-white dark:from-rose-950/30 dark:via-slate-900 dark:to-slate-900 border-rose-200 dark:border-rose-500/30 hover:border-rose-300 dark:hover:border-rose-500/50"
+          : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
       }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -133,7 +154,7 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
 
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
+              <h4 className="font-bold uppercase tracking-wide text-slate-900 dark:text-slate-100 text-sm sm:text-base">
                 {language === "vi" ? "Dự báo & cảnh báo ngân sách AI" : "AI Financial Forecast & Budget Alert"}
               </h4>
               <span
@@ -159,11 +180,9 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
               </span>
             </div>
 
-            {forecast.message && (
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                {forecast.message}
-              </p>
-            )}
+            <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              {localizedMessage}
+            </p>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400 pt-0.5">
               <span>
@@ -175,7 +194,7 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
                       : "text-slate-900 dark:text-slate-100"
                   }`}
                 >
-                  {forecastTotal.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫
+                  {formattedForecast} ₫
                 </strong>
               </span>
 
@@ -184,14 +203,14 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
                   <span>
                     {language === "vi" ? "Hạn mức ngân sách:" : "Budget limit:"}{" "}
                     <strong className="font-mono text-slate-900 dark:text-slate-100">
-                      {budgetLimit.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫
+                      {formattedBudget} ₫
                     </strong>
                   </span>
                   {overAmount > 0 && (
                     <span className="text-rose-600 dark:text-rose-400 font-semibold">
                       {language === "vi" ? "Dự kiến vượt:" : "Projected excess:"}{" "}
                       <strong className="font-mono">
-                        +{overAmount.toLocaleString("vi-VN", { maximumFractionDigits: 0 })} ₫
+                        +{formattedOver} ₫
                       </strong>
                     </span>
                   )}
@@ -211,7 +230,7 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
 
         <div className="flex sm:block items-center justify-between text-left sm:text-right shrink-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-200/70 dark:border-slate-800/70">
           <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium">
-            {language === "vi" ? "Tỷ lệ rủi ro dự báo" : "Projected budget usage"}
+            {language === "vi" ? "Tỷ lệ sử dụng dự kiến" : "Projected budget usage"}
           </span>
           <span
             className={`text-lg sm:text-xl font-black font-mono ${

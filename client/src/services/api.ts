@@ -475,12 +475,21 @@ function readToken(): string | null {
   return window.localStorage.getItem(TOKEN_KEY);
 }
 
+function navigateViaAppRouter(path: string, clearAuth = false): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent("budgetly:navigate", {
+      detail: { path, clearAuth },
+    })
+  );
+}
+
 function handleUnauthorized(): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(TOKEN_KEY);
   window.localStorage.removeItem(USER_KEY);
   if (!window.location.pathname.startsWith("/login")) {
-    window.location.href = "/login";
+    navigateViaAppRouter("/login", true);
   }
 }
 
@@ -513,7 +522,7 @@ async function rawFetch(path: string, init?: RequestInit): Promise<Response> {
       !currentPath.startsWith("/admin") &&
       !currentPath.startsWith("/login")
     ) {
-      window.location.href = "/maintenance";
+      navigateViaAppRouter("/maintenance");
     }
   }
 
