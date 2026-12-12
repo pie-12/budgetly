@@ -129,6 +129,16 @@ html.dark {
 body {
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Prevent iOS Safari from auto-zooming the viewport when tapping inputs < 16px. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Soft sage wash behind the cream canvas, like the reference screens. */

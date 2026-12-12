@@ -208,5 +208,53 @@ class MaintenanceEnforcementTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v1/transactions", headers=self.user_headers).status_code, 200)
 
 
+class CloudConfigTests(unittest.TestCase):
+    def test_normalize_database_url_rewrites_cloud_schemes(self):
+        from server.db.session import normalize_database_url
+
+        self.assertEqual(
+            normalize_database_url("postgres://u:p@host:5432/db?sslmode=require"),
+            "postgresql+psycopg2://u:p@host:5432/db?sslmode=require",
+        )
+        self.assertEqual(
+            normalize_database_url("postgresql://u:p@host:5432/db"),
+            "postgresql+psycopg2://u:p@host:5432/db",
+        )
+        self.assertEqual(
+            normalize_database_url("sqlite:///./budgetly.db"),
+            "sqlite:///./budgetly.db",
+        )
+
+    def test_sqlite_fallback_flag_parses_false_values(self):
+        from server.db.session import is_sqlite_fallback_allowed
+
+        self.assertTrue(is_sqlite_fallback_allowed("true"))
+        self.assertFalse(is_sqlite_fallback_allowed("false"))
+        self.assertFalse(is_sqlite_fallback_allowed("0"))
+
+    def test_resolve_cors_origins_supports_explicit_and_wildcard(self):
+        from server.main import resolve_cors_origins
+
+        with patch.dict("os.environ", {"CORS_ORIGINS": "", "FRONTEND_URL": ""}, clear=False):
+            origins, credentials = resolve_cors_origins()
+            self.assertEqual(origins, ["*"])
+            self.assertFalse(credentials)
+
+        with patch.dict(
+            "os.environ",
+            {
+                "CORS_ORIGINS": "https://budgetly.vercel.app/",
+                "FRONTEND_URL": "https://custom.budgetly.app/",
+            },
+            clear=False,
+        ):
+            origins, credentials = resolve_cors_origins()
+            self.assertEqual(
+                origins,
+                ["https://budgetly.vercel.app", "https://custom.budgetly.app"],
+            )
+            self.assertTrue(credentials)
+
+
 if __name__ == "__main__":
     unittest.main()

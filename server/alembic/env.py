@@ -26,7 +26,15 @@ from server.models import Base  # noqa: E402  (import after sys.path setup)
 target_metadata = Base.metadata
 
 def get_url():
-    return os.getenv("DATABASE_URL", "postgresql+psycopg2://budgetly_user:budgetly_secure_password_2026@localhost:5432/budgetly_db")
+    raw_url = os.getenv(
+        "DATABASE_URL",
+        "postgresql+psycopg2://budgetly_user:budgetly_secure_password_2026@localhost:5432/budgetly_db",
+    ).strip()
+    if raw_url.startswith("postgres://"):
+        return raw_url.replace("postgres://", "postgresql+psycopg2://", 1)
+    if raw_url.startswith("postgresql://"):
+        return raw_url.replace("postgresql://", "postgresql+psycopg2://", 1)
+    return raw_url
 
 def run_migrations_offline() -> None:
     url = get_url()

@@ -185,3 +185,48 @@ npm run dev
 Mỗi lần `push` hoặc mở `Pull Request` lên `main` / `dev` (và các nhánh `feat-*`), GitHub Actions tự động chạy song song 2 job kiểm tra:
 - **Backend Unit Tests (`backend`):** Cài đặt `server/requirements.txt` trên Python 3.11, kiểm tra import `server.main` và chạy `python -m unittest discover -s server/tests -t .`.
 - **Frontend Checks (`frontend`):** Cài đặt `client/package-lock.json` trên Node.js 20 và chạy lần lượt `npx tsc --noEmit`, `npm run lint`, `npm run build`.
+
+---
+
+## 7. Triển khai lên Internet Miễn phí (GitHub + Supabase + Render + Vercel)
+
+Mô hình triển khai đề xuất chạy hoàn toàn trên cloud với chi phí `$0/tháng`:
+- **Database:** Supabase PostgreSQL (Free 500MB, chạy liên tục, chỉ tạm ngủ nếu 7 ngày không có truy vấn).
+- **Backend (`server/`) & AI Engine (`ai_engine/`):** Render Web Services (Free Tier, cấu hình sẵn trong `render.yaml`).
+- **Frontend (`client/`):** Vercel (Free Hobby, HTTPS tự động, hỗ trợ cài lên iPhone như ứng dụng PWA).
+
+### Bước 7.1: Tạo Cloud Database trên Supabase
+1. Tạo project mới trên [supabase.com](https://supabase.com) và lưu lại mật khẩu Database.
+2. Vào **Connect → Connection String → Method: Session pooler** (cổng `5432`, hỗ trợ IPv4 cho Render — **không** dùng Direct Connection IPv6).
+3. Sao chép chuỗi kết nối dạng:
+   ```text
+   postgresql://postgres.<project-ref>:<DB_PASSWORD>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+   ```
+
+### Bước 7.2: Deploy Backend & AI Engine lên Render
+1. Đẩy mã nguồn mới nhất lên GitHub (`git push origin main`).
+2. Đăng nhập [render.com](https://render.com) bằng GitHub → **New + → Blueprint** → chọn repository `pie-12/budgetly` (Render tự đọc tệp `render.yaml`).
+3. Điền các biến môi trường còn trống:
+   - Trên **`budgetly-ai`**: `GEMINI_API_KEY` (nếu muốn quét hóa đơn thật bằng Gemini Vision).
+   - Trên **`budgetly-api`**:
+     - `DATABASE_URL`: chuỗi **Session pooler** từ Supabase ở Bước 7.1.
+     - `AI_ENGINE_URL`: URL công khai của service `budgetly-ai` (ví dụ `https://budgetly-ai.onrender.com`).
+     - `FRONTEND_URL` và `CORS_ORIGINS`: cập nhật sau khi có domain Vercel ở Bước 7.3 (ví dụ `https://budgetly.vercel.app`).
+4. Kiểm tra health check:
+   - `https://<budgetly-api>.onrender.com/api/v1/health` → `database.dialect = "postgresql"`, `database.fallback = false`.
+   - `https://<budgetly-ai>.onrender.com/api/v1/ai/health` → `status = "ok"`.
+
+### Bước 7.3: Deploy Frontend lên Vercel
+1. Đăng nhập [vercel.com](https://vercel.com) bằng GitHub → **Add New → Project** → chọn `pie-12/budgetly`.
+2. Thiết lập **Root Directory** là `client`.
+3. Thêm Environment Variable:
+   - `NEXT_PUBLIC_API_URL` = `https://<budgetly-api>.onrender.com/api/v1`
+4. Nhấn **Deploy**, sau đó quay lại Render cập nhật `FRONTEND_URL` và `CORS_ORIGINS` trên `budgetly-api` bằng domain `https://<ten-du-an>.vercel.app` (không có `/` ở cuối).
+5. **Lưu ý bảo mật:** Mở website lần đầu, đăng nhập `admin@budgetly.app` (`123456`) và đổi mật khẩu + bật 2FA ngay tại `/settings`.
+
+### Bước 7.4: Cài đặt Budgetly như Ứng dụng trên iPhone (Add to Home Screen)
+1. Mở trình duyệt **Safari** trên iPhone (bắt buộc dùng Safari, không dùng trình duyệt mở trong Zalo/Facebook).
+2. Truy cập địa chỉ `https://<ten-du-an>.vercel.app`.
+3. Chạm nút **Chia sẻ (Share)** (hình ô vuông có mũi tên hướng lên ở thanh dưới cùng).
+4. Cuộn xuống và chọn **Thêm vào MH chính (Add to Home Screen)** → kiểm tra tên **Budgetly** và icon → nhấn **Thêm (Add)**.
+5. Mở biểu tượng **Budgetly** ngay trên màn hình chính iPhone: ứng dụng sẽ chạy toàn màn hình không có thanh địa chỉ Safari và hỗ trợ thanh điều hướng dưới cùng chuẩn safe-area.

@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import os
 import uuid
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -153,6 +154,21 @@ class MaintenanceMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
+def resolve_cors_origins() -> tuple[list[str], bool]:
+    """Resolve CORS origins from CORS_ORIGINS (plus FRONTEND_URL) or allow all locally."""
+    raw = os.getenv("CORS_ORIGINS", "").strip()
+    if not raw or raw == "*":
+        return ["*"], False
+
+    origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+    frontend_url = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+    if frontend_url and frontend_url not in origins:
+        origins.append(frontend_url)
+    return origins or ["*"], bool(origins)
+
+
+CORS_ALLOW_ORIGINS, CORS_ALLOW_CREDENTIALS = resolve_cors_origins()
+
 # Register API v1 Routers
 API_V1_PREFIX = "/api/v1"
 app.add_middleware(AuditMiddleware)
@@ -160,8 +176,8 @@ app.add_middleware(MaintenanceMiddleware)
 # Registered last so CORS headers still wrap early 503 maintenance responses.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=CORS_ALLOW_ORIGINS,
+    allow_credentials=CORS_ALLOW_CREDENTIALS,
     allow_methods=["*"],
     allow_headers=["*"],
 )

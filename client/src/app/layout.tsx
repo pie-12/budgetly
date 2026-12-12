@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Nunito } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
@@ -21,9 +21,37 @@ const inter = Inter({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f3ec" },
+    { media: "(prefers-color-scheme: dark)", color: "#14140f" },
+  ],
+};
+
 export const metadata: Metadata = {
   title: "Budgetly - Smart Personal Finance & AI Assistant",
   description: "Nền tảng quản lý tài chính cá nhân thông minh ứng dụng AI với giao diện hiện đại",
+  applicationName: "Budgetly",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Budgetly",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 // Applies the stored theme before first paint so the cream canvas does not

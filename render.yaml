@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: budgetly-ai
+    runtime: python
+    plan: free
+    rootDir: ai_engine
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --app-dir src --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/ai/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+
+  - type: web
+    name: budgetly-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r server/requirements.txt
+    startCommand: alembic -c server/alembic.ini upgrade head && uvicorn server.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: DATABASE_URL
+        sync: false
+      - key: ALLOW_SQLITE_FALLBACK
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_DAYS
+        value: "30"
+      - key: AI_ENGINE_URL
+        sync: false
+      - key: AI_ENGINE_TIMEOUT_SECONDS
+        value: "15"
+      - key: AI_ENGINE_OCR_TIMEOUT_SECONDS
+        value: "60"
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
