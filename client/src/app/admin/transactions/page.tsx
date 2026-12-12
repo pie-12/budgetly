@@ -10,6 +10,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 import {
   api,
   ApiAdminTransaction,
@@ -38,6 +39,7 @@ export default function AdminTransactionsPage() {
   const [transactions, setTransactions] = useState<ApiAdminTransaction[]>([]);
   const [meta, setMeta] = useState<ApiPaginationMeta | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  usePageLoadingGate("admin-transactions", isLoading);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 

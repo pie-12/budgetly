@@ -9,6 +9,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import { api, ApiTimeseriesPoint, getErrorMessage, toNumber } from "@/services/api";
 import { useLanguage } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 
 const CHART = { width: 640, height: 220, left: 44, right: 12, top: 14, bottom: 28 };
 
@@ -42,8 +43,11 @@ export default function FinancialTrendCard({
 
   const [points, setPoints] = useState<ApiTimeseriesPoint[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+
+  usePageLoadingGate("widget-financial-trend", !hasLoadedOnce && isLoading);
 
   const handleGranularityClick = (next: "day" | "month") => {
     if (next === granularity) return;
@@ -69,7 +73,10 @@ export default function FinancialTrendCard({
         if (!cancelled) setError(getErrorMessage(err, "Không thể tải xu hướng tài chính"));
       })
       .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          setHasLoadedOnce(true);
+        }
       });
     return () => {
       cancelled = true;

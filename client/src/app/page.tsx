@@ -56,6 +56,7 @@ export default function Home() {
     setIsLoading(true);
     setError(null);
     setReloadKey((prev) => prev + 1);
+    setForecastRefreshKey((prev) => prev + 1);
   }, []);
 
   useEffect(() => {
@@ -72,7 +73,6 @@ export default function Home() {
           setTransactions(transactionsRes.data.map(mapApiTransaction));
           setWallets(walletsRes.data);
           setCategories(categoriesRes.data);
-          setForecastRefreshKey((prev) => prev + 1);
           setError(null);
         }
       })
@@ -174,7 +174,10 @@ export default function Home() {
           {/* Greeting */}
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              <h1
+                suppressHydrationWarning
+                className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white"
+              >
                 {greeting(language)}
                 {displayName ? `, ${displayName}` : ""}!
               </h1>
@@ -182,12 +185,14 @@ export default function Home() {
                 {language === "vi"
                   ? "Đây là tổng quan tài chính của bạn."
                   : "Here is your financial overview."}{" "}
-                <span className="text-slate-400 dark:text-slate-500">· {today}</span>
+                <span suppressHydrationWarning className="text-slate-400 dark:text-slate-500">
+                  · {today}
+                </span>
               </p>
             </div>
           </div>
 
-          {isLoading ? (
+          {isLoading && (
             <div className="space-y-5">
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
                 {[0, 1, 2, 3].map((key) => (
@@ -200,57 +205,57 @@ export default function Home() {
               </div>
               <Skeleton className="h-[220px] rounded-3xl" />
             </div>
-          ) : (
-            <>
-              <SummaryCards
-                totalBalance={totalBalance}
-                monthlyIncome={monthlyIncome}
-                monthlyExpense={monthlyExpense}
-                remainingBudget={remainingBudget}
-                walletCount={wallets.length}
-                monthlyBudget={monthlyBudget}
-              />
+          )}
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                <div className="lg:col-span-2 min-w-0">
-                  <FinancialTrendCard refreshKey={forecastRefreshKey} />
-                </div>
-                <div className="min-w-0">
-                  <BudgetGoalsCard refreshKey={forecastRefreshKey} />
-                </div>
+          <div className={isLoading ? "hidden" : "space-y-5"}>
+            <SummaryCards
+              totalBalance={totalBalance}
+              monthlyIncome={monthlyIncome}
+              monthlyExpense={monthlyExpense}
+              remainingBudget={remainingBudget}
+              walletCount={wallets.length}
+              monthlyBudget={monthlyBudget}
+            />
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div className="lg:col-span-2 min-w-0">
+                <FinancialTrendCard refreshKey={forecastRefreshKey} />
               </div>
-
-              {/* 2 Pie/Donut Chart Cards directly below Financial Trend: Expense & Income by Category */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="min-w-0">
-                  <ExpenseBreakdownChart
-                    mode="expense"
-                    categories={categoryBreakdown}
-                    totalAmount={monthlyExpense}
-                  />
-                </div>
-                <div className="min-w-0">
-                  <ExpenseBreakdownChart
-                    mode="income"
-                    categories={incomeCategoryBreakdown}
-                    totalAmount={monthlyIncome}
-                  />
-                </div>
-              </div>
-
               <div className="min-w-0">
-                <RecentTransactions
-                  transactions={transactions}
-                  onEditTransaction={handleEditRecentTransaction}
-                  onDeleteTransaction={handleRequestDeleteById}
-                  pageSize={7}
+                <BudgetGoalsCard refreshKey={forecastRefreshKey} />
+              </div>
+            </div>
+
+            {/* 2 Pie/Donut Chart Cards directly below Financial Trend: Expense & Income by Category */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="min-w-0">
+                <ExpenseBreakdownChart
+                  mode="expense"
+                  categories={categoryBreakdown}
+                  totalAmount={monthlyExpense}
                 />
               </div>
+              <div className="min-w-0">
+                <ExpenseBreakdownChart
+                  mode="income"
+                  categories={incomeCategoryBreakdown}
+                  totalAmount={monthlyIncome}
+                />
+              </div>
+            </div>
 
-              <AIForecastAlert refreshKey={forecastRefreshKey} />
-              <SpendingInsights refreshKey={forecastRefreshKey} />
-            </>
-          )}
+            <div className="min-w-0">
+              <RecentTransactions
+                transactions={transactions}
+                onEditTransaction={handleEditRecentTransaction}
+                onDeleteTransaction={handleRequestDeleteById}
+                pageSize={7}
+              />
+            </div>
+
+            <AIForecastAlert refreshKey={forecastRefreshKey} />
+            <SpendingInsights refreshKey={forecastRefreshKey} />
+          </div>
         </div>
       </main>
 

@@ -404,6 +404,11 @@ export default function OCRScanModal({
           ? "Quét hóa đơn tự động"
           : "Smart Receipt Scan"
       }
+      subtitle={
+        language === "vi"
+          ? "Chụp hoặc tải ảnh hóa đơn"
+          : "Capture or upload a receipt"
+      }
       icon={
         <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
           <ScanLine className="w-4 h-4" strokeWidth={2} />
@@ -437,7 +442,7 @@ export default function OCRScanModal({
                 <>
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
-                    {language === "vi" ? "Xác nhận & lưu" : "Confirm & save"}
+                    {language === "vi" ? "Xác nhận" : "Confirm"}
                   </span>
                 </>
               )}
@@ -446,9 +451,9 @@ export default function OCRScanModal({
         ) : undefined
       }
     >
-      <div className="-mt-1 space-y-3">
+      <div className="-mt-1 space-y-4">
         {/* Square Camera / Preview Frame */}
-        <div className="mx-auto w-full max-w-[320px]">
+        <div className="mx-auto w-full max-w-[310px] sm:max-w-[330px]">
           <div
             className={`relative aspect-square w-full overflow-hidden rounded-2xl border-2 bg-slate-950 shadow-inner transition-colors ${
               isScanning
@@ -544,11 +549,11 @@ export default function OCRScanModal({
 
         {/* Phone-camera style icon-only control bar: Upload left, Large Shutter center, Switch Camera right */}
         {!selectedImage && (
-          <div className="mx-auto flex w-full max-w-[320px] items-center justify-center gap-7 pt-1 pb-1">
+          <div className="mx-auto flex w-full max-w-[340px] items-center justify-center gap-10 sm:gap-12 pt-2 pb-1">
             <label
               title={language === "vi" ? "Tải ảnh hóa đơn lên" : "Upload receipt image"}
               aria-label={language === "vi" ? "Tải ảnh hóa đơn lên" : "Upload receipt image"}
-              className="w-12 h-12 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center shadow-xs transition-all active:scale-95 cursor-pointer"
+              className="w-12 h-12 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center shadow-xs transition-all active:scale-95 cursor-pointer shrink-0"
             >
               <ImagePlus className="w-5 h-5 text-emerald-700 dark:text-emerald-400" strokeWidth={2} />
               <input
@@ -566,10 +571,10 @@ export default function OCRScanModal({
               disabled={cameraStatus !== "ready" || isScanning}
               title={language === "vi" ? "Chụp ảnh hóa đơn" : "Capture receipt"}
               aria-label={language === "vi" ? "Chụp ảnh hóa đơn" : "Capture receipt"}
-              className="w-16 h-16 rounded-full p-1 border-4 border-emerald-600/30 dark:border-emerald-400/35 bg-white dark:bg-slate-900 shadow-lg transition-all active:scale-90 disabled:opacity-40 cursor-pointer flex items-center justify-center"
+              className="w-20 h-20 rounded-full p-1.5 border-4 border-emerald-600/30 dark:border-emerald-400/35 bg-white dark:bg-slate-900 shadow-lg transition-all active:scale-90 disabled:opacity-40 cursor-pointer flex items-center justify-center shrink-0"
             >
               <span className="w-full h-full rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-inner transition-colors">
-                <Camera className="w-7 h-7" strokeWidth={2} />
+                <Camera className="w-8 h-8" strokeWidth={2} />
               </span>
             </button>
 
@@ -580,7 +585,7 @@ export default function OCRScanModal({
               }
               title={language === "vi" ? "Đổi camera" : "Switch camera"}
               aria-label={language === "vi" ? "Đổi camera" : "Switch camera"}
-              className="w-12 h-12 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center shadow-xs transition-all active:scale-95 cursor-pointer"
+              className="w-12 h-12 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center shadow-xs transition-all active:scale-95 cursor-pointer shrink-0"
             >
               <SwitchCamera className="w-5 h-5" strokeWidth={2} />
             </button>

@@ -11,6 +11,7 @@ import SectionHeader from "@/components/ui/SectionHeader";
 import Button from "@/components/ui/Button";
 import StatusBadge from "@/components/ui/StatusBadge";
 import QrCodeSvg from "@/components/ui/QrCodeSvg";
+import { PageLoadingOverlay } from "@/components/common/SpendingLoader";
 import {
   User,
   Moon,
@@ -1092,6 +1093,7 @@ export default function SettingsPage() {
           </div>
         </div>
       </main>
+      <PageLoadingOverlay show={isLoadingPrefs || isLoading2FA} />
     </UserShell>
   );
 }

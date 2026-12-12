@@ -10,6 +10,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
 import { useLanguage } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 import { api, ApiAdminOverview, ApiAuditLog, getErrorMessage } from "@/services/api";
 import Link from "next/link";
 import {
@@ -41,6 +42,7 @@ export default function AdminDashboardPage() {
   const [overview, setOverview] = useState<ApiAdminOverview | null>(null);
   const [recentLogs, setRecentLogs] = useState<ApiAuditLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  usePageLoadingGate("admin-dashboard", isLoading);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 

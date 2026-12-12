@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, TrendingUp, AlertCircle, RefreshCw, Loader2, Target } from "lucide-react";
 import { api, ApiForecast, getErrorMessage, toNumber } from "@/services/api";
 import { useLanguage } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 
 interface AIForecastAlertProps {
   refreshKey?: number;
@@ -14,8 +15,11 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
   const { t, language } = useLanguage();
   const [forecast, setForecast] = useState<ApiForecast | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+
+  usePageLoadingGate("widget-ai-forecast", !hasLoadedOnce && isLoading);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,6 +48,7 @@ export default function AIForecastAlert({ refreshKey = 0 }: AIForecastAlertProps
       .finally(() => {
         if (!cancelled) {
           setIsLoading(false);
+          setHasLoadedOnce(true);
         }
       });
 

@@ -11,6 +11,7 @@ import Select from "@/components/ui/Select";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import { PageLoadingOverlay } from "@/components/common/SpendingLoader";
+import { notifyRouteTransitionStart } from "@/context/NavigationLoadingContext";
 import {
   api,
   ApiWallet,
@@ -541,8 +542,10 @@ export default function WalletsPage() {
             {wallets.map((wallet, index) => {
               const IconComponent = getWalletLucideIcon(wallet.name);
               const tone = WALLET_CARD_TONES[Math.min(index, WALLET_CARD_TONES.length - 1)];
-              const openTransactions = () =>
+              const openTransactions = () => {
+                notifyRouteTransitionStart();
                 router.push(`/transactions?wallet_id=${wallet.id}`);
+              };
 
               return (
                 <article

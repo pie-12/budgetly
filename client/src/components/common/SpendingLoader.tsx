@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useNavigationLoading, usePageLoadingGate } from "@/context/NavigationLoadingContext";
 
 interface SpendingLoaderProps {
   size?: "sm" | "md" | "lg";
@@ -178,13 +179,30 @@ export default function SpendingLoader({
 /**
  * Centered blurred loading overlay scoped strictly to the main page content
  * area so the topbar, bottom bar, and sidebar remain unblurred and interactive.
+ * On initial route load / route transitions, registers a loading gate so the
+ * global PageTransitionLoader holds steady until data resolves.
  */
-export function PageLoadingOverlay({ show }: { show: boolean }) {
-  if (!show) return null;
+export function PageLoadingOverlay({
+  show,
+  scope = "user",
+}: {
+  show: boolean;
+  scope?: "user" | "admin";
+}) {
+  const { isRouteReady } = useNavigationLoading();
+  usePageLoadingGate(`page-loading-overlay:${scope}`, show);
+
+  // During route transition or initial mount, PageTransitionLoader owns the single overlay.
+  if (!show || !isRouteReady) return null;
+
+  const boundsClass =
+    scope === "admin"
+      ? "top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 md:left-64 right-0"
+      : "top-16 sm:top-[74px] bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 md:left-64 right-0";
 
   return (
     <div
-      className="fixed z-20 top-16 sm:top-[74px] bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 md:left-64 right-0 bg-slate-50/50 dark:bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className={`fixed z-20 ${boundsClass} bg-slate-50/70 dark:bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4`}
       aria-busy="true"
     >
       <SpendingLoader size="lg" />

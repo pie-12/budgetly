@@ -9,6 +9,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { api, ApiInsights, getErrorMessage, toNumber } from "@/services/api";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 
 function formatShortWeekDate(isoDate?: string | null): string {
   if (!isoDate || isoDate.length < 10) return "";
@@ -20,7 +21,10 @@ export default function SpendingInsights({ refreshKey = 0 }: { refreshKey?: numb
   const { language } = useLanguage();
   const [insights, setInsights] = useState<ApiInsights | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  usePageLoadingGate("widget-spending-insights", !hasLoadedOnce && isLoading);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +39,10 @@ export default function SpendingInsights({ refreshKey = 0 }: { refreshKey?: numb
         if (!cancelled) setError(getErrorMessage(err, "Không thể tải gợi ý AI"));
       })
       .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          setHasLoadedOnce(true);
+        }
       });
     return () => {
       cancelled = true;

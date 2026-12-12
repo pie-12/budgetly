@@ -11,6 +11,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import { useLanguage } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 import { api, getErrorMessage, AdminUser } from "@/services/api";
 import {
   Users as UsersIcon,
@@ -59,6 +60,7 @@ export default function AdminUsersPage() {
   const { t, language } = useLanguage();
   const [users, setUsers] = useState<UserViewModel[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  usePageLoadingGate("admin-users", isLoading);
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");

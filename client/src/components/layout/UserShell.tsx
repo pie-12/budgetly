@@ -10,6 +10,7 @@ import AddTransactionModal from "@/components/modals/AddTransactionModal";
 import OCRScanModal from "@/components/modals/OCRScanModal";
 import SmartAIModal from "@/components/modals/SmartAIModal";
 import { useAuth } from "@/context/AuthContext";
+import { useNavigationLoading } from "@/context/NavigationLoadingContext";
 import { api, ApiCategory, ApiWallet } from "@/services/api";
 
 interface UserShellProps {
@@ -34,6 +35,7 @@ export default function UserShell({
   const router = useRouter();
   const pathname = usePathname();
   const { isLoading: authLoading, isAdmin } = useAuth();
+  const { isRouteReady } = useNavigationLoading();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isOCRModalOpen, setIsOCRModalOpen] = useState(false);
@@ -132,7 +134,15 @@ export default function UserShell({
           onOpenAIModal={handleOpenAIModal}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
-        <div key={pathname} className="page-transition-enter flex-1 flex flex-col min-w-0">
+        <div
+          key={pathname}
+          className={`flex-1 flex flex-col min-w-0 ${
+            isRouteReady
+              ? "page-transition-enter"
+              : "opacity-0 pointer-events-none select-none"
+          }`}
+          aria-hidden={!isRouteReady}
+        >
           {children}
         </div>
       </div>

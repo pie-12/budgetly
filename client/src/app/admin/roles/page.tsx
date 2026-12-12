@@ -8,6 +8,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
 import { useLanguage } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 import { api, ApiRoleMatrix, getErrorMessage } from "@/services/api";
 import {
   CheckCircle2,
@@ -97,6 +98,7 @@ export default function AdminRolesPage() {
   const [roleCounts, setRoleCounts] = useState<Record<string, number>>({});
   const [expandedRole, setExpandedRole] = useState<string>("admin");
   const [isLoading, setIsLoading] = useState(true);
+  usePageLoadingGate("admin-roles", isLoading);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);

@@ -16,6 +16,7 @@ import Button from "@/components/ui/Button";
 import AmountInput from "@/components/ui/AmountInput";
 import Select from "@/components/ui/Select";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 import { api, ApiAdminBudget, getErrorMessage, toNumber } from "@/services/api";
 import {
   CheckCircle2,
@@ -37,6 +38,7 @@ export default function AdminBudgetsPage() {
   const { language, t } = useLanguage();
   const [budgets, setBudgets] = useState<ApiAdminBudget[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  usePageLoadingGate("admin-budgets", isLoading);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 

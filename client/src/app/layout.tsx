@@ -4,6 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { LanguageProvider } from "@/context/LanguageContext";
+import { NavigationLoadingProvider } from "@/context/NavigationLoadingContext";
 import PageTransitionLoader from "@/components/common/PageTransitionLoader";
 
 const nunito = Nunito({
@@ -86,8 +87,10 @@ export default function RootLayout({
         <ThemeProvider>
           <LanguageProvider>
             <AuthProvider>
-              <PageTransitionLoader />
-              {children}
+              <NavigationLoadingProvider>
+                <PageTransitionLoader />
+                {children}
+              </NavigationLoadingProvider>
             </AuthProvider>
           </LanguageProvider>
         </ThemeProvider>

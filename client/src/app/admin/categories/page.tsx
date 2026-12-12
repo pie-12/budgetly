@@ -11,6 +11,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 import { api, ApiAdminCategory, getErrorMessage } from "@/services/api";
 import {
   Search,
@@ -38,6 +39,7 @@ export default function AdminCategoriesPage() {
   const { language, t } = useLanguage();
   const [categories, setCategories] = useState<ApiAdminCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  usePageLoadingGate("admin-categories", isLoading);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 

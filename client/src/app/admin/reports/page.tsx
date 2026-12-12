@@ -11,6 +11,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import { useLanguage } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 import {
   api,
   AdminReportDays,
@@ -71,6 +72,7 @@ export default function AdminReportsPage() {
   const [timeRange, setTimeRange] = useState<AdminReportDays>(30);
   const [report, setReport] = useState<ApiAdminReportSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  usePageLoadingGate("admin-reports", isLoading);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 

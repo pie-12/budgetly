@@ -8,6 +8,7 @@ import Pill from "@/components/ui/Pill";
 import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
 import { useLanguage } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 import { api, getErrorMessage } from "@/services/api";
 import {
   Cpu,
@@ -27,6 +28,7 @@ export default function AdminSettingsPage() {
   const { language, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<"general" | "ai" | "email" | "security">("general");
   const [isLoading, setIsLoading] = useState(true);
+  usePageLoadingGate("admin-settings", isLoading);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);

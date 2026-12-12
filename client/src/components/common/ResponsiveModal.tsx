@@ -132,9 +132,11 @@ export default function ResponsiveModal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-xs flex items-end ${
-        verticalAlign === "top" ? "sm:items-start sm:pt-10" : "sm:items-center"
-      } justify-center p-0 sm:p-4 ${backdropMotionClass}`}
+      className={`fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-xs flex ${
+        verticalAlign === "top"
+          ? "items-start pt-[6vh] sm:pt-8 px-3 sm:p-4"
+          : "items-end sm:items-center p-0 sm:p-4"
+      } justify-center ${backdropMotionClass}`}
       role="dialog"
       aria-modal="true"
     >
@@ -157,7 +159,11 @@ export default function ResponsiveModal({
               }
             : undefined
         }
-        className={`relative z-10 w-full ${maxWidthClass} bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[90vh] overflow-hidden transition-colors duration-200 ${
+        className={`relative z-10 w-full ${maxWidthClass} bg-white dark:bg-slate-900 ${
+          verticalAlign === "top"
+            ? "border border-slate-200 dark:border-slate-800 rounded-3xl max-h-[88dvh] sm:max-h-[90vh]"
+            : "border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-h-[92dvh] sm:max-h-[90vh]"
+        } shadow-2xl flex flex-col overflow-hidden transition-colors duration-200 ${
           mobileTextBoost ? "mobile-text-boost" : ""
         } ${panelMotionClass}`}
       >

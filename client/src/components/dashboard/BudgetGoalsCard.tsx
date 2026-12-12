@@ -11,6 +11,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import { api, ApiBudget, getErrorMessage, toNumber } from "@/services/api";
 import { useLanguage } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 
 function currentMonth(): string {
   const now = new Date();
@@ -21,7 +22,10 @@ export default function BudgetGoalsCard({ refreshKey = 0 }: { refreshKey?: numbe
   const { language } = useLanguage();
   const [budgets, setBudgets] = useState<ApiBudget[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  usePageLoadingGate("widget-budget-goals", !hasLoadedOnce && isLoading);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,7 +40,10 @@ export default function BudgetGoalsCard({ refreshKey = 0 }: { refreshKey?: numbe
         if (!cancelled) setError(getErrorMessage(err, "Không thể tải ngân sách"));
       })
       .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          setHasLoadedOnce(true);
+        }
       });
     return () => {
       cancelled = true;

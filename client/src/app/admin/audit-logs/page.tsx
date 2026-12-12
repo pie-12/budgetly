@@ -10,6 +10,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import { useLanguage } from "@/context/LanguageContext";
+import { usePageLoadingGate } from "@/context/NavigationLoadingContext";
 import { api, ApiAuditLog, ApiPaginationMeta, getErrorMessage } from "@/services/api";
 import {
   Search,
@@ -44,6 +45,7 @@ export default function AdminAuditLogsPage() {
   const [logs, setLogs] = useState<ApiAuditLog[]>([]);
   const [meta, setMeta] = useState<ApiPaginationMeta | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  usePageLoadingGate("admin-audit-logs", isLoading);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 

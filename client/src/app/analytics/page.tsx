@@ -127,6 +127,7 @@ export default function AnalyticsPage() {
   const [granularity, setGranularity] = useState<"day" | "month">("day");
   const [timeseries, setTimeseries] = useState<ApiTimeseries | null>(null);
   const [timeseriesReloadKey, setTimeseriesReloadKey] = useState(0);
+  const [isInitialTimeseriesLoading, setIsInitialTimeseriesLoading] = useState(true);
 
   const loadData = useCallback(() => {
     setIsLoading(true);
@@ -152,6 +153,11 @@ export default function AnalyticsPage() {
       .catch(() => {
         if (!cancelled) {
           setTimeseries(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsInitialTimeseriesLoading(false);
         }
       });
     return () => {
@@ -260,7 +266,7 @@ export default function AnalyticsPage() {
             </div>
           )}
 
-          {isLoading ? (
+          {isLoading && (
             <div className="space-y-4 sm:space-y-5">
               <Skeleton className="h-32 rounded-3xl" />
               <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -273,8 +279,8 @@ export default function AnalyticsPage() {
                 <Skeleton className="h-[360px] rounded-3xl lg:col-span-2" />
               </div>
             </div>
-          ) : (
-            <>
+          )}
+          <div className={isLoading ? "hidden" : "space-y-4 sm:space-y-5"}>
               {/* Headline: total spending this month */}
               <Card>
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -972,11 +978,10 @@ export default function AnalyticsPage() {
                   </div>
                 )}
               </Card>
-            </>
-          )}
+          </div>
         </div>
       </main>
-      <PageLoadingOverlay show={isLoading} />
+      <PageLoadingOverlay show={isLoading || isInitialTimeseriesLoading} />
     </UserShell>
   );
 }

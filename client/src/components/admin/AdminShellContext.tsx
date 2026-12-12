@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useNavigationLoading } from "@/context/NavigationLoadingContext";
 
 interface AdminShellContextType {
   mobileMenuOpen: boolean;
@@ -37,8 +38,17 @@ export function useAdminShell() {
 
 export function AdminPageTransition({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { isRouteReady } = useNavigationLoading();
   return (
-    <div key={pathname} className="page-transition-enter flex-1 flex flex-col min-w-0">
+    <div
+      key={pathname}
+      className={`flex-1 flex flex-col min-w-0 ${
+        isRouteReady
+          ? "page-transition-enter"
+          : "opacity-0 pointer-events-none select-none"
+      }`}
+      aria-hidden={!isRouteReady}
+    >
       {children}
     </div>
   );
