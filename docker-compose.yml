@@ -70,6 +70,8 @@ services:
     environment:
       CORE_SERVER_URL: http://server:8000
       TESSERACT_CMD: /usr/bin/tesseract
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
 
   client:
     build:

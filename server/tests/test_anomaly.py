@@ -2,7 +2,14 @@
 
 import unittest
 
-from server.services.anomaly import detect_anomalies, z_score
+from datetime import date
+
+from server.services.anomaly import (
+    detect_anomalies,
+    detect_weekly_anomalies,
+    week_bounds,
+    z_score,
+)
 
 
 class ZScoreTests(unittest.TestCase):
@@ -58,6 +65,44 @@ class DetectAnomaliesTests(unittest.TestCase):
     def test_zero_current_month_is_not_an_anomaly(self):
         series = {"Food": [100, 120, 900, 0]}
         self.assertEqual(detect_anomalies(series), [])
+
+
+class WeeklyAnomalyTests(unittest.TestCase):
+    def test_week_bounds_returns_monday_to_sunday(self):
+        monday, sunday = week_bounds(date(2026, 12, 12))  # Saturday
+        self.assertEqual(monday.isoformat(), "2026-12-07")
+        self.assertEqual(sunday.isoformat(), "2026-12-13")
+
+    def test_detects_weekly_category_spike_vs_last_week(self):
+        result = detect_weekly_anomalies(
+            current_transactions=[
+                {"description": "Ăn uống", "amount": 500000, "category": "Food & Dining", "date": "2026-12-10"}
+            ],
+            current_by_category={"Food & Dining": 500000},
+            previous_by_category={"Food & Dining": 200000},
+            trailing_series_by_category={"Food & Dining": [180000, 190000, 210000, 200000]},
+            current_week_total=500000,
+            previous_week_total=200000,
+        )
+        self.assertTrue(any(a["category"] == "Food & Dining" for a in result["anomalies"]))
+        self.assertIn("500,000", result["summary_vi"])
+
+    def test_detects_unusual_single_transaction_in_week(self):
+        result = detect_weekly_anomalies(
+            current_transactions=[
+                {"description": "Cà phê", "amount": 40000, "category": "Food & Dining", "date": "2026-12-08"},
+                {"description": "Cơm trưa", "amount": 45000, "category": "Food & Dining", "date": "2026-12-09"},
+                {"description": "Gửi xe", "amount": 10000, "category": "Transportation", "date": "2026-12-10"},
+                {"description": "Mua bàn phím cơ", "amount": 2500000, "category": "Shopping", "date": "2026-12-11"},
+            ],
+            current_by_category={"Food & Dining": 85000, "Transportation": 10000, "Shopping": 2500000},
+            previous_by_category={"Food & Dining": 90000, "Transportation": 15000, "Shopping": 200000},
+            trailing_series_by_category={},
+            current_week_total=2595000,
+            previous_week_total=305000,
+        )
+        kinds = {a["kind"] for a in result["anomalies"]}
+        self.assertIn("unusual_transaction", kinds)
 
 
 if __name__ == "__main__":

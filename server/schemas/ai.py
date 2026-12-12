@@ -3,8 +3,10 @@ from datetime import datetime
 from typing import Optional, List
 from pydantic import BaseModel
 
+
 class SmartInputRequest(BaseModel):
     raw_text: str
+
 
 class SmartInputResponse(BaseModel):
     description: str
@@ -18,6 +20,7 @@ class SmartInputResponse(BaseModel):
     # Parsed from phrases such as "hôm qua"; None means "today / as entered".
     transaction_date: Optional[datetime] = None
 
+
 class OCRScanResponse(BaseModel):
     merchant: Optional[str] = None
     date: Optional[str] = None
@@ -25,8 +28,11 @@ class OCRScanResponse(BaseModel):
     confidence_score: float
     items: Optional[List[str]] = []
     suggested_category: str = "Food & Dining"
-    # "ai_engine" when the AI microservice answered, "local" for the demo fallback.
+    suggested_wallet: Optional[str] = None
+    raw_text: Optional[str] = None
+    # "ai_engine" when the AI microservice answered, "local" for the fallback.
     source: str = "local"
+
 
 class AIForecastResponse(BaseModel):
     forecast_total: Decimal

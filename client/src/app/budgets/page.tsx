@@ -12,7 +12,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import ProgressBar from "@/components/ui/ProgressBar";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
-import SpendingLoader from "@/components/common/SpendingLoader";
+import { PageLoadingOverlay } from "@/components/common/SpendingLoader";
 import Button from "@/components/ui/Button";
 import AmountInput from "@/components/ui/AmountInput";
 import Select from "@/components/ui/Select";
@@ -201,15 +201,6 @@ export default function BudgetsPage() {
 
           {isLoading ? (
             <div className="space-y-4 sm:space-y-5">
-              <SpendingLoader
-                inline
-                size="sm"
-                label={
-                  language === "vi"
-                    ? "Đang tải dữ liệu ngân sách..."
-                    : "Loading budgets..."
-                }
-              />
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                 <Skeleton className="h-24 rounded-3xl" />
                 <Skeleton className="h-24 rounded-3xl" />
@@ -412,6 +403,7 @@ export default function BudgetsPage() {
         isOpen={showModal}
         onClose={() => setShowModal(false)}
         disableClose={isSaving}
+        mobileTextBoost
         title={language === "vi" ? "Thiết lập hạn mức ngân sách" : "Set Budget Limit"}
         icon={<Target className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
         footer={
@@ -458,19 +450,19 @@ export default function BudgetsPage() {
               aria-label={language === "vi" ? "Danh mục chi tiêu" : "Category"}
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus-within:border-emerald-500 transition-colors">
+            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
               {language === "vi" ? "Hạn mức hàng tháng (VNĐ) *" : "Monthly Limit (VND) *"}
             </label>
-            <div className="relative flex items-center">
+            <div className="flex items-baseline gap-2">
               <AmountInput
                 required
                 value={limit}
                 onValueChange={setLimit}
                 placeholder={language === "vi" ? "Ví dụ: 3.000.000" : "e.g. 3.000.000"}
-                className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-transparent text-[20px] font-extrabold text-slate-900 dark:text-white focus:outline-none"
               />
-              <span className="absolute right-3.5 text-xs font-bold text-slate-400 font-mono pointer-events-none">
+              <span className="text-[20px] font-bold text-slate-400 shrink-0 font-mono">
                 ₫
               </span>
             </div>
@@ -490,6 +482,7 @@ export default function BudgetsPage() {
         isOpen={Boolean(budgetToDelete)}
         onClose={() => setBudgetToDelete(null)}
         disableClose={isDeleting}
+        mobileTextBoost
         title={language === "vi" ? "Xóa hạn mức ngân sách" : "Delete Budget Limit"}
         icon={<Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
         footer={
@@ -532,6 +525,7 @@ export default function BudgetsPage() {
           </div>
         )}
       </ResponsiveModal>
+      <PageLoadingOverlay show={isLoading} />
     </UserShell>
   );
 }

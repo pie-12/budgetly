@@ -286,6 +286,10 @@ const EXACT_MESSAGES: Record<string, BilingualEntry> = {
     vi: "Ảnh hóa đơn vượt quá dung lượng tối đa 5 MB.",
     en: "Receipt image is larger than 5 MB.",
   },
+  "could not extract receipt data from the image. please take a clearer photo or check ai configuration.": {
+    vi: "Không thể trích xuất dữ liệu từ ảnh hóa đơn. Vui lòng chụp rõ hơn hoặc kiểm tra cấu hình AI.",
+    en: "Could not extract receipt data from the image. Please take a clearer photo or check AI configuration.",
+  },
   "notification not found": {
     vi: "Không tìm thấy thông báo.",
     en: "Notification not found.",

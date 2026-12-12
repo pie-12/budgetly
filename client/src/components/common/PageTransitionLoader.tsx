@@ -3,16 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import SpendingLoader from "@/components/common/SpendingLoader";
-import { useLanguage } from "@/context/LanguageContext";
 
 /**
  * Global route-transition indicator: listens for internal navigation clicks and
- * shows a sleek top progress bar + coin/wallet spending loader until the next
- * route settles.
+ * blurs the screen while showing a centered animated wallet/coin loader until
+ * the next route settles.
  */
 export default function PageTransitionLoader() {
   const pathname = usePathname();
-  const { language } = useLanguage();
   const [prevPathname, setPrevPathname] = useState(pathname);
   const [isNavigating, setIsNavigating] = useState(false);
   const [isFadingOut, setIsFadingOut] = useState(false);
@@ -122,10 +120,11 @@ export default function PageTransitionLoader() {
 
   return (
     <div
-      className={`fixed inset-0 z-[100] pointer-events-none transition-opacity duration-200 ${
-        isFadingOut ? "opacity-0" : "opacity-100"
+      className={`fixed inset-0 z-[100] bg-slate-50/45 dark:bg-slate-950/55 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-200 ${
+        isFadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
       aria-live="polite"
+      aria-busy="true"
     >
       {/* Top animated accent bar */}
       <div className="fixed top-0 inset-x-0 h-1 bg-emerald-500/15 overflow-hidden">
@@ -135,20 +134,7 @@ export default function PageTransitionLoader() {
         />
       </div>
 
-      {/* Subtle backdrop + Centered Coin/Wallet Loader */}
-      <div className="fixed inset-0 bg-slate-950/15 dark:bg-black/35 backdrop-blur-[1.5px] flex items-center justify-center p-4">
-        <div className="px-6 py-5 rounded-3xl bg-white/95 dark:bg-slate-900/95 border border-emerald-200/80 dark:border-emerald-500/30 shadow-2xl animate-in fade-in sm:zoom-in-95">
-          <SpendingLoader
-            size="md"
-            label={language === "vi" ? "Đang chuyển trang..." : "Switching page..."}
-            sublabel={
-              language === "vi"
-                ? "Đang đồng bộ dữ liệu tài chính"
-                : "Syncing financial data"
-            }
-          />
-        </div>
-      </div>
+      <SpendingLoader size="lg" />
     </div>
   );
 }

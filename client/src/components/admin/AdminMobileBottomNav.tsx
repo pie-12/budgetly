@@ -68,14 +68,14 @@ export default function AdminMobileBottomNav() {
             <Link
               key={item.key}
               href={item.href}
-              className={`flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl transition-colors ${
+              className={`flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl transition-colors font-bold ${
                 item.active
-                  ? "text-indigo-600 dark:text-indigo-400 font-bold"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium"
+                  ? "text-indigo-600 dark:text-indigo-400"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
               <Icon className="w-5 h-5" strokeWidth={item.active ? 2.2 : 1.8} />
-              <span className="text-[10px] leading-tight truncate max-w-full px-1">
+              <span className="text-[10px] uppercase font-bold leading-tight truncate max-w-full px-1">
                 {item.label}
               </span>
             </Link>
@@ -86,14 +86,14 @@ export default function AdminMobileBottomNav() {
           type="button"
           onClick={openMobileMenu}
           aria-label={language === "vi" ? "Tất cả phân hệ" : "All admin modules"}
-          className={`flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl transition-colors cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl transition-colors font-bold cursor-pointer ${
             isOtherActive
-              ? "text-indigo-600 dark:text-indigo-400 font-bold"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium"
+              ? "text-indigo-600 dark:text-indigo-400"
+              : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
           }`}
         >
           <LayoutGrid className="w-5 h-5" strokeWidth={isOtherActive ? 2.2 : 1.8} />
-          <span className="text-[10px] leading-tight truncate max-w-full px-1">
+          <span className="text-[10px] uppercase font-bold leading-tight truncate max-w-full px-1">
             {language === "vi" ? "Phân hệ" : "Modules"}
           </span>
         </button>

@@ -1,10 +1,9 @@
 """Client for the dedicated AI microservice that lives in ``ai_engine/``.
 
-The Core API keeps a deterministic local implementation of the NLP/OCR
-heuristics so the product keeps working when the microservice is not running
-(local development without Docker, CI, marking on a laptop). When
-``AI_ENGINE_URL`` is configured and the engine answers in time, its models take
-precedence and the response reports ``source="ai_engine"``.
+The Core API keeps a deterministic local implementation of the NLP/weekly-insight
+heuristics so the product keeps working when the microservice is not running.
+When ``AI_ENGINE_URL`` is configured and the engine answers in time, its models
+take precedence and the response reports ``source="ai_engine"``.
 
 Every function here degrades to ``None`` instead of raising: a slow or broken
 AI service must never take the financial CRUD API down with it.
@@ -21,7 +20,7 @@ import uuid
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_TIMEOUT_SECONDS = 2.5
+DEFAULT_TIMEOUT_SECONDS = 10.0
 
 #: Vision/OCR needs a wider budget than the text parser (model fallbacks, upload).
 DEFAULT_OCR_TIMEOUT_SECONDS = 60.0
@@ -50,12 +49,7 @@ def _timeout() -> float:
 
 
 def _ocr_timeout() -> float:
-    """Vision calls are much slower than the text parser, so they get their own budget.
-
-    A receipt goes through a model fallback chain on the engine (about 20-25s
-    when the primary model is saturated); the 2.5s text timeout would always
-    abandon it and silently fall back to the demo payload.
-    """
+    """Vision/OCR calls get a wider timeout budget."""
     raw = os.getenv("AI_ENGINE_OCR_TIMEOUT_SECONDS", "").strip()
     try:
         return float(raw) if raw else DEFAULT_OCR_TIMEOUT_SECONDS
@@ -96,20 +90,28 @@ def _as_number(value) -> float | None:
         return None
 
 
-def categorize(text: str) -> dict | None:
-    """Parse a free-form sentence with the AI engine's NLP model.
-
-    Returns a normalised dict (``description``, ``amount``, ``category``,
-    ``type``, ``confidence``) or ``None`` when the engine is disabled,
-    unreachable, or answers with a payload we do not trust.
-    """
+def categorize(
+    text: str,
+    wallets: list[str] | None = None,
+    categories: list[dict] | None = None,
+    today: str | None = None,
+) -> dict | None:
+    """Parse a free-form sentence with the AI engine's NLP model."""
     base = engine_url()
     if not base:
         return None
 
+    payload: dict = {"description": text}
+    if wallets is not None:
+        payload["wallets"] = wallets
+    if categories is not None:
+        payload["categories"] = categories
+    if today is not None:
+        payload["today"] = today
+
     request = urllib.request.Request(
         f"{base}/api/v1/ai/categorize",
-        data=json.dumps({"description": text}).encode("utf-8"),
+        data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
@@ -130,32 +132,71 @@ def categorize(text: str) -> dict | None:
     if not isinstance(tx_type, str) or tx_type.strip().upper() not in {"INCOME", "EXPENSE"}:
         return None
 
+    suggested_wallet = data.get("suggested_wallet")
+    if isinstance(suggested_wallet, str):
+        suggested_wallet = suggested_wallet.strip() or None
+    else:
+        suggested_wallet = None
+
+    tx_date = data.get("transaction_date")
+    if isinstance(tx_date, str):
+        tx_date = tx_date.strip() or None
+    else:
+        tx_date = None
+
     return {
         "description": str(data.get("description") or text).strip(),
         "amount": amount,
         "category": category.strip(),
         "type": tx_type.strip().upper(),
+        "suggested_wallet": suggested_wallet,
+        "transaction_date": tx_date,
         "confidence": confidence,
     }
 
 
-def scan_receipt(filename: str, content: bytes, content_type: str = "image/jpeg") -> dict | None:
-    """Send a receipt image to the AI engine's OCR endpoint.
-
-    Returns a normalised dict (``merchant``, ``date``, ``total_amount``,
-    ``confidence``, ``items``, ``category``) or ``None`` on any failure.
-    """
+def scan_receipt(
+    filename: str,
+    content: bytes,
+    content_type: str = "image/jpeg",
+    wallets: list[str] | None = None,
+    categories: list[dict] | None = None,
+) -> dict | None:
+    """Send a receipt image to the AI engine's OCR endpoint."""
     base = engine_url()
     if not base or not content:
         return None
 
     boundary = f"----budgetly{uuid.uuid4().hex}"
-    head = (
-        f"--{boundary}\r\n"
-        f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
-        f"Content-Type: {content_type}\r\n\r\n"
-    ).encode("utf-8")
-    body = head + content + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    chunks: list[bytes] = []
+
+    if wallets is not None:
+        chunks.append(
+            (
+                f"--{boundary}\r\n"
+                'Content-Disposition: form-data; name="wallets"\r\n\r\n'
+                f"{json.dumps(wallets, ensure_ascii=False)}\r\n"
+            ).encode("utf-8")
+        )
+    if categories is not None:
+        chunks.append(
+            (
+                f"--{boundary}\r\n"
+                'Content-Disposition: form-data; name="categories"\r\n\r\n'
+                f"{json.dumps(categories, ensure_ascii=False)}\r\n"
+            ).encode("utf-8")
+        )
+
+    chunks.append(
+        (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+            f"Content-Type: {content_type}\r\n\r\n"
+        ).encode("utf-8")
+    )
+    chunks.append(content)
+    chunks.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+    body = b"".join(chunks)
 
     request = urllib.request.Request(
         f"{base}/api/v1/ai/ocr-receipt",
@@ -174,6 +215,12 @@ def scan_receipt(filename: str, content: bytes, content_type: str = "image/jpeg"
         return None
 
     items = data.get("items")
+    suggested_wallet = data.get("suggested_wallet")
+    if isinstance(suggested_wallet, str):
+        suggested_wallet = suggested_wallet.strip() or None
+    else:
+        suggested_wallet = None
+
     return {
         "merchant": data.get("merchant"),
         "date": data.get("date"),
@@ -181,4 +228,21 @@ def scan_receipt(filename: str, content: bytes, content_type: str = "image/jpeg"
         "confidence": confidence,
         "items": [str(item) for item in items] if isinstance(items, list) else [],
         "category": data.get("category") or "Food & Dining",
+        "suggested_wallet": suggested_wallet,
+        "raw_text": data.get("raw_text"),
     }
+
+
+def analyze_weekly_insights(payload: dict) -> dict | None:
+    """Send weekly transaction data to the AI engine for Gemini anomaly analysis."""
+    base = engine_url()
+    if not base:
+        return None
+
+    request = urllib.request.Request(
+        f"{base}/api/v1/ai/weekly-insights",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    return _read_envelope(request, timeout=max(_timeout(), 15.0))

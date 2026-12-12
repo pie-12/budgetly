@@ -116,15 +116,31 @@ export interface ApiSmartInputResult {
 
 export interface ApiAnomaly {
   category: string;
+  kind?: "category_spike" | "unusual_transaction" | string;
   current_total: number;
   average: number;
   z_score: number;
+  transaction_description?: string | null;
+  transaction_date?: string | null;
   message: string;
+  message_vi?: string | null;
 }
 
 export interface ApiInsights {
+  period_type?: "weekly" | "monthly" | string;
   month: string;
   months_analysed: number;
+  week_start?: string | null;
+  week_end?: string | null;
+  previous_week_start?: string | null;
+  previous_week_end?: string | null;
+  current_week_total?: number;
+  previous_week_total?: number;
+  change_percentage?: number | null;
+  transactions_analysed?: number;
+  summary_vi?: string | null;
+  summary_en?: string | null;
+  source?: string;
   anomalies: ApiAnomaly[];
   generated_at: string;
 }
@@ -136,6 +152,8 @@ export interface ApiOcrResult {
   confidence_score: number;
   items: string[];
   suggested_category: string;
+  suggested_wallet?: string | null;
+  raw_text?: string | null;
   source?: string;
 }
 

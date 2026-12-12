@@ -193,9 +193,10 @@ h3 {
   letter-spacing: 0.015em;
 }
 
-/* All action buttons across the system render in uppercase. */
+/* All action buttons across the system render in bold uppercase. */
 button:not([role="combobox"]):not([role="option"]):not([data-no-uppercase]) {
   text-transform: uppercase;
+  font-weight: 700;
   letter-spacing: 0.02em;
 }
 
@@ -344,12 +345,38 @@ button:not([role="combobox"]):not([role="option"]):not([data-no-uppercase]) {
   }
 }
 
+@keyframes loadingDotPulse {
+  0%, 80%, 100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
 @keyframes progressIndeterminate {
   0% {
     transform: translateX(-100%);
   }
   100% {
     transform: translateX(300%);
+  }
+}
+
+@keyframes aiScanBeam {
+  0% {
+    top: 6%;
+    opacity: 0.35;
+  }
+  50% {
+    top: 90%;
+    opacity: 1;
+  }
+  100% {
+    top: 6%;
+    opacity: 0.35;
   }
 }
 

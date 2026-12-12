@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
   ApiCategory,
@@ -10,6 +10,7 @@ import {
   toNumber,
 } from "@/services/api";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
+import AmountInput from "@/components/ui/AmountInput";
 import DateInput from "@/components/ui/DateInput";
 import Select from "@/components/ui/Select";
 import {
@@ -21,6 +22,7 @@ import {
   AlertTriangle,
   Mic,
   Square,
+  Pencil,
 } from "lucide-react";
 
 interface SpeechRecognitionAlternativeLike {
@@ -74,6 +76,26 @@ interface SmartAIInputProps {
 
 const LOW_CONFIDENCE_THRESHOLD = 0.75;
 
+function findWalletForSuggestion(
+  suggestedWallet: string | null | undefined,
+  wallets: ApiWallet[]
+): ApiWallet | undefined {
+  if (!wallets.length) return undefined;
+  const target = (suggestedWallet || "").trim().toLowerCase();
+  if (!target) return wallets[0];
+
+  return (
+    wallets.find((item) => item.name.trim().toLowerCase() === target) ??
+    wallets.find(
+      (item) =>
+        item.name.toLowerCase().includes(target) ||
+        target.includes(item.name.toLowerCase()) ||
+        (target === "cash wallet" && item.name.toLowerCase().includes("tiền mặt"))
+    ) ??
+    wallets[0]
+  );
+}
+
 export default function SmartAIInput({
   wallets,
   categories,
@@ -85,67 +107,95 @@ export default function SmartAIInput({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [extractedData, setExtractedData] = useState<ApiSmartInputResult | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const sessionIdRef = useRef(0);
+  const transcriptRef = useRef("");
+  const submittedSessionRef = useRef(false);
 
-  // Editable fields used when confidence_score < 0.75
+  // Editable fields (used in inline edit mode & always kept in sync for confirm-save)
+  const [editDescription, setEditDescription] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editType, setEditType] = useState<"INCOME" | "EXPENSE">("EXPENSE");
   const [editDate, setEditDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [editWalletId, setEditWalletId] = useState("");
   const [editCategoryId, setEditCategoryId] = useState("");
 
-  useEffect(() => {
-    return () => {
-      recognitionRef.current?.abort();
-    };
+  const cleanupRecognition = useCallback((mode: "abort" | "stop" = "abort") => {
+    const rec = recognitionRef.current;
+    if (!rec) return;
+    rec.onstart = null;
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
+    recognitionRef.current = null;
+    try {
+      if (mode === "stop") rec.stop();
+      else rec.abort();
+    } catch {
+      // Ignore already-stopped Web Speech API instances.
+    }
   }, []);
 
-  const analyzeText = async (rawText: string) => {
-    const cleaned = rawText.trim();
-    if (!cleaned) return;
+  useEffect(() => {
+    return () => {
+      sessionIdRef.current += 1;
+      cleanupRecognition("abort");
+    };
+  }, [cleanupRecognition]);
 
-    setIsAnalyzing(true);
-    setError(null);
-    setExtractedData(null);
-    try {
-      const response = await api.smartInput(cleaned);
-      const data = response.data;
-      setExtractedData(data);
+  const analyzeText = useCallback(
+    async (rawText: string) => {
+      const cleaned = rawText.trim();
+      if (!cleaned) return;
 
-      const suggestedWalletLower = (data.suggested_wallet || "").toLowerCase();
-      const matchedWallet =
-        wallets.find(
-          (item) =>
-            item.name.toLowerCase() === suggestedWalletLower ||
-            (suggestedWalletLower === "cash wallet" && item.name.toLowerCase().includes("tiền mặt"))
-        ) ?? wallets[0];
-      const targetCategoryEn = formatCategoryName(data.category, "en").toLowerCase();
-      const matchedCategory =
-        categories.find(
-          (item) =>
-            item.name.toLowerCase() === data.category.toLowerCase() ||
-            formatCategoryName(item.name, "en").toLowerCase() === targetCategoryEn
-        ) ?? categories.find((item) => item.type === data.type);
+      setIsAnalyzing(true);
+      setError(null);
+      setExtractedData(null);
+      setIsEditing(false);
+      try {
+        const response = await api.smartInput(cleaned);
+        const data = response.data;
+        setExtractedData(data);
 
-      setEditDate(
-        data.transaction_date
-          ? data.transaction_date.slice(0, 10)
-          : new Date().toISOString().split("T")[0]
-      );
-      setEditWalletId(matchedWallet?.id ?? "");
-      setEditCategoryId(matchedCategory?.id ?? "");
-    } catch (err) {
-      setError(
-        getErrorMessage(
-          err,
-          language === "vi" ? "Không thể phân tích dữ liệu nhập" : "Failed to analyze input text"
-        )
-      );
-    } finally {
-      setIsAnalyzing(false);
-    }
-  };
+        const matchedWallet = findWalletForSuggestion(data.suggested_wallet, wallets);
+        const targetCategoryEn = formatCategoryName(data.category, "en").toLowerCase();
+        const matchedCategory =
+          categories.find(
+            (item) =>
+              item.name.toLowerCase() === data.category.toLowerCase() ||
+              formatCategoryName(item.name, "en").toLowerCase() === targetCategoryEn
+          ) ?? categories.find((item) => item.type === data.type);
+
+        setEditDescription(data.description || cleaned);
+        setEditAmount(String(Math.round(toNumber(data.amount))));
+        setEditType(data.type === "INCOME" ? "INCOME" : "EXPENSE");
+        setEditDate(
+          data.transaction_date
+            ? data.transaction_date.slice(0, 10)
+            : new Date().toISOString().split("T")[0]
+        );
+        setEditWalletId(matchedWallet?.id ?? "");
+        setEditCategoryId(matchedCategory?.id ?? "");
+        if (data.confidence_score < LOW_CONFIDENCE_THRESHOLD) {
+          setIsEditing(true);
+        }
+      } catch (err) {
+        setError(
+          getErrorMessage(
+            err,
+            language === "vi" ? "Không thể phân tích dữ liệu nhập" : "Failed to analyze input text"
+          )
+        );
+      } finally {
+        setIsAnalyzing(false);
+      }
+    },
+    [categories, language, wallets]
+  );
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,8 +204,15 @@ export default function SmartAIInput({
 
   const handleToggleVoice = () => {
     if (isListening) {
-      recognitionRef.current?.stop();
+      // Stop current voice capture and analyze whatever transcript was already heard.
+      sessionIdRef.current += 1;
+      cleanupRecognition("stop");
       setIsListening(false);
+      const pending = transcriptRef.current.trim();
+      if (pending && !submittedSessionRef.current) {
+        submittedSessionRef.current = true;
+        void analyzeText(pending);
+      }
       return;
     }
 
@@ -173,6 +230,14 @@ export default function SmartAIInput({
       return;
     }
 
+    // Ensure any previous recognition instance is fully disposed before starting again.
+    cleanupRecognition("abort");
+
+    const sessionId = sessionIdRef.current + 1;
+    sessionIdRef.current = sessionId;
+    transcriptRef.current = "";
+    submittedSessionRef.current = false;
+
     try {
       const recognition = new SpeechRecognitionCtor();
       recognition.lang = language === "vi" ? "vi-VN" : "en-US";
@@ -181,12 +246,15 @@ export default function SmartAIInput({
       recognition.maxAlternatives = 1;
 
       recognition.onstart = () => {
+        if (sessionIdRef.current !== sessionId) return;
         setIsListening(true);
         setError(null);
         setExtractedData(null);
+        setIsEditing(false);
       };
 
       recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        if (sessionIdRef.current !== sessionId) return;
         let fullTranscript = "";
         let hasFinal = false;
         for (let i = 0; i < event.results.length; i += 1) {
@@ -201,19 +269,26 @@ export default function SmartAIInput({
 
         const cleaned = fullTranscript.trim();
         if (cleaned) {
+          transcriptRef.current = cleaned;
           setInputText(cleaned);
         }
 
-        if (hasFinal && cleaned) {
-          recognition.stop();
+        if (hasFinal && cleaned && !submittedSessionRef.current) {
+          submittedSessionRef.current = true;
+          cleanupRecognition("stop");
           setIsListening(false);
           void analyzeText(cleaned);
         }
       };
 
       recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+        if (sessionIdRef.current !== sessionId) return;
+        cleanupRecognition("abort");
         setIsListening(false);
         const code = event?.error || "";
+        if (code === "aborted") {
+          return;
+        }
         if (code === "not-allowed" || code === "service-not-allowed") {
           setError(
             language === "vi"
@@ -242,12 +317,22 @@ export default function SmartAIInput({
       };
 
       recognition.onend = () => {
+        if (sessionIdRef.current !== sessionId) return;
+        recognitionRef.current = null;
         setIsListening(false);
+        const pending = transcriptRef.current.trim();
+        if (pending && !submittedSessionRef.current) {
+          submittedSessionRef.current = true;
+          void analyzeText(pending);
+        }
       };
 
       recognitionRef.current = recognition;
+      setIsListening(true);
+      setError(null);
       recognition.start();
     } catch {
+      cleanupRecognition("abort");
       setIsListening(false);
       setError(
         language === "vi"
@@ -260,14 +345,9 @@ export default function SmartAIInput({
   const handleConfirmSave = async () => {
     if (!extractedData) return;
 
-    const isLowConfidence = extractedData.confidence_score < LOW_CONFIDENCE_THRESHOLD;
-
-    const wallet = isLowConfidence
-      ? wallets.find((item) => item.id === editWalletId)
-      : wallets.find(
-          (item) =>
-            item.name.toLowerCase() === (extractedData.suggested_wallet || "").toLowerCase()
-        ) ?? wallets[0];
+    const wallet =
+      wallets.find((item) => item.id === editWalletId) ??
+      findWalletForSuggestion(extractedData.suggested_wallet, wallets);
 
     if (!wallet) {
       setError(
@@ -278,29 +358,33 @@ export default function SmartAIInput({
       return;
     }
 
-    if (isLowConfidence && !editDate) {
+    const parsedAmount = Number(editAmount || toNumber(extractedData.amount));
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setError(
+        language === "vi"
+          ? "Vui lòng nhập số tiền hợp lệ lớn hơn 0."
+          : "Please enter a valid amount greater than 0."
+      );
+      return;
+    }
+
+    if (!editDate) {
       setError(
         language === "vi" ? "Vui lòng chọn ngày giao dịch." : "Please select a transaction date."
       );
       return;
     }
 
-    const category = isLowConfidence
-      ? categories.find((item) => item.id === editCategoryId)
-      : categories.find(
-          (item) =>
-            item.name.toLowerCase() === extractedData.category.toLowerCase() ||
-            formatCategoryName(item.name, "en").toLowerCase() ===
-              formatCategoryName(extractedData.category, "en").toLowerCase()
-        );
+    const category =
+      categories.find((item) => item.id === editCategoryId) ??
+      categories.find(
+        (item) =>
+          item.name.toLowerCase() === extractedData.category.toLowerCase() ||
+          formatCategoryName(item.name, "en").toLowerCase() ===
+            formatCategoryName(extractedData.category, "en").toLowerCase()
+      );
 
-    const txDate = isLowConfidence
-      ? `${editDate}T00:00:00`
-      : extractedData.transaction_date
-      ? extractedData.transaction_date.includes("T")
-        ? extractedData.transaction_date
-        : `${extractedData.transaction_date}T00:00:00`
-      : new Date().toISOString();
+    const txDate = `${editDate}T00:00:00`;
 
     setIsSaving(true);
     setError(null);
@@ -308,14 +392,15 @@ export default function SmartAIInput({
       await api.createTransaction({
         wallet_id: wallet.id,
         category_id: category?.id ?? null,
-        amount: toNumber(extractedData.amount),
-        transaction_type: extractedData.type,
-        description: extractedData.description,
+        amount: parsedAmount,
+        transaction_type: editType,
+        description: editDescription.trim() || extractedData.description,
         transaction_date: txDate,
         input_method: "NLP",
         ai_confidence_score: extractedData.confidence_score,
       });
       setExtractedData(null);
+      setIsEditing(false);
       setInputText("");
       onCreated?.();
     } catch (err) {
@@ -333,18 +418,28 @@ export default function SmartAIInput({
   const isLowConfidence =
     extractedData !== null && extractedData.confidence_score < LOW_CONFIDENCE_THRESHOLD;
 
-  const matchingCategories = extractedData
-    ? categories.filter((c) => c.type === extractedData.type)
-    : categories;
+  const matchingCategories = categories.filter((c) => c.type === editType);
   const selectableCategories =
     matchingCategories.length > 0 ? matchingCategories : categories;
+
+  const activeWalletName =
+    wallets.find((w) => w.id === editWalletId)?.name ||
+    extractedData?.suggested_wallet ||
+    (language === "vi" ? "Tự động" : "Auto");
+
+  const activeCategoryName =
+    categories.find((c) => c.id === editCategoryId)?.name ||
+    extractedData?.category ||
+    "Miscellaneous";
+
+  const activeAmount = toNumber(editAmount || extractedData?.amount || 0);
 
   return (
     <div
       className={
         inModal
-          ? "space-y-4 mobile-text-boost"
-          : "mobile-text-boost p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-50/70 via-white to-white dark:from-emerald-950/25 dark:via-slate-900 dark:to-slate-900 border border-emerald-200/80 dark:border-emerald-500/30 backdrop-blur-md relative overflow-hidden shadow-xs hover:border-emerald-300 dark:hover:border-emerald-500/50 transition-colors duration-200"
+          ? "space-y-4 mobile-text-boost min-w-0"
+          : "mobile-text-boost p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-50/70 via-white to-white dark:from-emerald-950/25 dark:via-slate-900 dark:to-slate-900 border border-emerald-200/80 dark:border-emerald-500/30 backdrop-blur-md relative shadow-xs hover:border-emerald-300 dark:hover:border-emerald-500/50 transition-colors duration-200 min-w-0"
       }
     >
       {/* Header */}
@@ -357,15 +452,15 @@ export default function SmartAIInput({
             <div>
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
                 {language === "vi"
-                  ? "Nhập liệu bằng ngôn ngữ tự nhiên (AI NLP)"
-                  : "Smart natural language input (AI NLP)"}
+                  ? "Nhập liệu bằng ngôn ngữ tự nhiên"
+                  : "Smart natural language input"}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {language === "vi" ? (
                   <>
                     Gõ tự nhiên như nói chuyện (ví dụ:{" "}
                     <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
-                      &ldquo;Ăn trưa phở bò 45k&rdquo;
+                      &ldquo;Ăn trưa 25k bằng tài khoản&rdquo;
                     </span>{" "}
                     hoặc{" "}
                     <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
@@ -377,7 +472,7 @@ export default function SmartAIInput({
                   <>
                     Type naturally (e.g.{" "}
                     <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
-                      &ldquo;Lunch pho 45k&rdquo;
+                      &ldquo;Lunch pho 45k by bank&rdquo;
                     </span>{" "}
                     or{" "}
                     <span className="text-emerald-600 dark:text-emerald-400/90 font-medium italic">
@@ -390,7 +485,7 @@ export default function SmartAIInput({
             </div>
           </div>
           <span className="self-start sm:self-auto text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-500/30">
-            {language === "vi" ? "Phân loại NLP sẵn sàng" : "NLP Classifier Active"}
+            {language === "vi" ? "Google AI NLP" : "Google AI NLP"}
           </span>
         </div>
       ) : (
@@ -400,7 +495,7 @@ export default function SmartAIInput({
               <>
                 Ví dụ:{" "}
                 <span className="text-emerald-700 dark:text-emerald-400 font-semibold italic">
-                  &ldquo;Ăn trưa phở bò 45k&rdquo;
+                  &ldquo;Ăn trưa 25k bằng tài khoản&rdquo;
                 </span>{" "}
                 hoặc{" "}
                 <span className="text-emerald-700 dark:text-emerald-400 font-semibold italic">
@@ -411,7 +506,7 @@ export default function SmartAIInput({
               <>
                 Try:{" "}
                 <span className="text-emerald-700 dark:text-emerald-400 font-semibold italic">
-                  &ldquo;Lunch pho 45k&rdquo;
+                  &ldquo;Lunch pho 45k by bank&rdquo;
                 </span>{" "}
                 or{" "}
                 <span className="text-emerald-700 dark:text-emerald-400 font-semibold italic">
@@ -506,7 +601,7 @@ export default function SmartAIInput({
       {/* Extracted Card Confirmation */}
       {extractedData && (
         <div
-          className={`mt-4 p-4 rounded-xl bg-white dark:bg-slate-950/90 border space-y-4 shadow-sm animate-in fade-in duration-300 ${
+          className={`mt-4 p-4 rounded-xl bg-white dark:bg-slate-950/90 border space-y-3.5 shadow-sm animate-in fade-in duration-300 min-w-0 ${
             isLowConfidence
               ? "border-amber-300 dark:border-amber-500/40"
               : "border-emerald-300 dark:border-emerald-500/40"
@@ -517,15 +612,16 @@ export default function SmartAIInput({
               <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <span>
                 {language === "vi"
-                  ? "Độ tin cậy AI dưới 75% — Vui lòng kiểm tra và chỉnh sửa ngày, ví hoặc danh mục trước khi xác nhận lưu."
-                  : "AI confidence is below 75% — Please verify and edit date, wallet, or category before saving."}
+                  ? "Độ tin cậy AI dưới 75% — Vui lòng kiểm tra và chỉnh sửa thông tin trước khi xác nhận lưu."
+                  : "AI confidence is below 75% — Please verify and edit details before saving."}
               </span>
             </div>
           )}
 
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
+          {/* Header row + summary */}
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider">
                   {language === "vi" ? "AI nhận diện:" : "AI Extracted:"}
                 </span>
@@ -540,109 +636,182 @@ export default function SmartAIInput({
                   {language === "vi" ? "độ chính xác" : "Confidence"}
                 </span>
               </div>
-              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                &ldquo;{extractedData.description}&rdquo;
-              </div>
-              <div className="flex flex-wrap gap-2 text-xs text-slate-600 dark:text-slate-400 pt-0.5">
-                <span>
-                  {language === "vi" ? "Số tiền" : "Amount"}:{" "}
-                  <b className="text-slate-900 dark:text-slate-100">
-                    {toNumber(extractedData.amount).toLocaleString("vi-VN")} ₫
-                  </b>
-                </span>
-                <span>•</span>
-                <span>
-                  {language === "vi" ? "Danh mục" : "Category"}:{" "}
-                  <b className="text-emerald-600 dark:text-emerald-400">
-                    {formatCategoryName(extractedData.category, language)}
-                  </b>
-                </span>
-                <span>•</span>
-                <span>
-                  {language === "vi" ? "Ví gợi ý" : "Wallet"}:{" "}
-                  <b className="text-slate-800 dark:text-slate-200">
-                    {extractedData.suggested_wallet ||
-                      (language === "vi" ? "Tự động" : "Auto")}
-                  </b>
-                </span>
-              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsEditing((prev) => !prev)}
+                aria-label={language === "vi" ? "Chỉnh sửa kết quả" : "Edit result"}
+                title={language === "vi" ? "Chỉnh sửa kết quả" : "Edit result"}
+                className={`inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer shrink-0 ${
+                  isEditing
+                    ? "bg-emerald-600 text-white border-emerald-600"
+                    : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>{language === "vi" ? (isEditing ? "Xong" : "Sửa") : isEditing ? "Done" : "Edit"}</span>
+              </button>
             </div>
 
-            <div className="flex items-center gap-2 w-full md:w-auto">
-              <button
-                type="button"
-                onClick={() => setExtractedData(null)}
-                className="flex-1 md:flex-none min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all border border-slate-200 dark:border-slate-700/60 cursor-pointer"
-              >
-                {t("cancel")}
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmSave}
-                disabled={isSaving}
-                className="flex-1 md:flex-none min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white transition-all shadow-xs active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {isSaving ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>{language === "vi" ? "Đang lưu..." : "Saving..."}</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{language === "vi" ? "Xác nhận & lưu" : "Confirm & save"}</span>
-                  </>
-                )}
-              </button>
+            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">
+              &ldquo;{editDescription || extractedData.description}&rdquo;
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+              <span>
+                {language === "vi" ? "Số tiền" : "Amount"}:{" "}
+                <b className="text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+                  {activeAmount.toLocaleString("vi-VN")} ₫
+                </b>
+              </span>
+              <span>•</span>
+              <span>
+                {language === "vi" ? "Danh mục" : "Category"}:{" "}
+                <b className="text-emerald-600 dark:text-emerald-400">
+                  {formatCategoryName(activeCategoryName, language)}
+                </b>
+              </span>
+              <span>•</span>
+              <span>
+                {language === "vi" ? "Ví" : "Wallet"}:{" "}
+                <b className="text-slate-800 dark:text-slate-200">{activeWalletName}</b>
+              </span>
+              <span>•</span>
+              <span>
+                {language === "vi" ? "Ngày" : "Date"}:{" "}
+                <b className="text-slate-800 dark:text-slate-200 font-mono tabular-nums">{editDate}</b>
+              </span>
             </div>
           </div>
 
-          {isLowConfidence && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-800">
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                  {language === "vi" ? "Ngày giao dịch" : "Transaction Date"}
-                </label>
-                <DateInput
-                  size="sm"
-                  value={editDate}
-                  onChange={setEditDate}
-                  aria-label={language === "vi" ? "Ngày giao dịch" : "Transaction Date"}
-                />
+          {/* Inline Edit Panel (toggled by Pencil button or auto-opened on low confidence) */}
+          {isEditing && (
+            <div className="space-y-3 pt-3 border-t border-slate-200/80 dark:border-slate-800">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                    {language === "vi" ? "Mô tả giao dịch" : "Description"}
+                  </label>
+                  <input
+                    type="text"
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                    className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                    {language === "vi" ? "Số tiền (₫)" : "Amount (₫)"}
+                  </label>
+                  <AmountInput
+                    value={editAmount}
+                    onValueChange={setEditAmount}
+                    className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                  {language === "vi" ? "Ví thanh toán" : "Wallet"}
-                </label>
-                <Select
-                  size="sm"
-                  value={editWalletId}
-                  onChange={setEditWalletId}
-                  options={wallets.map((w) => ({ value: w.id, label: w.name }))}
-                  emptyLabel={language === "vi" ? "Không có ví" : "No wallet"}
-                  aria-label={language === "vi" ? "Ví thanh toán" : "Wallet"}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                    {language === "vi" ? "Loại giao dịch" : "Type"}
+                  </label>
+                  <Select
+                    size="sm"
+                    value={editType}
+                    onChange={(val) => {
+                      const nextType = val === "INCOME" ? "INCOME" : "EXPENSE";
+                      setEditType(nextType);
+                      const fallbackCat = categories.find((c) => c.type === nextType);
+                      if (fallbackCat) setEditCategoryId(fallbackCat.id);
+                    }}
+                    options={[
+                      { value: "EXPENSE", label: t("expense") },
+                      { value: "INCOME", label: t("income") },
+                    ]}
+                    aria-label={language === "vi" ? "Loại giao dịch" : "Type"}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                    {language === "vi" ? "Ngày giao dịch" : "Transaction Date"}
+                  </label>
+                  <DateInput
+                    size="sm"
+                    value={editDate}
+                    onChange={setEditDate}
+                    aria-label={language === "vi" ? "Ngày giao dịch" : "Transaction Date"}
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                  {language === "vi" ? "Danh mục" : "Category"}
-                </label>
-                <Select
-                  size="sm"
-                  value={editCategoryId}
-                  onChange={setEditCategoryId}
-                  options={selectableCategories.map((c) => ({
-                    value: c.id,
-                    label: formatCategoryName(c.name, language),
-                  }))}
-                  emptyLabel={language === "vi" ? "Không có danh mục" : "No category"}
-                  aria-label={language === "vi" ? "Danh mục" : "Category"}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                    {language === "vi" ? "Ví thanh toán" : "Wallet"}
+                  </label>
+                  <Select
+                    size="sm"
+                    value={editWalletId}
+                    onChange={setEditWalletId}
+                    options={wallets.map((w) => ({ value: w.id, label: w.name }))}
+                    emptyLabel={language === "vi" ? "Không có ví" : "No wallet"}
+                    aria-label={language === "vi" ? "Ví thanh toán" : "Wallet"}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                    {language === "vi" ? "Danh mục" : "Category"}
+                  </label>
+                  <Select
+                    size="sm"
+                    value={editCategoryId}
+                    onChange={setEditCategoryId}
+                    options={selectableCategories.map((c) => ({
+                      value: c.id,
+                      label: formatCategoryName(c.name, language),
+                    }))}
+                    emptyLabel={language === "vi" ? "Không có danh mục" : "No category"}
+                    aria-label={language === "vi" ? "Danh mục" : "Category"}
+                  />
+                </div>
               </div>
             </div>
           )}
+
+          {/* Action Buttons — clean wrapping row so nothing ever overflows the card or modal */}
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800/80">
+            <button
+              type="button"
+              onClick={() => {
+                setExtractedData(null);
+                setIsEditing(false);
+              }}
+              className="flex-1 sm:flex-none min-w-[96px] min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all border border-slate-200 dark:border-slate-700/60 cursor-pointer"
+            >
+              {t("cancel")}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmSave}
+              disabled={isSaving}
+              className="flex-1 sm:flex-none min-w-[140px] min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white transition-all shadow-xs active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>{language === "vi" ? "Đang lưu..." : "Saving..."}</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{language === "vi" ? "Xác nhận & lưu" : "Confirm & save"}</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       )}
     </div>

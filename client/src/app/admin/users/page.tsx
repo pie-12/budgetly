@@ -87,6 +87,8 @@ export default function AdminUsersPage() {
   const [editError, setEditError] = useState<string | null>(null);
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
   const [lockingUserId, setLockingUserId] = useState<string | null>(null);
+  const [userToDelete, setUserToDelete] = useState<UserViewModel | null>(null);
+  const [userToToggleLock, setUserToToggleLock] = useState<UserViewModel | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const mapUiRoleToBackendRole = (role: UserViewModel["role"]): "user" | "premium" | "admin" => {
@@ -95,25 +97,29 @@ export default function AdminUsersPage() {
     return "user";
   };
 
-  const handleToggleLockUser = async (user: UserViewModel) => {
-    const nextIsActive = user.status !== "Active";
-    setLockingUserId(user.id);
+  const handleConfirmToggleLockUser = async () => {
+    if (!userToToggleLock) return;
+    const target = userToToggleLock;
+    const nextIsActive = target.status !== "Active";
+    setLockingUserId(target.id);
     try {
-      const res = await api.updateAdminUserStatus(user.id, nextIsActive);
+      const res = await api.updateAdminUserStatus(target.id, nextIsActive);
       const nextStatus: UserViewModel["status"] = res.data.is_active ? "Active" : "Suspended";
       setUsers((prev) =>
-        prev.map((u) => (u.id === user.id ? { ...u, status: nextStatus } : u))
+        prev.map((u) => (u.id === target.id ? { ...u, status: nextStatus } : u))
       );
+      setUserToToggleLock(null);
       showNotification(
         res.data.is_active
           ? language === "vi"
-            ? `Đã mở khóa tài khoản ${user.email}.`
-            : `Unlocked account ${user.email}.`
+            ? `Đã mở khóa tài khoản ${target.email}.`
+            : `Unlocked account ${target.email}.`
           : language === "vi"
-          ? `Đã khóa tài khoản ${user.email}.`
-          : `Suspended account ${user.email}.`
+          ? `Đã khóa tài khoản ${target.email}.`
+          : `Suspended account ${target.email}.`
       );
     } catch (err) {
+      setUserToToggleLock(null);
       showNotification(
         getErrorMessage(
           err,
@@ -265,24 +271,21 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleDeleteUser = async (userId: string, email: string) => {
-    const confirmText =
-      language === "vi"
-        ? `Bạn có chắc chắn muốn xóa tài khoản ${email} khỏi cơ sở dữ liệu PostgreSQL không?`
-        : `Are you sure you want to delete user ${email} from the PostgreSQL database?`;
-
-    if (!window.confirm(confirmText)) return;
-
-    setDeletingUserId(userId);
+  const handleConfirmDeleteUser = async () => {
+    if (!userToDelete) return;
+    const target = userToDelete;
+    setDeletingUserId(target.id);
     try {
-      await api.deleteAdminUser(userId);
-      setUsers((prev) => prev.filter((u) => u.id !== userId));
+      await api.deleteAdminUser(target.id);
+      setUsers((prev) => prev.filter((u) => u.id !== target.id));
+      setUserToDelete(null);
       showNotification(
         language === "vi"
-          ? `Đã xóa người dùng ${email} khỏi cơ sở dữ liệu PostgreSQL thành công.`
-          : `User ${email} deleted successfully from PostgreSQL.`
+          ? `Đã xóa người dùng ${target.email} thành công.`
+          : `User ${target.email} deleted successfully.`
       );
     } catch (err) {
+      setUserToDelete(null);
       showNotification(
         getErrorMessage(
           err,
@@ -610,7 +613,7 @@ export default function AdminUsersPage() {
                     <button
                       type="button"
                       disabled={lockingUserId === u.id}
-                      onClick={() => handleToggleLockUser(u)}
+                      onClick={() => setUserToToggleLock(u)}
                       aria-label={
                         u.status === "Active"
                           ? language === "vi"
@@ -646,7 +649,7 @@ export default function AdminUsersPage() {
                     <button
                       type="button"
                       disabled={deletingUserId === u.id}
-                      onClick={() => handleDeleteUser(u.id, u.email)}
+                      onClick={() => setUserToDelete(u)}
                       aria-label={language === "vi" ? `Xóa ${u.name}` : `Delete ${u.name}`}
                       className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 disabled:opacity-40 cursor-pointer"
                     >
@@ -786,7 +789,7 @@ export default function AdminUsersPage() {
                           <button
                             type="button"
                             disabled={lockingUserId === u.id}
-                            onClick={() => handleToggleLockUser(u)}
+                            onClick={() => setUserToToggleLock(u)}
                             className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 cursor-pointer ${
                               u.status === "Active"
                                 ? "hover:bg-amber-50 dark:hover:bg-amber-500/10 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400"
@@ -814,7 +817,7 @@ export default function AdminUsersPage() {
                           <button
                             type="button"
                             disabled={deletingUserId === u.id}
-                            onClick={() => handleDeleteUser(u.id, u.email)}
+                            onClick={() => setUserToDelete(u)}
                             className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-rose-600 disabled:opacity-40 rounded-lg transition-colors cursor-pointer"
                             title={language === "vi" ? "Xóa khỏi PostgreSQL" : "Delete from PostgreSQL"}
                           >
@@ -1164,6 +1167,114 @@ export default function AdminUsersPage() {
             </div>
           </div>
         )}
+      </ResponsiveModal>
+
+      {/* Lock / Unlock Account Confirmation Modal */}
+      <ResponsiveModal
+        isOpen={Boolean(userToToggleLock)}
+        onClose={() => setUserToToggleLock(null)}
+        disableClose={Boolean(lockingUserId)}
+        title={
+          userToToggleLock?.status === "Active"
+            ? language === "vi"
+              ? "Xác nhận khóa tài khoản"
+              : "Confirm Lock Account"
+            : language === "vi"
+            ? "Xác nhận mở khóa tài khoản"
+            : "Confirm Unlock Account"
+        }
+        icon={
+          userToToggleLock?.status === "Active" ? (
+            <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+          ) : (
+            <Unlock className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+          )
+        }
+        footer={
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setUserToToggleLock(null)}
+              disabled={Boolean(lockingUserId)}
+              className="w-1/2 min-h-[44px]"
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant={userToToggleLock?.status === "Active" ? "danger" : "primary"}
+              onClick={handleConfirmToggleLockUser}
+              disabled={Boolean(lockingUserId)}
+              className="w-1/2 min-h-[44px]"
+            >
+              {lockingUserId ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{language === "vi" ? "Đang xử lý..." : "Processing..."}</span>
+                </>
+              ) : userToToggleLock?.status === "Active" ? (
+                <span>{language === "vi" ? "Xác nhận khóa" : "Confirm Lock"}</span>
+              ) : (
+                <span>{language === "vi" ? "Xác nhận mở" : "Confirm Unlock"}</span>
+              )}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          {userToToggleLock?.status === "Active"
+            ? language === "vi"
+              ? `Bạn có chắc chắn muốn khóa tài khoản "${userToToggleLock?.email}"? Người dùng sẽ không thể đăng nhập cho đến khi được mở khóa.`
+              : `Are you sure you want to suspend account "${userToToggleLock?.email}"? The user will not be able to sign in until unlocked.`
+            : language === "vi"
+            ? `Bạn có chắc chắn muốn mở khóa tài khoản "${userToToggleLock?.email}" để người dùng đăng nhập trở lại?`
+            : `Are you sure you want to unlock account "${userToToggleLock?.email}"?`}
+        </p>
+      </ResponsiveModal>
+
+      {/* Delete User Confirmation Modal */}
+      <ResponsiveModal
+        isOpen={Boolean(userToDelete)}
+        onClose={() => setUserToDelete(null)}
+        disableClose={Boolean(deletingUserId)}
+        title={language === "vi" ? "Xác nhận xóa tài khoản" : "Confirm Delete Account"}
+        icon={<Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
+        footer={
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setUserToDelete(null)}
+              disabled={Boolean(deletingUserId)}
+              className="w-1/2 min-h-[44px]"
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={handleConfirmDeleteUser}
+              disabled={Boolean(deletingUserId)}
+              className="w-1/2 min-h-[44px] !bg-rose-600 hover:!bg-rose-500 !text-white !border-rose-600"
+            >
+              {deletingUserId ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{language === "vi" ? "Đang xóa..." : "Deleting..."}</span>
+                </>
+              ) : (
+                <span>{language === "vi" ? "Xác nhận xóa" : "Confirm Delete"}</span>
+              )}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          {language === "vi"
+            ? `Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản "${userToDelete?.email}" và toàn bộ dữ liệu liên quan không? Thao tác này không thể hoàn tác.`
+            : `Are you sure you want to permanently delete user "${userToDelete?.email}" and all associated data? This action cannot be undone.`}
+        </p>
       </ResponsiveModal>
     </div>
   );

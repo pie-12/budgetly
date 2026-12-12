@@ -29,7 +29,7 @@ export default function SmartAIModal({
       onClose={onClose}
       mobileTextBoost
       maxWidthClass="sm:max-w-lg"
-      title={language === "vi" ? "Nhập liệu thông minh (AI NLP)" : "Smart AI NLP Input"}
+      title={language === "vi" ? "Nhập liệu thông minh" : "Smart Natural Language Input"}
       subtitle={
         language === "vi"
           ? "Nhập văn bản tự nhiên hoặc nói trực tiếp để AI tự tạo giao dịch"

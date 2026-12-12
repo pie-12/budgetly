@@ -24,6 +24,7 @@ export interface ResponsiveModalProps {
   footer?: React.ReactNode;
   disableClose?: boolean;
   mobileTextBoost?: boolean;
+  verticalAlign?: "center" | "top";
 }
 
 const EXIT_DURATION_MS = 230;
@@ -40,6 +41,7 @@ export default function ResponsiveModal({
   footer,
   disableClose = false,
   mobileTextBoost = false,
+  verticalAlign = "center",
 }: ResponsiveModalProps) {
   const { t } = useLanguage();
   const isClient = useIsClient();
@@ -130,7 +132,9 @@ export default function ResponsiveModal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 ${backdropMotionClass}`}
+      className={`fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-xs flex items-end ${
+        verticalAlign === "top" ? "sm:items-start sm:pt-10" : "sm:items-center"
+      } justify-center p-0 sm:p-4 ${backdropMotionClass}`}
       role="dialog"
       aria-modal="true"
     >

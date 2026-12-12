@@ -10,7 +10,7 @@ import AmountInput from "@/components/ui/AmountInput";
 import Select from "@/components/ui/Select";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
-import SpendingLoader from "@/components/common/SpendingLoader";
+import { PageLoadingOverlay } from "@/components/common/SpendingLoader";
 import {
   api,
   ApiWallet,
@@ -498,17 +498,7 @@ export default function WalletsPage() {
         )}
 
         {isLoading ? (
-          <div className="space-y-4">
-            <SpendingLoader
-              inline
-              size="sm"
-              label={
-                language === "vi"
-                  ? "Đang tải danh sách ví..."
-                  : "Loading wallets..."
-              }
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
             {[0, 1, 2].map((key) => (
               <div
                 key={key}
@@ -527,7 +517,6 @@ export default function WalletsPage() {
                 </div>
               </div>
             ))}
-            </div>
           </div>
         ) : wallets.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -689,6 +678,7 @@ export default function WalletsPage() {
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
         disableClose={isSaving}
+        mobileTextBoost
         title={language === "vi" ? "Thêm ví tài chính mới" : "Add New Financial Wallet"}
         icon={<Plus className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
         footer={
@@ -730,21 +720,21 @@ export default function WalletsPage() {
               value={newWalletName}
               onChange={(e) => setNewWalletName(e.target.value)}
               placeholder={language === "vi" ? "Ví dụ: Tài khoản Vietcombank" : "e.g. Cash or Bank Account"}
-              className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+              className="w-full min-h-[46px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus-within:border-emerald-500 transition-colors">
+            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
               {language === "vi" ? "Số dư ban đầu (VNĐ)" : "Initial Balance (VND)"}
             </label>
-            <div className="relative flex items-center">
+            <div className="flex items-baseline gap-2">
               <AmountInput
                 value={newWalletBalance}
                 onValueChange={setNewWalletBalance}
                 placeholder={language === "vi" ? "0 (hoặc VD: 5.000.000)" : "0 (e.g. 5.000.000)"}
-                className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-transparent text-[20px] font-extrabold text-slate-900 dark:text-white focus:outline-none"
               />
-              <span className="absolute right-3.5 text-xs font-bold text-slate-400 font-mono pointer-events-none">
+              <span className="text-[20px] font-bold text-slate-400 shrink-0 font-mono">
                 ₫
               </span>
             </div>
@@ -764,6 +754,7 @@ export default function WalletsPage() {
         isOpen={Boolean(editingWallet)}
         onClose={() => setEditingWallet(null)}
         disableClose={isUpdatingWallet}
+        mobileTextBoost
         title={language === "vi" ? "Chỉnh sửa thông tin ví" : "Edit Wallet"}
         icon={<Pencil className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />}
         footer={
@@ -808,19 +799,19 @@ export default function WalletsPage() {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus-within:border-emerald-500 transition-colors">
+            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
               {language === "vi" ? "Số dư hiện tại (VNĐ)" : "Current Balance (VND)"}
             </label>
-            <div className="relative flex items-center">
+            <div className="flex items-baseline gap-2">
               <AmountInput
                 required
                 allowNegative
                 value={editWalletBalance}
                 onValueChange={setEditWalletBalance}
-                className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-transparent text-[20px] font-extrabold text-slate-900 dark:text-white focus:outline-none"
               />
-              <span className="absolute right-3.5 text-xs font-bold text-slate-400 font-mono pointer-events-none">
+              <span className="text-[20px] font-bold text-slate-400 shrink-0 font-mono">
                 ₫
               </span>
             </div>
@@ -855,6 +846,7 @@ export default function WalletsPage() {
         isOpen={showTransferModal}
         onClose={() => setShowTransferModal(false)}
         disableClose={isTransferring}
+        mobileTextBoost
         title={language === "vi" ? "Chuyển tiền giữa các ví" : "Transfer Between Wallets"}
         icon={<ArrowLeftRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
         footer={
@@ -917,19 +909,19 @@ export default function WalletsPage() {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus-within:border-emerald-500 transition-colors">
+            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
               {language === "vi" ? "Số tiền chuyển (VNĐ) *" : "Amount (VND) *"}
             </label>
-            <div className="relative flex items-center">
+            <div className="flex items-baseline gap-2">
               <AmountInput
                 required
                 value={transferAmount}
                 onValueChange={setTransferAmount}
                 placeholder="500.000"
-                className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-transparent text-[20px] font-extrabold text-slate-900 dark:text-white focus:outline-none"
               />
-              <span className="absolute right-3.5 text-xs font-bold text-slate-400 font-mono pointer-events-none">
+              <span className="text-[20px] font-bold text-slate-400 shrink-0 font-mono">
                 ₫
               </span>
             </div>
@@ -949,6 +941,7 @@ export default function WalletsPage() {
         isOpen={Boolean(walletToDelete)}
         onClose={() => setWalletToDelete(null)}
         disableClose={isDeleting}
+        mobileTextBoost
         title={language === "vi" ? "Xác nhận xóa ví" : "Confirm Delete Wallet"}
         icon={<Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
         footer={
@@ -1012,6 +1005,7 @@ export default function WalletsPage() {
           </div>
         )}
       </ResponsiveModal>
+      <PageLoadingOverlay show={isLoading} />
     </UserShell>
   );
 }

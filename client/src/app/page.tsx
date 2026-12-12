@@ -5,12 +5,15 @@ import UserShell from "@/components/layout/UserShell";
 import SummaryCards from "@/components/dashboard/SummaryCards";
 import AIForecastAlert from "@/components/dashboard/AIForecastAlert";
 import ExpenseBreakdownChart from "@/components/dashboard/ExpenseBreakdownChart";
-import RecentTransactions from "@/components/dashboard/RecentTransactions";
+import RecentTransactions, { type Transaction } from "@/components/dashboard/RecentTransactions";
 import FinancialTrendCard from "@/components/dashboard/FinancialTrendCard";
 import BudgetGoalsCard from "@/components/dashboard/BudgetGoalsCard";
 import SpendingInsights from "@/components/dashboard/SpendingInsights";
 import Skeleton from "@/components/ui/Skeleton";
-import SpendingLoader from "@/components/common/SpendingLoader";
+import Button from "@/components/ui/Button";
+import ResponsiveModal from "@/components/common/ResponsiveModal";
+import TransactionFormModal from "@/components/modals/TransactionFormModal";
+import { PageLoadingOverlay } from "@/components/common/SpendingLoader";
 import {
   api,
   ApiAnalyticsSummary,
@@ -21,7 +24,7 @@ import {
   toNumber,
   UiTransaction,
 } from "@/services/api";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 
@@ -45,6 +48,9 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [forecastRefreshKey, setForecastRefreshKey] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
+  const [editingTx, setEditingTx] = useState<UiTransaction | null>(null);
+  const [txToDelete, setTxToDelete] = useState<UiTransaction | null>(null);
+  const [isDeletingTx, setIsDeletingTx] = useState(false);
 
   const loadData = useCallback(() => {
     setIsLoading(true);
@@ -83,12 +89,30 @@ export default function Home() {
     };
   }, [reloadKey]);
 
-  const handleDeleteTransaction = async (id: number | string) => {
+  const handleConfirmDeleteTransaction = async () => {
+    if (!txToDelete) return;
+    setIsDeletingTx(true);
     try {
-      await api.deleteTransaction(String(id));
+      await api.deleteTransaction(txToDelete.id);
+      setTxToDelete(null);
       loadData();
     } catch (err) {
       setError(getErrorMessage(err, "Không thể xóa giao dịch"));
+      setTxToDelete(null);
+    } finally {
+      setIsDeletingTx(false);
+    }
+  };
+
+  const handleRequestDeleteById = (id: number | string) => {
+    const matched = transactions.find((tx) => String(tx.id) === String(id)) || null;
+    if (matched) setTxToDelete(matched);
+  };
+
+  const handleEditRecentTransaction = (tx: Transaction) => {
+    const matched = transactions.find((item) => String(item.id) === String(tx.id));
+    if (matched) {
+      setEditingTx(matched);
     }
   };
 
@@ -165,15 +189,6 @@ export default function Home() {
 
           {isLoading ? (
             <div className="space-y-5">
-              <SpendingLoader
-                inline
-                size="sm"
-                label={
-                  language === "vi"
-                    ? "Đang tải tổng quan tài chính..."
-                    : "Loading financial overview..."
-                }
-              />
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
                 {[0, 1, 2, 3].map((key) => (
                   <Skeleton key={key} className="h-28 rounded-3xl" />
@@ -226,7 +241,8 @@ export default function Home() {
               <div className="min-w-0">
                 <RecentTransactions
                   transactions={transactions}
-                  onDeleteTransaction={handleDeleteTransaction}
+                  onEditTransaction={handleEditRecentTransaction}
+                  onDeleteTransaction={handleRequestDeleteById}
                   pageSize={7}
                 />
               </div>
@@ -237,6 +253,82 @@ export default function Home() {
           )}
         </div>
       </main>
+
+      <TransactionFormModal
+        isOpen={Boolean(editingTx)}
+        onClose={() => setEditingTx(null)}
+        onSaved={loadData}
+        wallets={wallets}
+        categories={categories}
+        editingTransaction={editingTx}
+      />
+
+      <ResponsiveModal
+        isOpen={Boolean(txToDelete)}
+        onClose={() => setTxToDelete(null)}
+        disableClose={isDeletingTx}
+        mobileTextBoost
+        title={language === "vi" ? "Xác nhận xóa giao dịch" : "Confirm Delete Transaction"}
+        icon={<Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
+        footer={
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setTxToDelete(null)}
+              disabled={isDeletingTx}
+              className="w-1/2 min-h-[44px]"
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={handleConfirmDeleteTransaction}
+              disabled={isDeletingTx}
+              className="w-1/2 min-h-[44px] !bg-rose-600 hover:!bg-rose-500 !text-white !border-rose-600"
+            >
+              {isDeletingTx ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{language === "vi" ? "Đang xóa..." : "Deleting..."}</span>
+                </>
+              ) : (
+                <span>{language === "vi" ? "Xác nhận xóa" : "Confirm Delete"}</span>
+              )}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          {language === "vi" ? (
+            <>
+              Bạn có chắc chắn muốn xóa giao dịch{" "}
+              <strong className="text-slate-900 dark:text-white">
+                &ldquo;{txToDelete?.description}&rdquo;
+              </strong>{" "}
+              (
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {txToDelete ? txToDelete.amount.toLocaleString("vi-VN") : 0} ₫
+              </strong>
+              ) không? Thao tác này không thể hoàn tác.
+            </>
+          ) : (
+            <>
+              Are you sure you want to delete{" "}
+              <strong className="text-slate-900 dark:text-white">
+                &ldquo;{txToDelete?.description}&rdquo;
+              </strong>{" "}
+              (
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {txToDelete ? txToDelete.amount.toLocaleString("en-US") : 0} ₫
+              </strong>
+              )? This action cannot be undone.
+            </>
+          )}
+        </p>
+      </ResponsiveModal>
+      <PageLoadingOverlay show={isLoading} />
     </UserShell>
   );
 }

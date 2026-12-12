@@ -100,7 +100,7 @@ export default function RecentTransactions({
         </div>
       </div>
 
-      <div className="flex-1 space-y-2">
+      <div className="flex-1 space-y-0.5 sm:space-y-1.5">
         {pageItems.length === 0 ? (
           <EmptyState
             icon={Inbox}
@@ -117,7 +117,18 @@ export default function RecentTransactions({
             return (
               <div
                 key={tx.id}
-                className="group flex items-center gap-3 p-3 rounded-2xl border border-transparent hover:border-slate-200/80 dark:hover:border-slate-700/70 hover:bg-slate-50/70 dark:hover:bg-slate-950/50 transition-colors"
+                role={onEditTransaction ? "button" : undefined}
+                tabIndex={onEditTransaction ? 0 : undefined}
+                onClick={() => onEditTransaction?.(tx)}
+                onKeyDown={(e) => {
+                  if (onEditTransaction && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    onEditTransaction(tx);
+                  }
+                }}
+                className={`group flex items-center gap-2 sm:gap-3 py-1.5 px-2 sm:p-3 rounded-2xl border border-transparent hover:border-slate-200/80 dark:hover:border-slate-700/70 hover:bg-slate-50/70 dark:hover:bg-slate-950/50 transition-colors ${
+                  onEditTransaction ? "cursor-pointer" : ""
+                }`}
               >
                 <span
                   className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
@@ -155,11 +166,14 @@ export default function RecentTransactions({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
+                <div className="hidden md:flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
                   {onEditTransaction && (
                     <button
                       type="button"
-                      onClick={() => onEditTransaction(tx)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditTransaction(tx);
+                      }}
                       aria-label={`${t("edit")} ${tx.description}`}
                       className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 cursor-pointer"
                     >
@@ -169,7 +183,10 @@ export default function RecentTransactions({
                   {onDeleteTransaction && (
                     <button
                       type="button"
-                      onClick={() => onDeleteTransaction(tx.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteTransaction(tx.id);
+                      }}
                       aria-label={`${t("delete")} ${tx.description}`}
                       className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
                     >

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import UserShell from "@/components/layout/UserShell";
 import AIForecastAlert from "@/components/dashboard/AIForecastAlert";
+import FinancialTrendCard from "@/components/dashboard/FinancialTrendCard";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import Card from "@/components/ui/Card";
 import SectionHeader from "@/components/ui/SectionHeader";
@@ -11,7 +12,7 @@ import Pill from "@/components/ui/Pill";
 import StatusBadge from "@/components/ui/StatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
-import SpendingLoader from "@/components/common/SpendingLoader";
+import { PageLoadingOverlay } from "@/components/common/SpendingLoader";
 import Button from "@/components/ui/Button";
 import {
   api,
@@ -125,30 +126,18 @@ export default function AnalyticsPage() {
 
   const [granularity, setGranularity] = useState<"day" | "month">("day");
   const [timeseries, setTimeseries] = useState<ApiTimeseries | null>(null);
-  const [isTimeseriesLoading, setIsTimeseriesLoading] = useState(true);
-  const [timeseriesError, setTimeseriesError] = useState<string | null>(null);
   const [timeseriesReloadKey, setTimeseriesReloadKey] = useState(0);
 
   const loadData = useCallback(() => {
     setIsLoading(true);
-    setIsTimeseriesLoading(true);
     setError(null);
-    setTimeseriesError(null);
     setReloadKey((prev) => prev + 1);
     setTimeseriesReloadKey((prev) => prev + 1);
   }, []);
 
   const handleGranularityChange = (next: "day" | "month") => {
     if (next === granularity) return;
-    setIsTimeseriesLoading(true);
-    setTimeseriesError(null);
     setGranularity(next);
-  };
-
-  const handleRetryTimeseries = () => {
-    setIsTimeseriesLoading(true);
-    setTimeseriesError(null);
-    setTimeseriesReloadKey((prev) => prev + 1);
   };
 
   useEffect(() => {
@@ -158,29 +147,17 @@ export default function AnalyticsPage() {
       .then((res) => {
         if (!cancelled) {
           setTimeseries(res.data);
-          setTimeseriesError(null);
         }
       })
-      .catch((err) => {
+      .catch(() => {
         if (!cancelled) {
           setTimeseries(null);
-          setTimeseriesError(
-            getErrorMessage(
-              err,
-              language === "vi"
-                ? "Không thể tải dữ liệu biểu đồ xu hướng thu - chi."
-                : "Could not load cashflow trend data."
-            )
-          );
         }
-      })
-      .finally(() => {
-        if (!cancelled) setIsTimeseriesLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [granularity, timeseriesReloadKey, language]);
+  }, [granularity, timeseriesReloadKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -239,11 +216,6 @@ export default function AnalyticsPage() {
     positiveWallets.reduce((sum, w) => sum + toNumber(w.balance), 0) || 1;
 
   const points = timeseries?.points ?? [];
-  const maxPointVal =
-    points.reduce(
-      (max, point) => Math.max(max, toNumber(point.income), toNumber(point.expense)),
-      0
-    ) || 1;
   const maxAbsNetVal =
     points.reduce(
       (max, point) => Math.max(max, Math.abs(toNumber(point.income) - toNumber(point.expense))),
@@ -290,15 +262,6 @@ export default function AnalyticsPage() {
 
           {isLoading ? (
             <div className="space-y-4 sm:space-y-5">
-              <SpendingLoader
-                inline
-                size="sm"
-                label={
-                  language === "vi"
-                    ? "Đang tổng hợp báo cáo & phân tích..."
-                    : "Loading analytics & reports..."
-                }
-              />
               <Skeleton className="h-32 rounded-3xl" />
               <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 {[0, 1, 2, 3].map((key) => (
@@ -517,161 +480,13 @@ export default function AnalyticsPage() {
                   )}
                 </Card>
 
-                <Card className="flex min-w-0 flex-col lg:col-span-2">
-                  <SectionHeader
-                    title={
-                      language === "vi" ? "Xu hướng thu - chi" : "Income & expense trend"
-                    }
-                    subtitle={
-                      timeseries
-                        ? `${timeseries.from_date} → ${timeseries.to_date}`
-                        : language === "vi"
-                        ? "Biến động thu nhập và chi tiêu"
-                        : "Income and expenses over time"
-                    }
-                    action={
-                      <div className="flex items-center gap-1.5">
-                        <Pill
-                          active={granularity === "day"}
-                          onClick={() => handleGranularityChange("day")}
-                        >
-                          {language === "vi" ? "Ngày" : "Daily"}
-                        </Pill>
-                        <Pill
-                          active={granularity === "month"}
-                          onClick={() => handleGranularityChange("month")}
-                        >
-                          {language === "vi" ? "Tháng" : "Monthly"}
-                        </Pill>
-                      </div>
-                    }
-                  />
-
-                  <div className="mb-3 flex items-center gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                      {t("income")}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-rose-500" />
-                      {t("expense")}
-                    </span>
-                  </div>
-
-                  {isTimeseriesLoading ? (
-                    <div className="space-y-3">
-                      <Skeleton className="h-3 w-32" />
-                      <Skeleton className="h-52 w-full rounded-2xl" />
-                    </div>
-                  ) : timeseriesError ? (
-                    <EmptyState
-                      icon={AlertCircle}
-                      title={
-                        language === "vi" ? "Không tải được biểu đồ" : "Chart unavailable"
-                      }
-                      description={timeseriesError}
-                      action={
-                        <Button variant="secondary" size="sm" onClick={handleRetryTimeseries}>
-                          <RefreshCw className="h-3.5 w-3.5" />
-                          {t("retry")}
-                        </Button>
-                      }
-                    />
-                  ) : !hasPoints ? (
-                    <EmptyState
-                      icon={BarChart3}
-                      title={language === "vi" ? "Chưa có giao dịch" : "No activity yet"}
-                      description={
-                        language === "vi"
-                          ? "Chưa có giao dịch thu - chi nào trong khoảng thời gian này."
-                          : "No income or expense activity recorded in this period."
-                      }
-                    />
-                  ) : (
-                    <div className="flex gap-2.5 sm:gap-3 pt-1">
-                      {/* Fixed Y-Axis scale */}
-                      <div className="flex h-52 w-9 sm:w-11 shrink-0 flex-col justify-between pb-6 text-right font-mono text-[10px] tabular-nums text-slate-400 dark:text-slate-500 select-none">
-                        <span>{compactAxisValue(maxPointVal)}</span>
-                        <span>{compactAxisValue(maxPointVal * 0.5)}</span>
-                        <span>0</span>
-                      </div>
-
-                      {/* Scrollable Plot Area */}
-                      <div className="relative flex-1 min-w-0 overflow-x-auto pb-1">
-                        <div
-                          className="relative flex h-52 items-end gap-1 sm:gap-1.5"
-                          style={{
-                            minWidth: `${
-                              granularity === "month"
-                                ? Math.max(points.length * 56, 460)
-                                : Math.max(points.length * 28, 360)
-                            }px`,
-                          }}
-                        >
-                          {/* Horizontal dashed guide lines spanning plot width */}
-                          <div className="pointer-events-none absolute inset-x-0 top-1 bottom-6 flex flex-col justify-between">
-                            <div className="border-t border-dashed border-slate-200/80 dark:border-slate-800/90" />
-                            <div className="border-t border-dashed border-slate-200/80 dark:border-slate-800/90" />
-                            <div className="border-t border-slate-200 dark:border-slate-800" />
-                          </div>
-
-                          {points.map((point, index) => {
-                            const income = toNumber(point.income);
-                            const expense = toNumber(point.expense);
-                            const incomePct =
-                              income > 0 ? Math.max((income / maxPointVal) * 100, 4) : 0;
-                            const expensePct =
-                              expense > 0 ? Math.max((expense / maxPointVal) * 100, 4) : 0;
-                            const shortLabel = formatPeriodLabel(
-                              point.period,
-                              granularity,
-                              language
-                            );
-                            const showLabel =
-                              granularity === "month" ||
-                              points.length <= 15 ||
-                              index % 5 === 0 ||
-                              index === points.length - 1;
-
-                            return (
-                              <div
-                                key={point.period}
-                                className={`group relative z-10 flex h-full flex-1 flex-col items-center justify-end rounded-lg px-0.5 transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/40 ${
-                                  granularity === "month" ? "min-w-[52px]" : "min-w-[22px]"
-                                }`}
-                                title={`${point.period}\n${t("income")}: ${income.toLocaleString(
-                                  "vi-VN"
-                                )} ₫\n${t("expense")}: ${expense.toLocaleString("vi-VN")} ₫`}
-                              >
-                                <div className="flex w-full flex-1 items-end justify-center gap-0.5 sm:gap-1 pt-1">
-                                  <div
-                                    className={`rounded-t-md bg-emerald-500 transition-all duration-300 group-hover:bg-emerald-400 ${
-                                      granularity === "month"
-                                        ? "w-3 sm:w-4"
-                                        : "w-2 sm:w-2.5"
-                                    }`}
-                                    style={{ height: `${incomePct}%` }}
-                                  />
-                                  <div
-                                    className={`rounded-t-md bg-rose-500 transition-all duration-300 group-hover:bg-rose-400 ${
-                                      granularity === "month"
-                                        ? "w-3 sm:w-4"
-                                        : "w-2 sm:w-2.5"
-                                    }`}
-                                    style={{ height: `${expensePct}%` }}
-                                  />
-                                </div>
-                                <span className="mt-1.5 h-5 whitespace-nowrap font-mono text-[10px] sm:text-[11px] font-medium leading-5 tabular-nums text-slate-500 dark:text-slate-400">
-                                  {showLabel ? shortLabel : ""}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </Card>
+                <FinancialTrendCard
+                  refreshKey={reloadKey}
+                  allowGranularityToggle
+                  granularity={granularity}
+                  onGranularityChange={handleGranularityChange}
+                  className="lg:col-span-2"
+                />
               </div>
 
               {/* Income Breakdown Donut + Wallet Distribution */}
@@ -999,22 +814,22 @@ export default function AnalyticsPage() {
               {/* AI Financial Forecast & Budget Alert */}
               <AIForecastAlert refreshKey={reloadKey} />
 
-              {/* Spending anomaly insights */}
+              {/* Weekly Spending Anomaly Insights */}
               <Card>
                 <SectionHeader
                   title={
                     language === "vi"
-                      ? "Phát hiện chi tiêu bất thường"
-                      : "Spending anomaly insights"
+                      ? "Phát hiện chi tiêu bất thường theo tuần"
+                      : "Weekly spending anomaly insights"
                   }
                   subtitle={
-                    insights
+                    insights?.week_start && insights?.week_end
                       ? language === "vi"
-                        ? `So sánh tháng ${insights.month} với trung bình ${insights.months_analysed} tháng gần đây`
-                        : `Comparing ${insights.month} against trailing ${insights.months_analysed}-month average`
+                        ? `Kiểm tra toàn bộ giao dịch tuần ${insights.week_start.slice(8, 10)}/${insights.week_start.slice(5, 7)} – ${insights.week_end.slice(8, 10)}/${insights.week_end.slice(5, 7)} và so sánh với tuần trước`
+                        : `Analysing week ${insights.week_start.slice(5)} to ${insights.week_end.slice(5)} against previous week`
                       : language === "vi"
-                      ? "Phân tích biến động chi tiêu bất thường theo danh mục"
-                      : "Category-level spending spike detection"
+                      ? "Phân tích toàn bộ giao dịch trong tuần và so sánh với tuần trước"
+                      : "Weekly transaction and category spike detection"
                   }
                   action={
                     <StatusBadge
@@ -1022,7 +837,9 @@ export default function AnalyticsPage() {
                     >
                       <Sparkles className="h-3 w-3" />
                       {insights && insights.anomalies.length > 0
-                        ? `${insights.anomalies.length}`
+                        ? language === "vi"
+                          ? `${insights.anomalies.length} bất thường`
+                          : `${insights.anomalies.length} alert(s)`
                         : language === "vi"
                         ? "Ổn định"
                         : "Stable"}
@@ -1030,53 +847,128 @@ export default function AnalyticsPage() {
                   }
                 />
 
+                {insights && (
+                  <div className="mb-4 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-950/60">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        {language === "vi" ? "Chi tiêu tuần này" : "This week total"}
+                      </p>
+                      <p className="mt-0.5 font-mono text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
+                        {toNumber(insights.current_week_total).toLocaleString("vi-VN")} ₫
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        {language === "vi" ? "Chi tiêu tuần trước" : "Previous week total"}
+                      </p>
+                      <p className="mt-0.5 font-mono text-base font-extrabold tabular-nums text-slate-700 dark:text-slate-300">
+                        {toNumber(insights.previous_week_total).toLocaleString("vi-VN")} ₫
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        {language === "vi" ? "So với tuần trước" : "Week-over-week"}
+                      </p>
+                      <p
+                        className={`mt-0.5 font-mono text-base font-extrabold tabular-nums ${
+                          insights.change_percentage == null
+                            ? "text-slate-500"
+                            : insights.change_percentage > 10
+                            ? "text-rose-600 dark:text-rose-400"
+                            : insights.change_percentage < -5
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-slate-700 dark:text-slate-200"
+                        }`}
+                      >
+                        {insights.change_percentage == null
+                          ? `${insights.transactions_analysed ?? 0} ${language === "vi" ? "giao dịch" : "tx"}`
+                          : `${insights.change_percentage > 0 ? "+" : ""}${insights.change_percentage}%`}
+                      </p>
+                    </div>
+                    {(insights.summary_vi || insights.summary_en) && (
+                      <p className="sm:col-span-3 border-t border-slate-200/70 pt-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                        {language === "vi"
+                          ? insights.summary_vi || insights.summary_en
+                          : insights.summary_en || insights.summary_vi}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {!insights || insights.anomalies.length === 0 ? (
                   <div className="flex items-center gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                     <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} />
                     <span>
                       {language === "vi"
-                        ? "Không phát hiện danh mục nào chi tiêu tăng đột biến bất thường trong tháng này."
-                        : "No unusual spending spikes detected across categories this month."}
+                        ? `Đã phân tích ${insights?.transactions_analysed ?? 0} giao dịch trong tuần này — chưa phát hiện chi tiêu hoặc giao dịch bất thường so với tuần trước.`
+                        : `Analysed ${insights?.transactions_analysed ?? 0} transaction(s) this week — no unusual spending or outlier transactions detected vs last week.`}
                     </span>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                    {insights.anomalies.map((item) => (
-                      <div
-                        key={item.category}
-                        className="space-y-2 rounded-2xl border border-amber-200/70 bg-amber-50/60 p-4 dark:border-amber-500/25 dark:bg-amber-500/10"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <AlertTriangle
-                              className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
-                              strokeWidth={2}
-                            />
-                            <span className="truncate text-xs font-bold text-slate-900 dark:text-white sm:text-sm">
-                              {formatCategoryName(item.category, language)}
+                    {insights.anomalies.map((item, idx) => {
+                      const isTxOutlier = item.kind === "unusual_transaction";
+                      const localizedMsg =
+                        language === "vi"
+                          ? item.message_vi || item.message
+                          : item.message || item.message_vi;
+                      return (
+                        <div
+                          key={`${item.category}-${item.kind || "cat"}-${idx}`}
+                          className="space-y-2 rounded-2xl border border-amber-200/70 bg-amber-50/60 p-4 dark:border-amber-500/25 dark:bg-amber-500/10"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <AlertTriangle
+                                className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                                strokeWidth={2}
+                              />
+                              <span className="truncate text-xs font-bold text-slate-900 dark:text-white sm:text-sm">
+                                {isTxOutlier && item.transaction_description
+                                  ? item.transaction_description
+                                  : formatCategoryName(item.category, language)}
+                              </span>
+                            </div>
+                            <StatusBadge tone="warning">
+                              {isTxOutlier
+                                ? language === "vi"
+                                  ? "Giao dịch đột biến"
+                                  : "Unusual Tx"
+                                : `Mức độ ${item.z_score.toFixed(1)}x`}
+                            </StatusBadge>
+                          </div>
+                          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                            {localizedMsg}
+                          </p>
+                          <div className="flex items-center justify-between gap-2 border-t border-amber-200/60 pt-2 font-mono text-[11px] text-slate-500 dark:border-amber-500/20 dark:text-slate-400">
+                            <span>
+                              {isTxOutlier
+                                ? language === "vi"
+                                  ? "Số tiền:"
+                                  : "Amount:"
+                                : language === "vi"
+                                ? "Tuần này:"
+                                : "This week:"}{" "}
+                              <strong className="font-bold text-rose-600 dark:text-rose-400">
+                                {item.current_total.toLocaleString("vi-VN")} ₫
+                              </strong>
+                            </span>
+                            <span>
+                              {isTxOutlier
+                                ? language === "vi"
+                                  ? "Trung vị tuần:"
+                                  : "Weekly median:"
+                                : language === "vi"
+                                ? "Tuần trước / TB:"
+                                : "Last week / Avg:"}{" "}
+                              <strong className="font-bold text-slate-700 dark:text-slate-200">
+                                {item.average.toLocaleString("vi-VN")} ₫
+                              </strong>
                             </span>
                           </div>
-                          <StatusBadge tone="warning">Z = {item.z_score.toFixed(2)}</StatusBadge>
                         </div>
-                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                          {item.message}
-                        </p>
-                        <div className="flex items-center justify-between gap-2 border-t border-amber-200/60 pt-2 font-mono text-[11px] text-slate-500 dark:border-amber-500/20 dark:text-slate-400">
-                          <span>
-                            {language === "vi" ? "Tháng này:" : "Current:"}{" "}
-                            <strong className="font-bold text-rose-600 dark:text-rose-400">
-                              {item.current_total.toLocaleString("vi-VN")} ₫
-                            </strong>
-                          </span>
-                          <span>
-                            {language === "vi" ? "Trung bình:" : "Avg:"}{" "}
-                            <strong className="font-bold text-slate-700 dark:text-slate-200">
-                              {item.average.toLocaleString("vi-VN")} ₫
-                            </strong>
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </Card>
@@ -1084,6 +976,7 @@ export default function AnalyticsPage() {
           )}
         </div>
       </main>
+      <PageLoadingOverlay show={isLoading} />
     </UserShell>
   );
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import UserShell from "@/components/layout/UserShell";
 import CategoryIcon from "@/components/common/CategoryIcon";
 import TransactionFormModal from "@/components/modals/TransactionFormModal";
+import ResponsiveModal from "@/components/common/ResponsiveModal";
 import TransactionCalendar from "@/components/transactions/TransactionCalendar";
 import TransactionCategoryChart from "@/components/transactions/TransactionCategoryChart";
 import Button from "@/components/ui/Button";
@@ -11,7 +12,7 @@ import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
 import Pill from "@/components/ui/Pill";
 import Skeleton from "@/components/ui/Skeleton";
-import SpendingLoader from "@/components/common/SpendingLoader";
+import { PageLoadingOverlay } from "@/components/common/SpendingLoader";
 import StatusBadge from "@/components/ui/StatusBadge";
 import {
   api,
@@ -26,8 +27,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Inbox,
+  Loader2,
   Pencil,
-  Plus,
   RefreshCw,
   RotateCcw,
   Trash2,
@@ -63,8 +64,10 @@ export default function TransactionsPage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-  // Edit Transaction Modal State (reuses TransactionFormModal matching Add Transaction)
+  // Edit & Delete Transaction Modal State
   const [editingTx, setEditingTx] = useState<UiTransaction | null>(null);
+  const [txToDelete, setTxToDelete] = useState<UiTransaction | null>(null);
+  const [isDeletingTx, setIsDeletingTx] = useState(false);
 
   const [monthTransactions, setMonthTransactions] = useState<UiTransaction[]>([]);
   const [wallets, setWallets] = useState<ApiWallet[]>([]);
@@ -140,10 +143,13 @@ export default function TransactionsPage() {
     });
   }, [monthTransactions, activeType, selectedDate, selectedCategory]);
 
-  const handleDeleteTransaction = async (id: string) => {
+  const handleConfirmDeleteTransaction = async () => {
+    if (!txToDelete) return;
+    setIsDeletingTx(true);
     try {
-      await api.deleteTransaction(id);
-      setMonthTransactions((prev) => prev.filter((tx) => tx.id !== id));
+      await api.deleteTransaction(txToDelete.id);
+      setMonthTransactions((prev) => prev.filter((tx) => tx.id !== txToDelete.id));
+      setTxToDelete(null);
       handleRefresh();
     } catch (err) {
       setError(
@@ -152,15 +158,10 @@ export default function TransactionsPage() {
           language === "vi" ? "Không thể xóa giao dịch" : "Could not delete transaction"
         )
       );
+      setTxToDelete(null);
+    } finally {
+      setIsDeletingTx(false);
     }
-  };
-
-  const handleAddTransaction = () => {
-    const label = t("add_tx_btn");
-    const trigger = Array.from(
-      document.querySelectorAll<HTMLButtonElement>("button[aria-label]")
-    ).find((button) => button.getAttribute("aria-label") === label);
-    trigger?.click();
   };
 
   const hasSelection = Boolean(selectedDate || selectedCategory);
@@ -206,32 +207,6 @@ export default function TransactionsPage() {
                   <span>{language === "vi" ? "Giao dịch Thu" : "Income"}</span>
                 </Pill>
               </div>
-
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleRefresh}
-                  title={t("refresh")}
-                  aria-label={t("refresh")}
-                  className="sm:min-h-[38px]"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingTx ? "animate-spin" : ""}`} />
-                  <span className="hidden sm:inline">{t("refresh")}</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleAddTransaction}
-                  className="sm:min-h-[38px]"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">{t("add_tx_btn")}</span>
-                  <span className="sm:hidden">{language === "vi" ? "Thêm" : "Add"}</span>
-                </Button>
-              </div>
             </div>
           </div>
 
@@ -253,20 +228,9 @@ export default function TransactionsPage() {
 
           {/* Interactive Calendar + Category Pie Chart */}
           {isLoadingTx ? (
-            <div className="space-y-4">
-              <SpendingLoader
-                inline
-                size="sm"
-                label={
-                  language === "vi"
-                    ? "Đang tải sổ giao dịch..."
-                    : "Loading transactions..."
-                }
-              />
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-                <Skeleton className="lg:col-span-7 h-[380px] rounded-3xl" />
-                <Skeleton className="lg:col-span-5 h-[380px] rounded-3xl" />
-              </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+              <Skeleton className="lg:col-span-7 h-[380px] rounded-3xl" />
+              <Skeleton className="lg:col-span-5 h-[380px] rounded-3xl" />
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
@@ -387,30 +351,24 @@ export default function TransactionsPage() {
                       : "Add a transaction to populate the calendar and category chart."
                   }
                   action={
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      {hasSelection && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedDate(null);
-                            setSelectedCategory(null);
-                          }}
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>{language === "vi" ? "Xem cả tháng" : "Full month"}</span>
-                        </Button>
-                      )}
-                      <Button type="button" size="sm" onClick={handleAddTransaction}>
-                        <Plus className="w-4 h-4" />
-                        <span>{t("add_tx_btn")}</span>
+                    hasSelection ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedDate(null);
+                          setSelectedCategory(null);
+                        }}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{language === "vi" ? "Xem cả tháng" : "Full month"}</span>
                       </Button>
-                    </div>
+                    ) : undefined
                   }
                 />
               ) : (
-                <ul className="space-y-1">
+                <ul className="space-y-0.5 sm:space-y-1">
                   {filteredTransactions.map((tx) => {
                     const isIncome = tx.type === "income";
                     return (
@@ -426,7 +384,7 @@ export default function TransactionsPage() {
                           }
                         }}
                         aria-label={`${t("edit")} ${tx.description}`}
-                        className="group flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-transparent p-2.5 sm:p-3 transition-colors hover:border-slate-200/80 dark:hover:border-slate-700/70 hover:bg-slate-50/80 dark:hover:bg-slate-950/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+                        className="group flex items-center gap-2 sm:gap-3 rounded-2xl border border-transparent py-1.5 px-2 sm:p-3 transition-colors hover:border-slate-200/80 dark:hover:border-slate-700/70 hover:bg-slate-50/80 dark:hover:bg-slate-950/50 active:bg-slate-100/70 dark:active:bg-slate-900/80 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
                       >
                         <span
                           className={`w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 ${
@@ -483,7 +441,7 @@ export default function TransactionsPage() {
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 flex-col items-center gap-0.5 sm:flex-row md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                        <div className="hidden md:flex shrink-0 items-center gap-0.5 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -500,7 +458,7 @@ export default function TransactionsPage() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              void handleDeleteTransaction(tx.id);
+                              setTxToDelete(tx);
                             }}
                             aria-label={`${t("delete")} ${tx.description}`}
                             title={t("delete")}
@@ -528,6 +486,74 @@ export default function TransactionsPage() {
         categories={categories}
         editingTransaction={editingTx}
       />
+
+      {/* Delete Transaction Confirmation Modal */}
+      <ResponsiveModal
+        isOpen={Boolean(txToDelete)}
+        onClose={() => setTxToDelete(null)}
+        disableClose={isDeletingTx}
+        mobileTextBoost
+        title={language === "vi" ? "Xác nhận xóa giao dịch" : "Confirm Delete Transaction"}
+        icon={<Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
+        footer={
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setTxToDelete(null)}
+              disabled={isDeletingTx}
+              className="w-1/2 min-h-[44px]"
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={handleConfirmDeleteTransaction}
+              disabled={isDeletingTx}
+              className="w-1/2 min-h-[44px] !bg-rose-600 hover:!bg-rose-500 !text-white !border-rose-600"
+            >
+              {isDeletingTx ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{language === "vi" ? "Đang xóa..." : "Deleting..."}</span>
+                </>
+              ) : (
+                <span>{language === "vi" ? "Xác nhận xóa" : "Confirm Delete"}</span>
+              )}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          {language === "vi" ? (
+            <>
+              Bạn có chắc chắn muốn xóa giao dịch{" "}
+              <strong className="text-slate-900 dark:text-white">
+                &ldquo;{txToDelete?.description}&rdquo;
+              </strong>{" "}
+              (
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {txToDelete ? txToDelete.amount.toLocaleString("vi-VN") : 0} ₫
+              </strong>
+              ) không? Thao tác này không thể hoàn tác.
+            </>
+          ) : (
+            <>
+              Are you sure you want to delete{" "}
+              <strong className="text-slate-900 dark:text-white">
+                &ldquo;{txToDelete?.description}&rdquo;
+              </strong>{" "}
+              (
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {txToDelete ? txToDelete.amount.toLocaleString("en-US") : 0} ₫
+              </strong>
+              )? This action cannot be undone.
+            </>
+          )}
+        </p>
+      </ResponsiveModal>
+      <PageLoadingOverlay show={isLoadingTx} />
     </UserShell>
   );
 }

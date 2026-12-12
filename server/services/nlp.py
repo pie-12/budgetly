@@ -70,8 +70,8 @@ def extract_transaction_date(text: str, now: datetime | None = None) -> datetime
 
 
 def extract_wallet_name(text: str, wallets) -> str | None:
-    """Name of the first wallet mentioned in the sentence, if any."""
-    from server.services.wallets import match_wallet
+    """Name of the first wallet mentioned or semantically hinted in the sentence, if any."""
+    from server.services.wallets import match_wallet_smart
 
-    wallet = match_wallet(text or "", wallets)
+    wallet = match_wallet_smart(text or "", wallets)
     return getattr(wallet, "name", None) if wallet else None

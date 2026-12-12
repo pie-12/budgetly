@@ -6,6 +6,7 @@ from decimal import Decimal
 from server.models.wallet import Wallet
 from server.services.wallets import (
     match_wallet,
+    match_wallet_smart,
     normalize_wallet_name,
     strip_diacritics,
     validate_transfer,
@@ -49,6 +50,20 @@ class MatchWalletTests(unittest.TestCase):
 
     def test_empty_list(self):
         self.assertIsNone(match_wallet("bất kỳ", []))
+
+    def test_smart_match_bank_account_hint(self):
+        wallets = [wallet("Ví tiền mặt"), wallet("Tài khoản ngân hàng")]
+        self.assertEqual(
+            match_wallet_smart("Ăn trưa 25k bằng tài khoản", wallets).name,
+            "Tài khoản ngân hàng",
+        )
+
+    def test_smart_match_transfer_hint(self):
+        wallets = [wallet("Ví tiền mặt"), wallet("Ngân hàng Vietcombank")]
+        self.assertEqual(
+            match_wallet_smart("Mua đồ 200k chuyển khoản", wallets).name,
+            "Ngân hàng Vietcombank",
+        )
 
 
 class ValidateTransferTests(unittest.TestCase):

@@ -118,22 +118,22 @@ export default function NotificationBell({ scope = "user" }: NotificationBellPro
         aria-label={t("notifications_label")}
         aria-expanded={isOpen}
         title={t("notifications_label")}
-        className={`relative p-1.5 sm:p-2 rounded-xl border transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
+        className={`relative p-2 rounded-xl border transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
           scope === "admin"
-            ? "min-w-[38px] min-h-[38px] bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white border-slate-200 dark:border-slate-700/50"
-            : "min-w-[34px] min-h-[34px] sm:min-w-[36px] sm:min-h-[36px] text-slate-500 hover:text-slate-900 bg-transparent hover:bg-slate-200/70 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800 border-transparent"
+            ? "min-w-[42px] min-h-[42px] bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white border-slate-200 dark:border-slate-700/50"
+            : "min-w-[42px] min-h-[42px] text-slate-600 hover:text-slate-900 bg-transparent hover:bg-slate-200/70 dark:text-slate-300 dark:hover:text-slate-100 dark:hover:bg-slate-800 border-transparent"
         }`}
       >
-        <Bell className="w-4 h-4" strokeWidth={1.8} />
+        <Bell className="w-5 h-5" strokeWidth={1.9} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-96 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in duration-150">
+        <div className="fixed inset-x-3 top-[68px] sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-96 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in duration-150">
           <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Bell

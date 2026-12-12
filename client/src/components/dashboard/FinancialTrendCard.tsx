@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { TrendingUp } from "lucide-react";
 import Card from "@/components/ui/Card";
 import SectionHeader from "@/components/ui/SectionHeader";
+import Pill from "@/components/ui/Pill";
 import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import { api, ApiTimeseriesPoint, getErrorMessage, toNumber } from "@/services/api";
@@ -18,17 +19,47 @@ function compact(value: number): string {
   return String(Math.round(value));
 }
 
-export default function FinancialTrendCard({ refreshKey = 0 }: { refreshKey?: number }) {
+interface FinancialTrendCardProps {
+  refreshKey?: number;
+  allowGranularityToggle?: boolean;
+  granularity?: "day" | "month";
+  onGranularityChange?: (next: "day" | "month") => void;
+  defaultGranularity?: "day" | "month";
+  className?: string;
+}
+
+export default function FinancialTrendCard({
+  refreshKey = 0,
+  allowGranularityToggle = false,
+  granularity: controlledGranularity,
+  onGranularityChange,
+  defaultGranularity = "month",
+  className = "",
+}: FinancialTrendCardProps) {
   const { language } = useLanguage();
+  const [internalGranularity, setInternalGranularity] = useState<"day" | "month">(defaultGranularity);
+  const granularity = controlledGranularity ?? internalGranularity;
+
   const [points, setPoints] = useState<ApiTimeseriesPoint[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
 
+  const handleGranularityClick = (next: "day" | "month") => {
+    if (next === granularity) return;
+    setIsLoading(true);
+    setError(null);
+    if (onGranularityChange) {
+      onGranularityChange(next);
+    } else {
+      setInternalGranularity(next);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     api
-      .getTimeseries({ granularity: "month" })
+      .getTimeseries({ granularity })
       .then((res) => {
         if (cancelled) return;
         setPoints(res.data?.points ?? []);
@@ -43,13 +74,22 @@ export default function FinancialTrendCard({ refreshKey = 0 }: { refreshKey?: nu
     return () => {
       cancelled = true;
     };
-  }, [refreshKey, retry]);
+  }, [refreshKey, retry, granularity]);
 
-  const data = points.slice(-8).map((point) => ({
-    label: point.period.slice(5),
-    income: toNumber(point.income),
-    expense: toNumber(point.expense),
-  }));
+  const sliceCount = granularity === "day" ? 12 : 8;
+  const data = points.slice(-sliceCount).map((point) => {
+    const parts = point.period.split("-");
+    const label =
+      granularity === "day" && parts.length === 3
+        ? `${parts[2]}/${parts[1]}`
+        : point.period.slice(5);
+    return {
+      period: point.period,
+      label,
+      income: toNumber(point.income),
+      expense: toNumber(point.expense),
+    };
+  });
   const maxValue = Math.max(1, ...data.map((item) => Math.max(item.income, item.expense)));
   const plotWidth = CHART.width - CHART.left - CHART.right;
   const plotHeight = CHART.height - CHART.top - CHART.bottom;
@@ -60,24 +100,46 @@ export default function FinancialTrendCard({ refreshKey = 0 }: { refreshKey?: nu
   const totalExpense = data.reduce((sum, item) => sum + item.expense, 0);
 
   return (
-    <Card className="h-full">
+    <Card className={`h-full ${className}`}>
       <SectionHeader
-        title={language === "vi" ? "Xu hướng tài chính" : "Monthly financial trend"}
+        title={language === "vi" ? "Xu hướng tài chính" : "Financial trend"}
         subtitle={
-          language === "vi"
+          granularity === "day"
+            ? language === "vi"
+              ? "So sánh thu nhập và chi tiêu theo ngày"
+              : "Income and expenses, day by day"
+            : language === "vi"
             ? "So sánh thu nhập và chi tiêu theo tháng"
             : "Income and expenses, month by month"
         }
         action={
-          <div className="hidden sm:flex items-center gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              {language === "vi" ? "Thu" : "Income"}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-900 dark:bg-emerald-300" />
-              {language === "vi" ? "Chi" : "Expense"}
-            </span>
+          <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                {language === "vi" ? "Thu" : "Income"}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-900 dark:bg-emerald-300" />
+                {language === "vi" ? "Chi" : "Expense"}
+              </span>
+            </div>
+            {allowGranularityToggle && (
+              <div className="flex items-center gap-1.5">
+                <Pill
+                  active={granularity === "day"}
+                  onClick={() => handleGranularityClick("day")}
+                >
+                  {language === "vi" ? "Ngày" : "Daily"}
+                </Pill>
+                <Pill
+                  active={granularity === "month"}
+                  onClick={() => handleGranularityClick("month")}
+                >
+                  {language === "vi" ? "Tháng" : "Monthly"}
+                </Pill>
+              </div>
+            )}
           </div>
         }
       />
@@ -160,12 +222,12 @@ export default function FinancialTrendCard({ refreshKey = 0 }: { refreshKey?: nu
               );
             })}
 
-            {data.map((item, index) => {
-              const center = CHART.left + slot * index + slot / 2;
+            {data.map((item) => {
+              const center = CHART.left + slot * data.indexOf(item) + slot / 2;
               const incomeHeight = (item.income / maxValue) * plotHeight;
               const expenseHeight = (item.expense / maxValue) * plotHeight;
               return (
-                <g key={item.label}>
+                <g key={item.period}>
                   <rect
                     x={center - barWidth - 2}
                     y={CHART.top + plotHeight - incomeHeight}

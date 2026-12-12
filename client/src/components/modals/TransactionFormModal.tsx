@@ -9,7 +9,7 @@ import {
   TransactionPayload,
   UiTransaction,
 } from "@/services/api";
-import { Plus, Pencil, AlertCircle, Loader2 } from "lucide-react";
+import { Plus, Pencil, AlertCircle, Loader2, Trash2 } from "lucide-react";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
 import AmountInput from "@/components/ui/AmountInput";
@@ -56,6 +56,8 @@ function TransactionFormModalInner({
     () => editingTransaction?.date || new Date().toISOString().split("T")[0]
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const effectiveWalletId = walletId || wallets[0]?.id || "";
@@ -134,6 +136,28 @@ function TransactionFormModalInner({
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!editingTransaction) return;
+    setIsDeleting(true);
+    setError(null);
+    try {
+      await api.deleteTransaction(editingTransaction.id);
+      setShowDeleteConfirm(false);
+      onSaved?.();
+      onClose();
+    } catch (err) {
+      setError(
+        getErrorMessage(
+          err,
+          language === "vi" ? "Không thể xóa giao dịch" : "Could not delete transaction"
+        )
+      );
+      setShowDeleteConfirm(false);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const formId = isEdit ? "edit-transaction-form" : "add-transaction-form";
 
   const categoryOptions = [
@@ -157,10 +181,11 @@ function TransactionFormModalInner({
   }));
 
   return (
+    <>
     <ResponsiveModal
       isOpen={isOpen}
       onClose={onClose}
-      disableClose={isSaving}
+      disableClose={isSaving || isDeleting}
       mobileTextBoost
       title={
         isEdit
@@ -180,20 +205,35 @@ function TransactionFormModalInner({
       }
       footer={
         <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onClose}
-            disabled={isSaving}
-            className="w-1/3 min-h-[42px]"
-          >
-            {t("cancel")}
-          </Button>
+          {isEdit ? (
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => setShowDeleteConfirm(true)}
+              disabled={isSaving || isDeleting}
+              className="w-1/2 min-h-[44px]"
+            >
+              <Trash2 className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {language === "vi" ? "Xóa giao dịch" : "Delete Tx"}
+              </span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onClose}
+              disabled={isSaving}
+              className="w-1/3 min-h-[44px]"
+            >
+              {t("cancel")}
+            </Button>
+          )}
           <Button
             type="submit"
             form={formId}
-            disabled={isSaving || wallets.length === 0}
-            className={`w-2/3 min-h-[42px] font-bold ${
+            disabled={isSaving || isDeleting || wallets.length === 0}
+            className={`${isEdit ? "w-1/2" : "w-2/3"} min-h-[44px] font-bold ${
               type === "expense"
                 ? "!bg-rose-600 hover:!bg-rose-500 !border-rose-600 shadow-rose-600/20"
                 : ""
@@ -342,6 +382,74 @@ function TransactionFormModalInner({
         )}
       </form>
     </ResponsiveModal>
+
+    {/* Delete Transaction Confirmation Modal */}
+    <ResponsiveModal
+      isOpen={showDeleteConfirm}
+      onClose={() => setShowDeleteConfirm(false)}
+      disableClose={isDeleting}
+      mobileTextBoost
+      title={language === "vi" ? "Xác nhận xóa giao dịch" : "Confirm Delete Transaction"}
+      icon={<Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
+      footer={
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setShowDeleteConfirm(false)}
+            disabled={isDeleting}
+            className="w-1/2 min-h-[44px]"
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            onClick={handleConfirmDelete}
+            disabled={isDeleting}
+            className="w-1/2 min-h-[44px] !bg-rose-600 hover:!bg-rose-500 !text-white !border-rose-600"
+          >
+            {isDeleting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>{language === "vi" ? "Đang xóa..." : "Deleting..."}</span>
+              </>
+            ) : (
+              <span>{language === "vi" ? "Xác nhận xóa" : "Confirm Delete"}</span>
+            )}
+          </Button>
+        </div>
+      }
+    >
+      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        {language === "vi" ? (
+          <>
+            Bạn có chắc chắn muốn xóa giao dịch{" "}
+            <strong className="text-slate-900 dark:text-white">
+              &ldquo;{editingTransaction?.description}&rdquo;
+            </strong>{" "}
+            với số tiền{" "}
+            <strong className="font-mono text-slate-900 dark:text-white">
+              {editingTransaction ? editingTransaction.amount.toLocaleString("vi-VN") : 0} ₫
+            </strong>{" "}
+            không? Số dư ví sẽ được hoàn lại tương ứng và không thể hoàn tác.
+          </>
+        ) : (
+          <>
+            Are you sure you want to delete{" "}
+            <strong className="text-slate-900 dark:text-white">
+              &ldquo;{editingTransaction?.description}&rdquo;
+            </strong>{" "}
+            (
+            <strong className="font-mono text-slate-900 dark:text-white">
+              {editingTransaction ? editingTransaction.amount.toLocaleString("en-US") : 0} ₫
+            </strong>
+            )? Wallet balance will be reverted and this cannot be undone.
+          </>
+        )}
+      </p>
+    </ResponsiveModal>
+    </>
   );
 }
 

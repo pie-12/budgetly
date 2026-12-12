@@ -1,7 +1,7 @@
 import re
 import uuid
 from decimal import Decimal, InvalidOperation
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -15,8 +15,7 @@ from server.models.ai_insight import AIInsightsLog
 from server.core.deps import get_current_user
 from server.services import ai_engine, anomaly, nlp
 from server.services.forecast import days_in_month, elapsed_days, project_month_end
-from server.services.periods import parse_month
-from server.services.timeseries import add_months
+from server.services.wallets import match_wallet_smart
 from server.schemas.ai import SmartInputRequest, SmartInputResponse, OCRScanResponse, AIForecastResponse
 from server.schemas.insights import AnomalyItem, InsightsResponse
 from server.schemas.common import APIResponse
@@ -86,12 +85,13 @@ def parse_currency_amount(text: str) -> Decimal:
 
     return Decimal("50000")
 
+
 def classify_intent_english(text: str):
     t = text.lower()
-    if any(k in t for k in ["salary", "bonus", "income", "freelance", "paycheck", "lương"]):
+    if any(k in t for k in ["salary", "bonus", "income", "freelance", "paycheck", "lương", "thưởng"]):
         return "Salary & Income", "INCOME", 0.95
     # "ăn" needs word boundaries: as a plain substring it also matches "xăng" (gasoline).
-    if any(k in t for k in ["food", "lunch", "dinner", "breakfast", "coffee", "cafe", "meal", "restaurant", "phở", "uống"]) or re.search(r'\băn\b', t):
+    if any(k in t for k in ["food", "lunch", "dinner", "breakfast", "coffee", "cafe", "meal", "restaurant", "phở", "uống", "cơm", "trưa", "trà sữa"]) or re.search(r'\băn\b', t):
         return "Food & Dining", "EXPENSE", 0.93
     if any(k in t for k in ["gas", "fuel", "taxi", "uber", "grab", "subway", "train", "bus", "transport", "xe", "xăng"]):
         return "Transportation", "EXPENSE", 0.94
@@ -103,6 +103,23 @@ def classify_intent_english(text: str):
         return "Utilities", "EXPENSE", 0.92
     return "Miscellaneous", "EXPENSE", 0.75
 
+
+def _user_categories(db: Session, user_id) -> list[Category]:
+    return db.query(Category).filter(
+        (Category.user_id == user_id) | (Category.user_id.is_(None))
+    ).all()
+
+
+def _parse_iso_datetime(date_str: str | None) -> datetime | None:
+    if not date_str:
+        return None
+    try:
+        parsed = date.fromisoformat(date_str[:10])
+        return datetime.combine(parsed, datetime.utcnow().time())
+    except ValueError:
+        return None
+
+
 @router.post("/smart-input", response_model=APIResponse[SmartInputResponse])
 def smart_input_nlp(
     payload: SmartInputRequest,
@@ -110,32 +127,60 @@ def smart_input_nlp(
     current_user: User = Depends(get_current_user)
 ):
     raw = payload.raw_text.strip()
+    wallets = db.query(Wallet).filter(Wallet.user_id == current_user.id).all()
+    categories = _user_categories(db, current_user.id)
 
-    # Prefer the AI microservice; fall back to the built-in heuristics when it is
-    # not configured, unreachable, or answers with a payload we cannot trust.
-    engine_result = ai_engine.categorize(raw)
+    wallet_names = [w.name for w in wallets]
+    category_options = [{"name": c.name, "type": c.type} for c in categories]
+
+    # Prefer the AI microservice (Google Gemini + user's DB wallets & categories);
+    # fall back to local Vietnamese heuristics when disabled or unreachable.
+    engine_result = ai_engine.categorize(
+        raw,
+        wallets=wallet_names,
+        categories=category_options,
+        today=date.today().isoformat(),
+    )
     if engine_result:
+        description = engine_result["description"]
         amount = Decimal(str(engine_result["amount"]))
         category = engine_result["category"]
         tx_type = engine_result["type"]
         confidence = engine_result["confidence"]
+        engine_wallet = engine_result.get("suggested_wallet")
+        engine_date = _parse_iso_datetime(engine_result.get("transaction_date"))
         source = "ai_engine"
     else:
+        description = raw
         amount = parse_currency_amount(raw)
         category, tx_type, confidence = classify_intent_english(raw)
+        engine_wallet = None
+        engine_date = None
         source = "local"
 
-    # Suggest the wallet actually named in the sentence, otherwise the first one.
-    wallets = db.query(Wallet).filter(Wallet.user_id == current_user.id).all()
-    matched_wallet = nlp.extract_wallet_name(raw, wallets)
-    suggested_wallet = matched_wallet or (wallets[0].name if wallets else None)
+    matched_wallet = None
+    if engine_wallet:
+        matched_wallet = match_wallet_smart(engine_wallet, wallets)
+        if matched_wallet is None:
+            matched_wallet = next(
+                (w for w in wallets if w.name.strip().lower() == engine_wallet.strip().lower()),
+                None,
+            )
 
-    # "hôm qua", "3 ngày trước", "01/12/2026" … None means "today / as entered".
-    transaction_date = nlp.extract_transaction_date(raw)
+    if matched_wallet is None:
+        matched_wallet = match_wallet_smart(raw, wallets)
+
+    suggested_wallet = (
+        matched_wallet.name
+        if matched_wallet is not None
+        else (wallets[0].name if wallets else None)
+    )
+
+    transaction_date = nlp.extract_transaction_date(raw) or engine_date
 
     return APIResponse(
         data=SmartInputResponse(
-            description=raw,
+            description=description,
             amount=amount,
             category=category,
             type=tx_type,
@@ -147,11 +192,18 @@ def smart_input_nlp(
         message="Transaction NLP extraction successful"
     )
 
+
 @router.post("/scan-receipt", response_model=APIResponse[OCRScanResponse])
 async def scan_receipt_ocr(
     file: UploadFile = File(None),
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    wallets = db.query(Wallet).filter(Wallet.user_id == current_user.id).all()
+    categories = _user_categories(db, current_user.id)
+    wallet_names = [w.name for w in wallets]
+    category_options = [{"name": c.name, "type": c.type} for c in categories]
+
     engine_result = None
     if file is not None:
         content_type = (file.content_type or "").lower()
@@ -171,9 +223,21 @@ async def scan_receipt_ocr(
             file.filename or "receipt.jpg",
             content,
             content_type or "image/jpeg",
+            wallets=wallet_names,
+            categories=category_options,
         )
 
-    if engine_result:
+        if not engine_result:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Could not extract receipt data from the image. Please take a clearer photo or check AI configuration.",
+            )
+
+        suggested_wallet = engine_result.get("suggested_wallet")
+        if not suggested_wallet and engine_result.get("raw_text") and wallets:
+            matched_w = match_wallet_smart(engine_result["raw_text"], wallets)
+            suggested_wallet = matched_w.name if matched_w else None
+
         return APIResponse(
             data=OCRScanResponse(
                 merchant=engine_result["merchant"],
@@ -182,12 +246,14 @@ async def scan_receipt_ocr(
                 confidence_score=engine_result["confidence"],
                 items=engine_result["items"],
                 suggested_category=engine_result["category"],
+                suggested_wallet=suggested_wallet or (wallets[0].name if wallets else None),
+                raw_text=engine_result.get("raw_text"),
                 source="ai_engine"
             ),
             message="Receipt OCR scanned and parsed successfully"
         )
 
-    # Demo payload kept for local development without the AI engine running.
+    # Demo payload only when called without an image file.
     return APIResponse(
         data=OCRScanResponse(
             merchant="WINMART GROCERY & FRESH",
@@ -196,10 +262,12 @@ async def scan_receipt_ocr(
             confidence_score=0.94,
             items=["Fresh Milk 1L", "Whole Wheat Bread", "Organic Eggs (6-pack)"],
             suggested_category="Food & Dining",
+            suggested_wallet=wallets[0].name if wallets else None,
             source="local"
         ),
         message="Receipt OCR scanned and parsed successfully"
     )
+
 
 @router.get("/forecast", response_model=APIResponse[AIForecastResponse])
 def get_ai_forecast(
@@ -267,7 +335,7 @@ def get_ai_forecast(
     )
 
 
-INSIGHT_MONTHS = 6
+TRAILING_WEEKS = 4
 
 
 @router.get("/insights", response_model=APIResponse[InsightsResponse])
@@ -275,58 +343,130 @@ def get_ai_insights(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Z-score spending anomalies over the last months, persisted for the log.
-
-    A category needs ``anomaly.MIN_HISTORY_MONTHS`` months of history before it
-    can be flagged, and only overspending is reported.
-    """
+    """Weekly spending anomaly detection: analyzes all transactions in the current week
+    and compares against the previous week and trailing weekly baseline via Gemini AI
+    (with deterministic statistical fallback)."""
     now = datetime.utcnow()
-    current_month, month_start, _ = parse_month(None, now)
-    anchor = date(now.year, now.month, 1)
+    today = now.date()
+    cur_start, cur_end = anomaly.week_bounds(today)
+    prev_start = cur_start - timedelta(days=7)
+    prev_end = cur_start - timedelta(days=1)
+    history_start = cur_start - timedelta(days=7 * TRAILING_WEEKS)
 
-    categories = db.query(Category).filter(Category.user_id == current_user.id).all()
-    series: dict[str, list[float]] = {category.name: [] for category in categories}
-    month_labels: list[str] = []
+    cur_start_dt = datetime.combine(cur_start, time.min)
+    cur_end_dt = datetime.combine(cur_end + timedelta(days=1), time.min)
+    history_start_dt = datetime.combine(history_start, time.min)
 
-    for offset in range(INSIGHT_MONTHS - 1, -1, -1):
-        label = add_months(anchor, -offset).strftime("%Y-%m")
-        month_labels.append(label)
-        _, window_start, window_end = parse_month(label)
+    rows = db.query(
+        Transaction.id,
+        Transaction.amount,
+        Transaction.description,
+        Transaction.transaction_date,
+        Category.name.label("category_name"),
+        Wallet.name.label("wallet_name"),
+    ).join(
+        Wallet, Transaction.wallet_id == Wallet.id
+    ).outerjoin(
+        Category, Transaction.category_id == Category.id
+    ).filter(
+        Wallet.user_id == current_user.id,
+        Transaction.transaction_type == "EXPENSE",
+        Transaction.transaction_date >= history_start_dt,
+        Transaction.transaction_date < cur_end_dt,
+    ).order_by(Transaction.transaction_date.desc()).all()
 
-        rows = db.query(
-            Category.name,
-            func.coalesce(func.sum(Transaction.amount), 0),
-        ).join(
-            Transaction, Transaction.category_id == Category.id
-        ).join(
-            Wallet, Transaction.wallet_id == Wallet.id
-        ).filter(
-            Wallet.user_id == current_user.id,
-            Transaction.transaction_type == "EXPENSE",
-            Transaction.transaction_date >= window_start,
-            Transaction.transaction_date < window_end,
-        ).group_by(Category.name).all()
+    current_transactions: list[dict] = []
+    current_by_category: dict[str, float] = {}
+    previous_by_category: dict[str, float] = {}
+    # week_index 0 = oldest trailing week, TRAILING_WEEKS - 1 = previous week
+    trailing_buckets: dict[str, list[float]] = {}
+    current_week_total = 0.0
+    previous_week_total = 0.0
 
-        totals = {name: float(total or 0) for name, total in rows}
-        for name in series:
-            series[name].append(totals.get(name, 0.0))
+    for row in rows:
+        tx_dt = row.transaction_date or now
+        tx_d = tx_dt.date() if isinstance(tx_dt, datetime) else tx_dt
+        amt = float(row.amount or 0)
+        cat = row.category_name or "Miscellaneous"
 
-    found = anomaly.detect_anomalies(series)
+        if cat not in trailing_buckets:
+            trailing_buckets[cat] = [0.0] * TRAILING_WEEKS
+
+        if cur_start <= tx_d <= cur_end:
+            current_week_total += amt
+            current_by_category[cat] = current_by_category.get(cat, 0.0) + amt
+            current_transactions.append({
+                "description": row.description or cat,
+                "amount": round(amt, 2),
+                "category": cat,
+                "date": tx_d.isoformat(),
+                "wallet": row.wallet_name,
+            })
+        elif prev_start <= tx_d <= prev_end:
+            previous_week_total += amt
+            previous_by_category[cat] = previous_by_category.get(cat, 0.0) + amt
+            trailing_buckets[cat][TRAILING_WEEKS - 1] += amt
+        elif history_start <= tx_d < prev_start:
+            week_idx = (tx_d - history_start).days // 7
+            if 0 <= week_idx < TRAILING_WEEKS - 1:
+                trailing_buckets[cat][week_idx] += amt
+
+    trailing_avg_by_category = {
+        cat: round(sum(vals) / TRAILING_WEEKS, 2)
+        for cat, vals in trailing_buckets.items()
+        if sum(vals) > 0
+    }
+
+    change_pct = None
+    if previous_week_total > 0:
+        change_pct = round(((current_week_total - previous_week_total) / previous_week_total) * 100, 1)
+
+    ai_payload = {
+        "week_start": cur_start.isoformat(),
+        "week_end": cur_end.isoformat(),
+        "previous_week_start": prev_start.isoformat(),
+        "previous_week_end": prev_end.isoformat(),
+        "current_week_total": round(current_week_total, 2),
+        "previous_week_total": round(previous_week_total, 2),
+        "current_by_category": {k: round(v, 2) for k, v in current_by_category.items()},
+        "previous_by_category": {k: round(v, 2) for k, v in previous_by_category.items()},
+        "trailing_avg_by_category": trailing_avg_by_category,
+        "transactions": current_transactions,
+    }
+
+    ai_result = ai_engine.analyze_weekly_insights(ai_payload) if current_transactions else None
+    if ai_result and isinstance(ai_result.get("anomalies"), list):
+        found = ai_result["anomalies"]
+        summary_vi = ai_result.get("summary_vi")
+        summary_en = ai_result.get("summary_en")
+        source = "ai_engine"
+    else:
+        local_result = anomaly.detect_weekly_anomalies(
+            current_transactions=current_transactions,
+            current_by_category=current_by_category,
+            previous_by_category=previous_by_category,
+            trailing_series_by_category=trailing_buckets,
+            current_week_total=current_week_total,
+            previous_week_total=previous_week_total,
+        )
+        found = local_result["anomalies"]
+        summary_vi = local_result["summary_vi"]
+        summary_en = local_result["summary_en"]
+        source = "local"
 
     if found:
-        # Do not duplicate the same warning inside one month.
         existing = {
             row.message
             for row in db.query(AIInsightsLog).filter(
                 AIInsightsLog.user_id == current_user.id,
-                AIInsightsLog.created_at >= month_start,
+                AIInsightsLog.created_at >= cur_start_dt,
             ).all()
         }
         new_rows = [
             AIInsightsLog(
                 id=uuid.uuid4(),
                 user_id=current_user.id,
-                insight_type="ANOMALY_DETECTED",
+                insight_type="WEEKLY_ANOMALY_DETECTED",
                 message=item["message"],
                 metrics_data=item,
             )
@@ -337,16 +477,29 @@ def get_ai_insights(
             db.add_all(new_rows)
             db.commit()
 
+    week_label = f"{cur_start.isoformat()}..{cur_end.isoformat()}"
     return APIResponse(
         data=InsightsResponse(
-            month=current_month,
-            months_analysed=len(month_labels),
+            period_type="weekly",
+            month=week_label,
+            months_analysed=TRAILING_WEEKS,
+            week_start=cur_start.isoformat(),
+            week_end=cur_end.isoformat(),
+            previous_week_start=prev_start.isoformat(),
+            previous_week_end=prev_end.isoformat(),
+            current_week_total=round(current_week_total, 2),
+            previous_week_total=round(previous_week_total, 2),
+            change_percentage=change_pct,
+            transactions_analysed=len(current_transactions),
+            summary_vi=summary_vi,
+            summary_en=summary_en,
+            source=source,
             anomalies=[AnomalyItem(**item) for item in found],
             generated_at=now,
         ),
         message=(
-            f"Detected {len(found)} spending anomaly(ies) in {current_month}"
+            f"Detected {len(found)} weekly spending anomaly(ies) ({week_label})"
             if found
-            else f"No spending anomaly detected in {current_month}"
+            else f"No weekly spending anomaly detected ({week_label})"
         )
     )

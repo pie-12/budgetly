@@ -82,7 +82,7 @@ export const translations: Record<Language, Record<string, string>> = {
     access_denied: "Từ chối truy cập! Trang quản trị chỉ dành cho tài khoản quản trị viên.",
 
     // Header
-    ocr_scan_btn: "Quét hóa đơn (OCR)",
+    ocr_scan_btn: "Quét hóa đơn",
     add_tx_btn: "Thêm giao dịch",
     refresh: "Làm mới",
     switch_theme_light: "Chuyển sang giao diện sáng",
@@ -243,7 +243,7 @@ export const translations: Record<Language, Record<string, string>> = {
     access_denied: "Access Denied! Admin portal is restricted to administrator accounts.",
 
     // Header
-    ocr_scan_btn: "Scan Invoice (OCR)",
+    ocr_scan_btn: "Scan Invoice",
     add_tx_btn: "Add Transaction",
     refresh: "Refresh",
     switch_theme_light: "Switch to Light Mode",

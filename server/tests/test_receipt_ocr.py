@@ -147,5 +147,25 @@ class ConfigurationTests(unittest.TestCase):
             self.assertIn(fallback, models)
 
 
+class LocalReceiptTextParserTests(unittest.TestCase):
+    def test_parses_vietnamese_receipt_text_and_payment_method(self):
+        sample = """NHÀ SÁCH BÌNH MINH
+Ngày: 01/12/2026
+Sách Lập trình Python 120.000
+Cà phê sữa 45.000
+TONG CỘNG: 275.000 VND
+Thanh toán: Tiền mặt"""
+        result = ocr.parse_receipt_text_locally(
+            sample,
+            wallets=["Ví tiền mặt", "Tài khoản ngân hàng"],
+            categories=[{"name": "Shopping", "type": "EXPENSE"}, {"name": "Food & Dining", "type": "EXPENSE"}],
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(result["merchant"], "NHÀ SÁCH BÌNH MINH")
+        self.assertEqual(result["date"], "2026-12-01")
+        self.assertEqual(result["total_amount"], 275000.0)
+        self.assertEqual(result["suggested_wallet"], "Ví tiền mặt")
+
+
 if __name__ == "__main__":
     unittest.main()

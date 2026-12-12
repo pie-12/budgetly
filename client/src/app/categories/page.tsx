@@ -11,7 +11,7 @@ import Pill from "@/components/ui/Pill";
 import StatusBadge from "@/components/ui/StatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
-import SpendingLoader from "@/components/common/SpendingLoader";
+import { PageLoadingOverlay } from "@/components/common/SpendingLoader";
 import { api, ApiCategory, getErrorMessage } from "@/services/api";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import {
@@ -402,17 +402,7 @@ export default function CategoriesPage() {
         )}
 
         {isLoading ? (
-          <div className="space-y-4">
-            <SpendingLoader
-              inline
-              size="sm"
-              label={
-                language === "vi"
-                  ? "Đang tải danh mục..."
-                  : "Loading categories..."
-              }
-            />
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
             {Array.from({ length: 8 }).map((_, key) => (
               <div
                 key={key}
@@ -423,7 +413,6 @@ export default function CategoriesPage() {
                 <Skeleton className="mt-3 h-5 w-20" />
               </div>
             ))}
-            </div>
           </div>
         ) : filteredCategories.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -517,6 +506,7 @@ export default function CategoriesPage() {
             setEditingCategory(null);
           }}
           disableClose={isSaving}
+          mobileTextBoost
           title={
             editingCategory
               ? language === "vi"
@@ -619,6 +609,7 @@ export default function CategoriesPage() {
           isOpen={Boolean(categoryToDelete)}
           onClose={() => setCategoryToDelete(null)}
           disableClose={isDeleting}
+          mobileTextBoost
           title={language === "vi" ? "Xóa danh mục cá nhân" : "Delete Personal Category"}
           icon={<Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />}
           footer={
@@ -663,6 +654,7 @@ export default function CategoriesPage() {
         </ResponsiveModal>
         </div>
       </main>
+      <PageLoadingOverlay show={isLoading} />
     </UserShell>
   );
 }
