@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import UserShell from "@/components/layout/UserShell";
+import AIForecastAlert from "@/components/dashboard/AIForecastAlert";
 import { useLanguage, formatCategoryName } from "@/context/LanguageContext";
 import Card from "@/components/ui/Card";
 import SectionHeader from "@/components/ui/SectionHeader";
@@ -984,6 +985,9 @@ export default function AnalyticsPage() {
                   </div>
                 )}
               </Card>
+
+              {/* AI Financial Forecast & Budget Alert */}
+              <AIForecastAlert refreshKey={reloadKey} />
 
               {/* Spending anomaly insights */}
               <Card>

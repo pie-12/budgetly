@@ -218,8 +218,13 @@ h3 {
   }
 }
 
-/* Sidebar (charcoal) keeps its own contrast in both themes. */
+/* Sidebar adapts to Light (warm paper) and Dark (charcoal) themes. */
 [data-shell-sidebar] {
+  background-color: #fcfbf7;
+  color: #1f1f1a;
+}
+
+html.dark [data-shell-sidebar] {
   background-color: #1f1f1a;
   color: #f2f0e8;
 }
