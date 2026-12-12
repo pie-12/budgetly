@@ -130,7 +130,7 @@ Danh sách này tổng hợp **theo trình tự thời gian thực tế** toàn 
 - Done when: Toàn bộ trang User, Auth, Guard và Modal hiển thị đồng nhất theo chuẩn Tr-Save ở cả Light/Dark Mode, quét trực tiếp được mã QR 2FA bằng Google Authenticator/Authy, 0 tràn ngang từ `360px–1440px`.
 - Files touched: `client/src/app/settings/page.tsx`, `client/src/app/login/page.tsx`, `client/src/app/register/page.tsx`, `client/src/components/admin/AdminGuard.tsx`, `client/src/components/modals/AddTransactionModal.tsx`, `client/src/components/modals/OCRScanModal.tsx`, `client/src/components/ui/`.
 
-## 25. [ ] Xử lý Sạch ESLint Warnings & Bổ sung Kiểm thử E2E Tự động vào CI
+## 25. [x] Xử lý Sạch ESLint Warnings & Bổ sung Kiểm thử E2E Tự động vào CI
 - What to do: Dọn sạch toàn bộ 6 cảnh báo ESLint hiện tại (import/biến chưa dùng ở `AdminGuard.tsx`, `CategoryIcon.tsx` và quy tắc `@next/next/no-location-assign-relative-destination` ở `client/src/services/api.ts`) để `npm run lint` đạt `0 errors, 0 warnings`; bổ sung job smoke E2E (Playwright headless) vào `.github/workflows/ci.yml` kiểm tra đăng nhập, chế độ bảo trì và không tràn ngang trên viewport `360px`.
 - Done when: `npm run lint --prefix client` thoát mã `0` với `0 warnings` và workflow CI chạy thêm bước E2E smoke test tự động xanh.
-- Files touched: `client/src/components/admin/AdminGuard.tsx`, `client/src/components/common/CategoryIcon.tsx`, `client/src/services/api.ts`, `.github/workflows/ci.yml`.
+- Files touched: `client/src/components/admin/AdminGuard.tsx`, `client/src/components/common/CategoryIcon.tsx`, `client/src/services/api.ts`, `client/src/context/AuthContext.tsx`, `client/playwright.config.ts`, `client/e2e/smoke.spec.ts`, `.github/workflows/ci.yml`.
