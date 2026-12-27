@@ -2,6 +2,7 @@ services:
   - type: web
     name: budgetly-ai
     runtime: python
+    region: singapore
     plan: free
     rootDir: ai_engine
     buildCommand: pip install -r requirements.txt
@@ -18,9 +19,10 @@ services:
   - type: web
     name: budgetly-api
     runtime: python
+    region: singapore
     plan: free
-    buildCommand: pip install -r server/requirements.txt
-    startCommand: alembic -c server/alembic.ini upgrade head && uvicorn server.main:app --host 0.0.0.0 --port $PORT
+    buildCommand: pip install -r server/requirements.txt && alembic -c server/alembic.ini upgrade head && python -m server.db.init_db
+    startCommand: uvicorn server.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/v1/health
     envVars:
       - key: PYTHON_VERSION
@@ -29,6 +31,12 @@ services:
         sync: false
       - key: ALLOW_SQLITE_FALLBACK
         value: "false"
+      - key: SKIP_STARTUP_INIT_DB
+        value: "true"
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "5"
       - key: SECRET_KEY
         generateValue: true
       - key: ALGORITHM

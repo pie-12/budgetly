@@ -12,12 +12,12 @@ import uuid
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 from server.core.security import create_access_token, hash_password
 from server.db.base import Base
-from server.db.session import get_db
-from server.main import app
+from server.db.session import create_configured_engine, get_db, is_null_pool_enabled
+from server.main import app, should_skip_startup_init_db
 from server.models.system_setting import SystemSetting
 from server.models.user import User
 
@@ -38,6 +38,27 @@ class ApiSmokeTests(unittest.TestCase):
         body = response.json()
         self.assertIn("database", body)
         self.assertIn(body["database"]["dialect"], ("sqlite", "postgresql"))
+
+    def test_health_supports_head_for_keepalive_monitors(self):
+        response = self.client.head("/api/v1/health")
+        self.assertIn(response.status_code, (200, 503))
+
+    def test_startup_init_db_flag_parsing(self):
+        self.assertFalse(should_skip_startup_init_db("false"))
+        self.assertFalse(should_skip_startup_init_db("0"))
+        self.assertTrue(should_skip_startup_init_db("true"))
+        self.assertTrue(should_skip_startup_init_db("1"))
+
+    def test_null_pool_detection_for_supabase_poolers(self):
+        session_pooler = "postgresql+psycopg2://u:p@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+        tx_pooler = "postgresql+psycopg2://u:p@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres"
+        self.assertFalse(is_null_pool_enabled(session_pooler, ""))
+        self.assertTrue(is_null_pool_enabled(tx_pooler, ""))
+        self.assertTrue(is_null_pool_enabled(session_pooler, "true"))
+        self.assertFalse(is_null_pool_enabled(tx_pooler, "false"))
+        engine = create_configured_engine("sqlite://")
+        self.assertNotIsInstance(engine.pool, NullPool)
+        engine.dispose()
 
     def test_system_status_is_public_and_wrapped(self):
         response = self.client.get("/api/v1/system/status")

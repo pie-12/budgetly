@@ -2,6 +2,7 @@ import os
 import logging
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -27,14 +28,38 @@ def is_sqlite_fallback_allowed(raw_flag: str | None = None) -> bool:
     return value.strip().lower() not in {"0", "false", "no", "off"}
 
 
+def is_null_pool_enabled(database_url: str, raw_flag: str | None = None) -> bool:
+    """Use NullPool when explicitly enabled or when targeting Supabase Transaction Pooler (:6543)."""
+    flag = os.getenv("DB_USE_NULL_POOL", "") if raw_flag is None else raw_flag
+    if flag.strip():
+        return flag.strip().lower() in {"1", "true", "yes", "on"}
+    return ":6543/" in database_url or database_url.endswith(":6543")
+
+
+def _env_int(name: str, default: int, minimum: int = 1) -> int:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(int(raw), minimum)
+    except ValueError:
+        logger.warning("Invalid integer for %s=%r; using default %d", name, raw, default)
+        return default
+
+
 def create_configured_engine(database_url: str):
     """Build a SQLAlchemy engine tuned for either SQLite or managed PostgreSQL."""
     if database_url.startswith("sqlite"):
         return create_engine(database_url, connect_args={"check_same_thread": False})
+    if is_null_pool_enabled(database_url):
+        return create_engine(database_url, poolclass=NullPool)
     return create_engine(
         database_url,
         pool_pre_ping=True,
-        pool_recycle=300,
+        pool_size=_env_int("DB_POOL_SIZE", 5, minimum=1),
+        max_overflow=_env_int("DB_MAX_OVERFLOW", 5, minimum=0),
+        pool_timeout=_env_int("DB_POOL_TIMEOUT", 30, minimum=1),
+        pool_recycle=_env_int("DB_POOL_RECYCLE", 300, minimum=30),
     )
 
 

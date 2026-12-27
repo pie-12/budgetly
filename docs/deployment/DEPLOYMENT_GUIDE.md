@@ -224,7 +224,35 @@ Mô hình triển khai đề xuất chạy hoàn toàn trên cloud với chi ph�
 4. Nhấn **Deploy**, sau đó quay lại Render cập nhật `FRONTEND_URL` và `CORS_ORIGINS` trên `budgetly-api` bằng domain `https://<ten-du-an>.vercel.app` (không có `/` ở cuối).
 5. **Lưu ý bảo mật:** Mở website lần đầu, đăng nhập `admin@budgetly.app` (`123456`) và đổi mật khẩu + bật 2FA ngay tại `/settings`.
 
-### Bước 7.4: Cài đặt Budgetly như Ứng dụng trên iPhone (Add to Home Screen)
+### Bước 7.4: Cấu hình Keep-Alive chống Cold Start > 1 phút (Render Free + Supabase)
+Render Free tự tắt container sau **15 phút** không có request. Để vào ứng dụng luôn nhanh (`< 1 giây`) và đồng thời chống Supabase Free tự pause sau 7 ngày không hoạt động:
+1. Tạo tài khoản miễn phí tại [cron-job.org](https://cron-job.org) (hoặc [uptimerobot.com](https://uptimerobot.com)).
+2. Tạo cron job gọi `GET` (hoặc `HEAD`) tới:
+   - `https://<budgetly-api>.onrender.com/api/v1/health` mỗi **10–14 phút**.
+3. **Lưu ý giới hạn 750 giờ miễn phí/tháng trên Render (tính chung cho cả `budgetly-api` và `budgetly-ai`):**
+   - Nên cấu hình lịch chạy theo múi giờ `Asia/Ho_Chi_Minh` trong khung giờ bạn sử dụng (ví dụ **06:00–23:00** mỗi ngày ≈ `17h × 31 = 527 giờ/tháng`), để dành ~220 giờ còn lại cho `budgetly-ai` khi gọi OCR/NLP.
+   - Không cần ping `budgetly-ai` liên tục nếu bạn không quét hóa đơn 24/7; chỉ cần ping `budgetly-api` là toàn bộ giao diện chính (đăng nhập, ví, giao dịch, báo cáo) sẽ luôn phản hồi tức thì.
+4. **Lưu ý khi đã deploy Render từ trước:** Nếu hai service `budgetly-api` và `budgetly-ai` đã tồn tại trên Render từ trước khi cập nhật `render.yaml`, hãy vào **Render Dashboard → `budgetly-api` → Settings** kiểm tra và đồng bộ lại:
+   - **Build Command:** `pip install -r server/requirements.txt && alembic -c server/alembic.ini upgrade head && python -m server.db.init_db`
+   - **Start Command:** `uvicorn server.main:app --host 0.0.0.0 --port $PORT`
+   - **Environment:** thêm `SKIP_STARTUP_INIT_DB=true`, `DB_POOL_SIZE=5`, `DB_MAX_OVERFLOW=5`.
+
+### Bước 7.5: Chuyển Region Supabase (ví dụ từ Ấn Độ sang Singapore)
+Supabase **không hỗ trợ đổi Region trực tiếp** trên project đã tạo. Để chuyển sang **Southeast Asia (Singapore — `ap-southeast-1`)** nhằm giảm độ trễ từ Việt Nam và khớp với `region: singapore` của Render:
+1. Tạo một **Project mới** trên Supabase và chọn Region **Southeast Asia (Singapore)**.
+2. Nếu cần giữ lại dữ liệu từ project cũ (Ấn Độ), sao lưu và phục hồi bằng `pg_dump` / `psql` (dùng chuỗi **Session pooler** cổng `5432` của từng project):
+   ```bash
+   # 1. Xuất dữ liệu từ project cũ (Ấn Độ)
+   pg_dump "postgresql://postgres.<old-ref>:<OLD_PASS>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require" --no-owner --no-privileges -f budgetly_backup.sql
+
+   # 2. Nhập vào project mới (Singapore)
+   psql "postgresql://postgres.<new-ref>:<NEW_PASS>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -f budgetly_backup.sql
+   ```
+   *(Nếu chưa có dữ liệu thật cần giữ, bỏ qua bước `pg_dump`/`psql`: chỉ cần đổi `DATABASE_URL` sang project Singapore rồi bấm **Manual Deploy** trên Render, `buildCommand` sẽ tự chạy Alembic + `init_db` tạo bảng mới.)*
+3. Cập nhật `DATABASE_URL` trên Render (`budgetly-api` → **Environment**) sang chuỗi **Session pooler** của project Singapore mới, rồi chọn **Manual Deploy**.
+4. Kiểm tra lại `https://<budgetly-api>.onrender.com/api/v1/health` và đăng nhập thử; sau khi xác nhận ổn định mới xóa project Supabase cũ.
+
+### Bước 7.6: Cài đặt Budgetly như Ứng dụng trên iPhone (Add to Home Screen)
 1. Mở trình duyệt **Safari** trên iPhone (bắt buộc dùng Safari, không dùng trình duyệt mở trong Zalo/Facebook).
 2. Truy cập địa chỉ `https://<ten-du-an>.vercel.app`.
 3. Chạm nút **Chia sẻ (Share)** (hình ô vuông có mũi tên hướng lên ở thanh dưới cùng).

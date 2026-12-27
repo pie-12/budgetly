@@ -34,10 +34,22 @@ from server.routers import (
     notifications,
 )
 
+def should_skip_startup_init_db(raw_flag: str | None = None) -> bool:
+    """Return whether ``init_db()`` should be skipped during FastAPI lifespan startup.
+
+    On managed cloud hosts (e.g. Render Free), migrations and baseline seeding
+    run once during the deploy build so cold-start wakeups do not stall on
+    repeated schema inspection round-trips to Supabase.
+    """
+    value = os.getenv("SKIP_STARTUP_INIT_DB", "false") if raw_flag is None else raw_flag
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize DB & Seed baseline data on startup
-    init_db()
+    # Initialize DB & Seed baseline data on startup unless handled at deploy time.
+    if not should_skip_startup_init_db():
+        init_db()
     yield
 
 app = FastAPI(
@@ -225,7 +237,7 @@ def system_status():
     )
 
 
-@app.get("/api/v1/health")
+@app.api_route("/api/v1/health", methods=["GET", "HEAD"])
 def health_check(response: Response):
     """Liveness/readiness probe.
 

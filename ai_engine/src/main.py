@@ -283,7 +283,7 @@ Chỉ trả về JSON hợp lệ, không kèm giải thích."""
     }
 
 
-@app.get("/api/v1/ai/health")
+@app.api_route("/api/v1/ai/health", methods=["GET", "HEAD"])
 def health_check():
     return {
         "status": "ok",
