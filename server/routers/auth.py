@@ -66,18 +66,9 @@ from server.schemas.auth import (
     GoogleIdTokenRequest,
 )
 from server.schemas.common import APIResponse
+from server.services.categories import seed_user_default_categories
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-
-# Default starter data created for every newly registered account.
-DEFAULT_CATEGORIES = [
-    {"name": "Ăn uống & Nhà hàng", "type": "EXPENSE", "icon": "🍲", "color": "bg-amber-500"},
-    {"name": "Di chuyển", "type": "EXPENSE", "icon": "🚗", "color": "bg-blue-500"},
-    {"name": "Mua sắm", "type": "EXPENSE", "icon": "🛍️", "color": "bg-purple-500"},
-    {"name": "Hóa đơn & Tiện ích", "type": "EXPENSE", "icon": "⚡", "color": "bg-teal-500"},
-    {"name": "Giải trí", "type": "EXPENSE", "icon": "🎬", "color": "bg-rose-500"},
-    {"name": "Lương & Thu nhập", "type": "INCOME", "icon": "💵", "color": "bg-emerald-500"},
-]
 
 
 def _user_has_password(user: User) -> bool:
@@ -101,17 +92,8 @@ def _build_user_response(user: User) -> UserResponse:
 
 
 def _seed_starter_user_data(db: Session, user: User) -> None:
-    """Seed starter categories and a cash wallet for newly provisioned accounts."""
-    for cat in DEFAULT_CATEGORIES:
-        db.add(Category(
-            id=uuid.uuid4(),
-            user_id=user.id,
-            name=cat["name"],
-            type=cat["type"],
-            icon=cat["icon"],
-            color=cat["color"],
-            is_default=True,
-        ))
+    """Seed starter system categories and a cash wallet for newly provisioned accounts."""
+    seed_user_default_categories(db, user.id)
 
     db.add(Wallet(
         id=uuid.uuid4(),

@@ -26,10 +26,13 @@ from server.models.transaction import Transaction
 from server.models.user import User
 from server.models.wallet import Wallet
 from server.services.categories import (
+    SYSTEM_DEFAULT_CATEGORIES,
     aggregate_default_categories,
+    canonicalize_category_name,
     category_group_key,
     find_duplicate,
     normalize_category_name,
+    sync_all_system_categories,
     validate_category_type,
 )
 
@@ -46,6 +49,13 @@ class NormalizeCategoryNameTests(unittest.TestCase):
 
     def test_empty_input(self):
         self.assertEqual(normalize_category_name("   "), "")
+
+    def test_canonicalizes_duplicate_salary_and_bonus_aliases(self):
+        self.assertEqual(canonicalize_category_name("Lương"), "Lương & Thu nhập")
+        self.assertEqual(canonicalize_category_name("Salary"), "Lương & Thu nhập")
+        self.assertEqual(canonicalize_category_name("Salary & Income"), "Lương & Thu nhập")
+        self.assertEqual(canonicalize_category_name("Thương & Thu khác"), "Thưởng & Thu khác")
+        self.assertEqual(canonicalize_category_name("Thưởng & Việc tự do"), "Thưởng & Thu khác")
 
 
 class FindDuplicateTests(unittest.TestCase):
@@ -347,6 +357,59 @@ class AdminCategoriesApiTests(unittest.TestCase):
         )
         self.assertEqual(deleted.status_code, 200)
         self.assertEqual(deleted.json()["data"]["deleted_count"], 1)
+
+    def test_sync_deduplicates_salary_and_propagates_admin_categories_to_users(self):
+        db = self.SessionLocal()
+        try:
+            # Simulate duplicate "Lương" and "Lương & Thu nhập" on regular_user,
+            # plus an admin-only "Thương & Thu khác" missing from regular_user.
+            dup_salary = Category(
+                id=uuid.uuid4(),
+                user_id=self.regular_id,
+                name="Lương",
+                type="INCOME",
+                icon="💵",
+                color="bg-emerald-500",
+                is_default=True,
+            )
+            canonical_salary = Category(
+                id=uuid.uuid4(),
+                user_id=self.regular_id,
+                name="Lương & Thu nhập",
+                type="INCOME",
+                icon="💵",
+                color="bg-emerald-500",
+                is_default=True,
+            )
+            admin_only_bonus = Category(
+                id=uuid.uuid4(),
+                user_id=self.admin_id,
+                name="Thương & Thu khác",
+                type="INCOME",
+                icon="🎯",
+                color="bg-cyan-500",
+                is_default=True,
+            )
+            db.add_all([dup_salary, canonical_salary, admin_only_bonus])
+            db.commit()
+
+            stats = sync_all_system_categories(db)
+            self.assertGreaterEqual(stats["merged_duplicates"], 1)
+        finally:
+            db.close()
+
+        user_res = self.client.get("/api/v1/categories", headers=self.user_headers)
+        self.assertEqual(user_res.status_code, 200)
+        user_names = [item["name"] for item in user_res.json()["data"]]
+        self.assertEqual(user_names.count("Lương & Thu nhập"), 1)
+        self.assertNotIn("Lương", user_names)
+        self.assertIn("Thưởng & Thu khác", user_names)
+
+        admin_res = self.client.get("/api/v1/admin/categories", headers=self.admin_headers)
+        self.assertEqual(admin_res.status_code, 200)
+        admin_names = [item["name"] for item in admin_res.json()["data"]]
+        self.assertEqual(admin_names.count("Lương & Thu nhập"), 1)
+        self.assertIn("Thưởng & Thu khác", admin_names)
 
 
 if __name__ == "__main__":

@@ -17,17 +17,9 @@ from server.schemas.users import (
     UpdateUserByAdminRequest,
 )
 from server.schemas.common import APIResponse
+from server.services.categories import seed_user_default_categories
 
 router = APIRouter(prefix="/users", tags=["Users Management"])
-
-STARTER_CATEGORIES = [
-    {"name": "Ăn uống & Nhà hàng", "type": "EXPENSE", "icon": "🍲", "color": "bg-amber-500"},
-    {"name": "Di chuyển", "type": "EXPENSE", "icon": "🚗", "color": "bg-blue-500"},
-    {"name": "Mua sắm", "type": "EXPENSE", "icon": "🛍️", "color": "bg-purple-500"},
-    {"name": "Hóa đơn & Tiện ích", "type": "EXPENSE", "icon": "⚡", "color": "bg-teal-500"},
-    {"name": "Giải trí", "type": "EXPENSE", "icon": "🎬", "color": "bg-rose-500"},
-    {"name": "Lương & Thu nhập", "type": "INCOME", "icon": "💵", "color": "bg-emerald-500"},
-]
 
 
 def determine_role(email: str) -> str:
@@ -122,17 +114,8 @@ def create_user_by_admin(
     db.add(new_user)
     db.flush()
 
-    # Seed starter categories
-    for cat in STARTER_CATEGORIES:
-        db.add(Category(
-            id=uuid.uuid4(),
-            user_id=new_user.id,
-            name=cat["name"],
-            type=cat["type"],
-            icon=cat["icon"],
-            color=cat["color"],
-            is_default=True
-        ))
+    # Seed starter system categories from the canonical DB templates
+    seed_user_default_categories(db, new_user.id)
 
     # Seed initial Cash wallet
     db.add(Wallet(

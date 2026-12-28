@@ -106,9 +106,10 @@ def classify_intent_english(text: str):
 
 
 def _user_categories(db: Session, user_id) -> list[Category]:
-    return db.query(Category).filter(
-        (Category.user_id == user_id) | (Category.user_id.is_(None))
-    ).all()
+    from server.services.categories import ensure_user_system_categories
+
+    ensure_user_system_categories(db, user_id)
+    return db.query(Category).filter(Category.user_id == user_id).all()
 
 
 def _parse_iso_datetime(date_str: str | None) -> datetime | None:
@@ -152,9 +153,14 @@ def smart_input_nlp(
         engine_date = _parse_iso_datetime(engine_result.get("transaction_date"))
         source = "ai_engine"
     else:
+        from server.services.categories import canonicalize_category_name
+
         description = raw
         amount = parse_currency_amount(raw)
         category, tx_type, confidence = classify_intent_english(raw)
+        canonical = canonicalize_category_name(category)
+        if any(c.name.casefold() == canonical.casefold() for c in categories):
+            category = canonical
         engine_wallet = None
         engine_date = None
         source = "local"

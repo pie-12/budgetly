@@ -159,7 +159,9 @@ class GoogleAuthFlowTests(unittest.TestCase):
         self.assertFalse(user["has_password"])
         self.assertTrue(user["google_linked"])
 
-        # Starter wallet and 6 default categories were created.
+        # Starter wallet and all canonical system default categories were created.
+        from server.services.categories import SYSTEM_DEFAULT_CATEGORIES
+
         db = self.SessionLocal()
         try:
             uid = uuid.UUID(user["id"])
@@ -167,7 +169,7 @@ class GoogleAuthFlowTests(unittest.TestCase):
             categories = db.query(Category).filter(Category.user_id == uid).all()
             self.assertEqual(len(wallets), 1)
             self.assertEqual(wallets[0].name, "Ví tiền mặt")
-            self.assertEqual(len(categories), 6)
+            self.assertEqual(len(categories), len(SYSTEM_DEFAULT_CATEGORIES))
         finally:
             db.close()
 

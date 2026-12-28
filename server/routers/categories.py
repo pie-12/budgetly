@@ -10,6 +10,7 @@ from server.models.wallet import Wallet
 from server.models.user import User
 from server.core.deps import get_current_user
 from server.services.categories import (
+    ensure_user_system_categories,
     find_duplicate,
     normalize_category_name,
     validate_category_type,
@@ -35,7 +36,13 @@ def get_categories(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    categories = db.query(Category).filter(Category.user_id == current_user.id).all()
+    ensure_user_system_categories(db, current_user.id)
+    categories = (
+        db.query(Category)
+        .filter(Category.user_id == current_user.id)
+        .order_by(Category.is_default.desc(), Category.type.asc(), Category.name.asc())
+        .all()
+    )
     return APIResponse(
         data=categories,
         message="Categories retrieved successfully"

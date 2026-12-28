@@ -1,15 +1,13 @@
 import uuid
-from decimal import Decimal
-from datetime import datetime, timedelta
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from server.db.base import Base
 from server.db.session import engine, SessionLocal
 from server.models.user import User
-from server.models.wallet import Wallet
-from server.models.category import Category
-from server.models.transaction import Transaction
-from server.models.budget import Budget
+from server.services.categories import (
+    SYSTEM_DEFAULT_CATEGORIES,
+    sync_all_system_categories,
+)
 
 DEMO_EMAIL = "demo@budgetly.app"
 DEMO_PASSWORD = "123456"
@@ -93,19 +91,10 @@ def ensure_added_columns() -> None:
                 )
             )
 
-DEFAULT_CATEGORIES = [
-    {"name": "Ăn uống & Nhà hàng", "type": "EXPENSE", "icon": "🍲", "color": "bg-amber-500"},
-    {"name": "Di chuyển", "type": "EXPENSE", "icon": "🚗", "color": "bg-blue-500"},
-    {"name": "Mua sắm", "type": "EXPENSE", "icon": "🛍️", "color": "bg-purple-500"},
-    {"name": "Giải trí", "type": "EXPENSE", "icon": "🎬", "color": "bg-rose-500"},
-    {"name": "Hóa đơn & Tiện ích", "type": "EXPENSE", "icon": "⚡", "color": "bg-teal-500"},
-    {"name": "Lương & Thu nhập", "type": "INCOME", "icon": "💵", "color": "bg-emerald-500"},
-    {"name": "Thưởng & Việc tự do", "type": "INCOME", "icon": "🎯", "color": "bg-cyan-500"},
-    {"name": "Khác", "type": "EXPENSE", "icon": "📦", "color": "bg-slate-500"},
-]
+DEFAULT_CATEGORIES = list(SYSTEM_DEFAULT_CATEGORIES)
 
 
-def seed_governance(db: Session, demo_user: User, admin_user: User) -> None:
+def seed_governance(db: Session, demo_user: User | None, admin_user: User | None) -> None:
     """Role matrix, system settings and the seeded admins' roles (idempotent)."""
     from server.models.role_permission import RolePermission
     from server.models.system_setting import SystemSetting
@@ -122,7 +111,7 @@ def seed_governance(db: Session, demo_user: User, admin_user: User) -> None:
         if key not in stored_keys:
             db.add(SystemSetting(key=key, value=value))
 
-    # The two seeded accounts are administrators; other users start as "user".
+    # Preserve administrator role on existing seeded admin accounts.
     for user in (demo_user, admin_user):
         if user is not None and (user.role or "user") != "admin":
             user.role = "admin"
@@ -137,24 +126,14 @@ def init_db():
     from server.core.security import hash_password
     db: Session = SessionLocal()
     try:
+        # Preserve any existing demo account in `users` without recreating or
+        # seeding demo wallets, transactions, or budgets in production.
         demo_user = db.query(User).filter(User.email == DEMO_EMAIL).first()
-
-        if not demo_user:
-            demo_user = User(
-                id=uuid.uuid4(),
-                email=DEMO_EMAIL,
-                password_hash=hash_password(DEMO_PASSWORD),
-                full_name="Người dùng Demo",
-            )
-            db.add(demo_user)
-            db.commit()
-            db.refresh(demo_user)
-        elif demo_user.password_hash in ("mock", "mock_bcrypt_hash_for_demo"):
-            # Upgrade legacy placeholder hashes so the demo account can sign in.
+        if demo_user and demo_user.password_hash in ("mock", "mock_bcrypt_hash_for_demo"):
             demo_user.password_hash = hash_password(DEMO_PASSWORD)
             db.commit()
 
-        # Ensure admin account exists
+        # Ensure primary administrator account exists.
         admin_user = db.query(User).filter(User.email == ADMIN_EMAIL).first()
         if not admin_user:
             admin_user = User(
@@ -162,6 +141,7 @@ def init_db():
                 email=ADMIN_EMAIL,
                 password_hash=hash_password(ADMIN_PASSWORD),
                 full_name="Quản trị viên Hệ thống",
+                role="admin",
             )
             db.add(admin_user)
             db.commit()
@@ -170,219 +150,9 @@ def init_db():
             admin_user.password_hash = hash_password(ADMIN_PASSWORD)
             db.commit()
 
-        # Seed the baseline dataset once. Skip if the demo user already has wallets
-        # so restarts never duplicate data.
+        # Idempotent governance & system category synchronization across all users.
         seed_governance(db, demo_user, admin_user)
-
-        has_wallet = db.query(Wallet).filter(Wallet.user_id == demo_user.id).first()
-        if has_wallet:
-            return
-
-        cat_map = {}
-        for cat_data in DEFAULT_CATEGORIES:
-            cat = Category(
-                id=uuid.uuid4(),
-                user_id=demo_user.id,
-                name=cat_data["name"],
-                type=cat_data["type"],
-                icon=cat_data["icon"],
-                color=cat_data["color"],
-                is_default=True,
-            )
-            db.add(cat)
-            cat_map[cat_data["name"]] = cat
-        db.commit()
-
-        w1 = Wallet(id=uuid.uuid4(), user_id=demo_user.id, name="Ví tiền mặt", balance=Decimal("3250000"), currency="VND")
-        w2 = Wallet(id=uuid.uuid4(), user_id=demo_user.id, name="Tài khoản ngân hàng", balance=Decimal("24800000"), currency="VND")
-        w3 = Wallet(id=uuid.uuid4(), user_id=demo_user.id, name="Ví điện tử MoMo", balance=Decimal("4150000"), currency="VND")
-        db.add_all([w1, w2, w3])
-        db.commit()
-
-        now = datetime.utcnow()
-        month_start = now.replace(day=1, hour=9, minute=0, second=0, microsecond=0)
-
-        def _day_in_month(day_offset: int, hour: int = 12) -> datetime:
-            target = month_start + timedelta(days=day_offset)
-            if target > now:
-                target = now - timedelta(hours=max(1, day_offset))
-            return target.replace(hour=hour, minute=0, second=0, microsecond=0)
-
-        txs = [
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w2.id,
-                category_id=cat_map["Lương & Thu nhập"].id,
-                amount=Decimal("22000000"),
-                transaction_type="INCOME",
-                transaction_date=_day_in_month(0, 9),
-                description="Nhận lương tháng chính thức",
-                input_method="MANUAL",
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w2.id,
-                category_id=cat_map["Thưởng & Việc tự do"].id,
-                amount=Decimal("4500000"),
-                transaction_type="INCOME",
-                transaction_date=_day_in_month(3, 15),
-                description="Thanh toán dự án thiết kế web ngoài giờ",
-                input_method="MANUAL",
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w1.id,
-                category_id=cat_map["Ăn uống & Nhà hàng"].id,
-                amount=Decimal("185000"),
-                transaction_type="EXPENSE",
-                transaction_date=now - timedelta(hours=2),
-                description="Ăn trưa bún chả và cà phê cùng nhóm",
-                input_method="NLP",
-                ai_confidence_score=0.94,
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w1.id,
-                category_id=cat_map["Di chuyển"].id,
-                amount=Decimal("120000"),
-                transaction_type="EXPENSE",
-                transaction_date=now - timedelta(hours=5),
-                description="Đổ xăng xe máy và gửi xe tuần",
-                input_method="NLP",
-                ai_confidence_score=0.95,
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w3.id,
-                category_id=cat_map["Ăn uống & Nhà hàng"].id,
-                amount=Decimal("420000"),
-                transaction_type="EXPENSE",
-                transaction_date=_day_in_month(1, 19),
-                description="Đi siêu thị mua thực phẩm tuần này",
-                input_method="OCR",
-                ai_confidence_score=0.91,
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w2.id,
-                category_id=cat_map["Hóa đơn & Tiện ích"].id,
-                amount=Decimal("890000"),
-                transaction_type="EXPENSE",
-                transaction_date=_day_in_month(2, 10),
-                description="Thanh toán tiền điện, nước và Internet",
-                input_method="OCR",
-                ai_confidence_score=0.92,
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w3.id,
-                category_id=cat_map["Mua sắm"].id,
-                amount=Decimal("650000"),
-                transaction_type="EXPENSE",
-                transaction_date=_day_in_month(4, 20),
-                description="Mua áo khoác và phụ kiện trên Shopee",
-                input_method="MANUAL",
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w1.id,
-                category_id=cat_map["Giải trí"].id,
-                amount=Decimal("320000"),
-                transaction_type="EXPENSE",
-                transaction_date=_day_in_month(5, 21),
-                description="Vé xem phim cuối tuần tại CGV",
-                input_method="NLP",
-                ai_confidence_score=0.90,
-            ),
-            # Previous months for Financial Trend bar chart
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w2.id,
-                category_id=cat_map["Lương & Thu nhập"].id,
-                amount=Decimal("20000000"),
-                transaction_type="INCOME",
-                transaction_date=now - timedelta(days=34),
-                description="Nhận lương tháng trước",
-                input_method="MANUAL",
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w2.id,
-                category_id=cat_map["Ăn uống & Nhà hàng"].id,
-                amount=Decimal("3850000"),
-                transaction_type="EXPENSE",
-                transaction_date=now - timedelta(days=32),
-                description="Tổng chi ăn uống tháng trước",
-                input_method="MANUAL",
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w3.id,
-                category_id=cat_map["Mua sắm"].id,
-                amount=Decimal("1950000"),
-                transaction_type="EXPENSE",
-                transaction_date=now - timedelta(days=31),
-                description="Mua sắm đồ dùng cá nhân tháng trước",
-                input_method="MANUAL",
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w2.id,
-                category_id=cat_map["Lương & Thu nhập"].id,
-                amount=Decimal("18500000"),
-                transaction_type="INCOME",
-                transaction_date=now - timedelta(days=64),
-                description="Nhận lương 2 tháng trước",
-                input_method="MANUAL",
-            ),
-            Transaction(
-                id=uuid.uuid4(),
-                wallet_id=w2.id,
-                category_id=cat_map["Hóa đơn & Tiện ích"].id,
-                amount=Decimal("4200000"),
-                transaction_type="EXPENSE",
-                transaction_date=now - timedelta(days=62),
-                description="Chi phí sinh hoạt 2 tháng trước",
-                input_method="MANUAL",
-            ),
-        ]
-        db.add_all(txs)
-        db.commit()
-
-        current_month = now.strftime("%Y-%m")
-        budgets = [
-            Budget(
-                id=uuid.uuid4(),
-                user_id=demo_user.id,
-                category_id=cat_map["Ăn uống & Nhà hàng"].id,
-                amount_limit=Decimal("5000000"),
-                month_year=current_month,
-            ),
-            Budget(
-                id=uuid.uuid4(),
-                user_id=demo_user.id,
-                category_id=cat_map["Mua sắm"].id,
-                amount_limit=Decimal("3000000"),
-                month_year=current_month,
-            ),
-            Budget(
-                id=uuid.uuid4(),
-                user_id=demo_user.id,
-                category_id=cat_map["Di chuyển"].id,
-                amount_limit=Decimal("1500000"),
-                month_year=current_month,
-            ),
-            Budget(
-                id=uuid.uuid4(),
-                user_id=demo_user.id,
-                category_id=cat_map["Hóa đơn & Tiện ích"].id,
-                amount_limit=Decimal("2000000"),
-                month_year=current_month,
-            ),
-        ]
-        db.add_all(budgets)
-        db.commit()
-
+        sync_all_system_categories(db)
     finally:
         db.close()
 

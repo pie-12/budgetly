@@ -644,29 +644,44 @@ def create_admin_category(
 
     users = db.query(User.id).all()
     now = datetime.utcnow()
+    icon_val = payload.icon or "🏷️"
+    color_val = payload.color or "bg-emerald-500"
     created_rows: List[Category] = []
-    if users:
-        for (user_id,) in users:
-            row = Category(
-                id=uuid.uuid4(),
-                user_id=user_id,
-                name=name,
-                type=category_type,
-                icon=payload.icon or "🏷️",
-                color=payload.color or "bg-emerald-500",
-                is_default=True,
-                created_at=now,
+
+    # Always store a global template row (user_id=None) so future users and
+    # sync checks stay aligned with admin-managed system categories.
+    global_row = Category(
+        id=uuid.uuid4(),
+        user_id=None,
+        name=name,
+        type=category_type,
+        icon=icon_val,
+        color=color_val,
+        is_default=True,
+        created_at=now,
+    )
+    db.add(global_row)
+    created_rows.append(global_row)
+
+    target_key = category_group_key(name, category_type)
+    for (user_id,) in users:
+        existing_user_keys = {
+            category_group_key(cname, ctype)
+            for cname, ctype in (
+                db.query(Category.name, Category.type)
+                .filter(Category.user_id == user_id)
+                .all()
             )
-            db.add(row)
-            created_rows.append(row)
-    else:
+        }
+        if target_key in existing_user_keys:
+            continue
         row = Category(
             id=uuid.uuid4(),
-            user_id=None,
+            user_id=user_id,
             name=name,
             type=category_type,
-            icon=payload.icon or "🏷️",
-            color=payload.color or "bg-emerald-500",
+            icon=icon_val,
+            color=color_val,
             is_default=True,
             created_at=now,
         )
@@ -674,7 +689,6 @@ def create_admin_category(
         created_rows.append(row)
 
     db.commit()
-    target_key = category_group_key(name, category_type)
     created_item = next(
         (
             item
@@ -741,6 +755,11 @@ def update_admin_category(
         except ValueError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
+    next_icon = payload.icon if payload.icon is not None else target.icon
+    next_color = payload.color if payload.color is not None else target.color
+
+    has_global = False
+    covered_user_ids: set[uuid.UUID] = set()
     for cat in siblings:
         cat.name = next_name
         cat.type = next_type
@@ -749,6 +768,50 @@ def update_admin_category(
         if payload.color is not None:
             cat.color = payload.color
         db.add(cat)
+        if cat.user_id is None:
+            has_global = True
+        else:
+            covered_user_ids.add(cat.user_id)
+
+    # Ensure the global template and all existing users stay synced on update.
+    if not has_global:
+        db.add(
+            Category(
+                id=uuid.uuid4(),
+                user_id=None,
+                name=next_name,
+                type=next_type,
+                icon=next_icon or "🏷️",
+                color=next_color or "bg-emerald-500",
+                is_default=True,
+            )
+        )
+    all_user_ids = [uid for (uid,) in db.query(User.id).all()]
+    next_key = category_group_key(next_name, next_type)
+    for uid in all_user_ids:
+        if uid in covered_user_ids:
+            continue
+        existing_keys = {
+            category_group_key(cname, ctype)
+            for cname, ctype in (
+                db.query(Category.name, Category.type)
+                .filter(Category.user_id == uid)
+                .all()
+            )
+        }
+        if next_key in existing_keys:
+            continue
+        db.add(
+            Category(
+                id=uuid.uuid4(),
+                user_id=uid,
+                name=next_name,
+                type=next_type,
+                icon=next_icon or "🏷️",
+                color=next_color or "bg-emerald-500",
+                is_default=True,
+            )
+        )
 
     db.commit()
     target_key = category_group_key(next_name, next_type)
