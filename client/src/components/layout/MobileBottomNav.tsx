@@ -100,7 +100,7 @@ export default function MobileBottomNav({
       {/* Curved upward arch cradling the center GHI CHÉP button */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-[20px] left-1/2 -translate-x-1/2 w-[116px] h-[22px] [filter:drop-shadow(0_-3px_6px_rgba(31,31,26,0.05))] dark:[filter:drop-shadow(0_-3px_6px_rgba(0,0,0,0.3))]"
+        className="pointer-events-none absolute -top-[21px] left-1/2 -translate-x-1/2 w-[120px] h-[23px] [filter:drop-shadow(0_-3px_6px_rgba(31,31,26,0.05))] dark:[filter:drop-shadow(0_-3px_6px_rgba(0,0,0,0.3))]"
       >
         <svg
           viewBox="0 0 116 22"
@@ -130,14 +130,14 @@ export default function MobileBottomNav({
             <Link
               key={item.key}
               href={item.href}
-              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[48px] rounded-xl transition-colors font-bold ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[52px] rounded-xl transition-colors font-bold ${
                 item.active
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
-              <Icon className="w-5 h-5" strokeWidth={item.active ? 2.2 : 1.8} />
-              <span className="text-[9.5px] uppercase font-bold tracking-wide leading-tight truncate max-w-full px-1">
+              <Icon className="w-[21px] h-[21px]" strokeWidth={item.active ? 2.2 : 1.8} />
+              <span className="text-[10.5px] uppercase font-bold tracking-wide leading-tight truncate max-w-full px-1">
                 {item.label}
               </span>
             </Link>
@@ -150,11 +150,11 @@ export default function MobileBottomNav({
             type="button"
             onClick={onOpenAddModal}
             aria-label={t("add_tx_btn")}
-            className="-mt-5 w-11 h-11 rounded-full bg-gradient-to-tr from-emerald-700 to-emerald-500 hover:from-emerald-600 hover:to-emerald-400 text-white shadow-md shadow-emerald-700/30 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+            className="-mt-5 w-[46px] h-[46px] rounded-full bg-gradient-to-tr from-emerald-700 to-emerald-500 hover:from-emerald-600 hover:to-emerald-400 text-white shadow-md shadow-emerald-700/30 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
           >
-            <Plus className="w-6 h-6" strokeWidth={2.5} />
+            <Plus className="w-[25px] h-[25px]" strokeWidth={2.5} />
           </button>
-          <span className="mt-1 px-2.5 py-[2px] rounded-full bg-emerald-600 dark:bg-emerald-500 text-white text-[9px] uppercase tracking-wide font-extrabold leading-tight shadow-xs whitespace-nowrap">
+          <span className="mt-1 px-2.5 py-[2px] rounded-full bg-emerald-600 dark:bg-emerald-500 text-white text-[10px] uppercase tracking-wide font-extrabold leading-tight shadow-xs whitespace-nowrap">
             {language === "vi" ? "Ghi chép" : "Record"}
           </span>
         </div>
@@ -165,14 +165,14 @@ export default function MobileBottomNav({
             <Link
               key={item.key}
               href={item.href}
-              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[48px] rounded-xl transition-colors font-bold ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[52px] rounded-xl transition-colors font-bold ${
                 item.active
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
-              <Icon className="w-5 h-5" strokeWidth={item.active ? 2.2 : 1.8} />
-              <span className="text-[9.5px] uppercase font-bold tracking-wide leading-tight truncate max-w-full px-1">
+              <Icon className="w-[21px] h-[21px]" strokeWidth={item.active ? 2.2 : 1.8} />
+              <span className="text-[10.5px] uppercase font-bold tracking-wide leading-tight truncate max-w-full px-1">
                 {item.label}
               </span>
             </Link>
